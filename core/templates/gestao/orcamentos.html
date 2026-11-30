@@ -26,9 +26,10 @@
     {% endif %}
 </div>
 
-{% if orcamento and envio %}
+{% if orcamento and envio or orcamento and cartao %}
 <div class="acoes-orcamento" style="margin-bottom:20px">
-    {% include "gestao/partes/envio_proposta.html" %}
+    {% if envio %}{% include "gestao/partes/envio_proposta.html" %}{% endif %}
+    {% if cartao %}{% include "gestao/partes/cartao_contrato.html" %}{% endif %}
 </div>
 {% endif %}
 
@@ -448,4 +449,5 @@
 <script src="{% static 'gestao/endereco.js' %}?v=20261107"></script>
 <script src="{% static 'gestao/cliente-escolha.js' %}?v=20261130"></script>
 <script src="{% static 'gestao/proposta-envio.js' %}?v=20261130"></script>
+<script src="{% static 'gestao/contrato-cartao.js' %}?v=20261130"></script>
 {% endblock %}

@@ -148,3 +148,24 @@ button, input, textarea, select { font: inherit; color: inherit; }
     .cartao { box-shadow: none; border: 0; padding: 0; }
     .itens tr { break-inside: avoid; }
 }
+
+/* --------------------------------------------- assinatura do contrato */
+.icone-grande { display: inline-grid; place-items: center; width: 64px; height: 64px; margin: 4px auto 6px; border-radius: 50%; background: #eaf7f1; color: var(--verde); font-size: 30px; font-weight: 900; }
+.icone-grande.ambar { background: #fff8e6; color: var(--ambar); }
+.icone-grande.vermelho { background: #fdeef0; color: var(--vermelho-2); }
+.quadro { margin: 0 0 14px; }
+.quadro-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 13px; font-weight: 700; }
+.botao-mini { margin-left: 6px; padding: 6px 11px; border: 1px solid #cbd3e0; border-radius: 999px; background: #fff; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.botao-mini:disabled { opacity: .45; cursor: default; }
+.quadro-area { position: relative; height: 190px; border: 1.5px dashed #cbd3e0; border-radius: 14px; background: #fcfcfe; touch-action: none; overflow: hidden; }
+.quadro.com-erro .quadro-area { border-color: var(--vermelho); background: #fff7f8; }
+.quadro-area canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.quadro-dica { position: absolute; left: 0; right: 0; top: 42%; text-align: center; color: #98a2b3; font-weight: 600; pointer-events: none; }
+.quadro-area.com-traco .quadro-dica { display: none; }
+.quadro-linha { position: absolute; left: 8%; right: 8%; bottom: 34px; border-bottom: 1.5px solid #d5dae4; pointer-events: none; }
+.confirmar-previa { margin: 8px auto; padding: 8px; border: 1px solid var(--linha); border-radius: 12px; background: #fcfcfe; }
+.confirmar-previa img { display: block; max-height: 110px; margin: 0 auto; }
+.confirmar-dados { display: grid; gap: 4px; margin: 6px 0; text-align: left; font-size: 14px; }
+.confirmar-dados div { display: flex; justify-content: space-between; gap: 10px; }
+.confirmar-dados dt { color: var(--fraco); }
+.confirmar-dados dd { margin: 0; font-weight: 700; }

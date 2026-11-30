@@ -1,0 +1,58 @@
+{% load artskala %}
+{% comment %} O cartão do contrato na tela do orçamento (core/views_contrato.py: cartao_do_contrato). {% endcomment %}
+<section class="cartao-acao" id="contrato">
+    <h2>✍ Contrato e assinatura
+        {% if cartao.situacao == "assinado" %}<span class="etiqueta ok">Assinado</span>
+        {% elif cartao.situacao == "aguardando" %}<span class="etiqueta alerta">Aguardando assinatura</span>
+        {% elif cartao.situacao == "suspenso" %}<span class="etiqueta perigo">Suspenso</span>{% endif %}
+    </h2>
+    {% if cartao.situacao == "bloqueado" %}
+        <p>O contrato de fabricação e instalação sai quando a proposta estiver <b>aprovada</b> (pelo cliente no link ou mudando o status).</p>
+    {% elif cartao.situacao == "gerar" %}
+        {% if cartao.pendencias %}
+        <div class="aviso-faixa alerta" role="status"><strong>O contrato ainda não sai:</strong><ul>{% for p in cartao.pendencias %}<li>{{ p }}</li>{% endfor %}</ul>
+            {% if cartao.faltando_empresa %}<a class="btn btn-secundario btn-mini" style="margin-top:6px" href="{% url 'gestao_dados_contrato' %}">Preencher Dados do contrato</a>{% endif %}</div>
+        {% else %}
+        <p>Gera o contrato com os itens, o valor, o pagamento e o prazo desta proposta e as cláusulas padrão. O contrato fica congelado (com código de integridade): mudar o orçamento depois não muda o que o cliente assina.</p>
+        <form method="post" action="{% url 'contrato_gerar' orcamento.pk %}" data-sem-aviso data-confirmar="O contrato é congelado com os dados de agora. Confira itens, valor, pagamento, prazo e os dados do cliente antes." data-confirmar-titulo="Gerar o contrato?" data-confirmar-ok="Gerar contrato" data-confirmar-perigo="nao">
+            {% csrf_token %}<button type="submit" class="btn btn-primario">Gerar contrato</button>
+        </form>
+        {% endif %}
+    {% else %}
+        {% with d=cartao.documento %}
+        {% if cartao.situacao == "assinado" %}
+            <div class="aviso-faixa ok">Assinado por <strong>{{ d.assinante_nome }}</strong> em {{ d.assinado_em|date:"d/m/Y \à\s H:i" }} · {{ d.assinante_documento|documento_br }}.</div>
+            <div class="botoes-envio">
+                <a class="btn btn-whats" href="{{ cartao.copia_whatsapp }}" target="_blank" rel="noopener">Enviar a via por WhatsApp</a>
+                <a class="btn btn-secundario" href="{% url 'contrato_via' d.pk %}">Ver / imprimir contrato</a>
+                <button type="button" class="btn btn-secundario" data-copiar="{{ cartao.copia_link }}">Copiar link da via</button>
+            </div>
+        {% elif cartao.situacao == "suspenso" %}
+            <div class="aviso-faixa erro">A proposta não está mais aprovada: o contrato está suspenso e os links não valem. Aprove de novo para gerar outro contrato.</div>
+            <a class="btn btn-secundario btn-mini" href="{% url 'contrato_via' d.pk %}">Ver contrato</a>
+        {% else %}
+            {% if cartao.mudou %}<div class="aviso-faixa alerta">O orçamento mudou depois que o contrato foi gerado. Se mudou algo do contrato, use “Gerar de novo” (os links antigos param de valer).</div>{% endif %}
+            <p>Gerado em {{ d.criado_em|date:"d/m/Y H:i" }} · integridade <code class="codigo-mini">{{ d.hash_conteudo|slice:":12" }}…</code> · {{ d.links_gerados }} link{{ d.links_gerados|pluralize }} gerado{{ d.links_gerados|pluralize }}.</p>
+            <div class="contrato-link" data-contrato-link data-url="{% url 'contrato_link' d.pk %}">
+                <div class="acoes-linha">
+                    <button type="button" class="btn btn-primario" data-gerar-link>Gerar link de assinatura (24 h)</button>
+                    <a class="btn btn-secundario" href="{% url 'contrato_via' d.pk %}">Ver contrato</a>
+                    <form method="post" action="{% url 'contrato_gerar' orcamento.pk %}" data-sem-aviso data-confirmar="Um contrato novo é congelado com os dados de agora e os links já enviados param de valer." data-confirmar-titulo="Gerar o contrato de novo?" data-confirmar-ok="Gerar de novo">{% csrf_token %}<button type="submit" class="btn btn-secundario">Gerar de novo</button></form>
+                </div>
+                <div class="qr-cartao" data-qr-caixa hidden>
+                    <div class="qr" data-qr aria-label="QR Code do link"></div>
+                    <div class="qr-lado">
+                        <strong>Aponte a câmera do celular do cliente ou mande o link</strong>
+                        <small data-qr-expira></small>
+                        <div class="link-copiar"><input type="text" readonly data-qr-link aria-label="Link de assinatura"><button type="button" class="btn btn-secundario btn-mini" data-copiar-link>Copiar</button></div>
+                        <a class="btn btn-whats" data-qr-whatsapp target="_blank" rel="noopener">Mandar por WhatsApp</a>
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+        {% if cartao.diario %}
+        <details class="diario"><summary>Diário de bordo</summary><ul>{% for l in cartao.diario %}<li><time>{{ l.quando|date:"d/m H:i" }}</time> {{ l.texto }}</li>{% endfor %}</ul></details>
+        {% endif %}
+        {% endwith %}
+    {% endif %}
+</section>

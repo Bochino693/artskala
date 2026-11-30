@@ -40,6 +40,9 @@ from .views_midia import GestaoFotosView, espelhar_midia_cron, midia_banco
 from .views_interno import LoginEquipeView, SairEquipeView
 from .views_clientes import ClienteDetalheView, ClientesBuscaView, ClientesView
 from .views_proposta import PropostaPublicaView, RegistrarEnvioView
+from .views_assinatura import assinar_contrato, contrato_assinado
+from .views_contrato import (AssinaturaRepresentanteView, AssinaturasView, ContratoViaView, DadosContratoView,
+                             GerarContratoView, LinkAssinaturaView)
 from .views_gestao import (
     BuscaRapidaView,
     ClienteFichaView,
@@ -93,6 +96,9 @@ urlpatterns = [
 
     # A proposta que o cliente abre pelo link, sem login (core/proposta.py).
     path("proposta/<str:token>/", PropostaPublicaView.as_view(), name="proposta_publica"),
+    # O contrato que o cliente assina no celular (link de 24 h) e a via dele.
+    path("contrato/assinar/<str:token>/", assinar_contrato, name="assinar_contrato"),
+    path("contrato/assinado/<uuid:codigo>/", contrato_assinado, name="contrato_assinado"),
 
 
 ]
@@ -129,6 +135,12 @@ ROTAS_INTERNAS = [
     ("orcamentos/<int:pk>/", OrcamentoView.as_view(), "orcamento_detalhe"),
     ("orcamentos/<int:pk>/imprimir/", PropostaImpressaoView.as_view(), "proposta_impressao"),
     ("orcamentos/<int:pk>/enviar/", RegistrarEnvioView.as_view(), "proposta_enviar"),
+    ("orcamentos/<int:pk>/contrato/", GerarContratoView.as_view(), "contrato_gerar"),
+    ("contratos/<int:pk>/", ContratoViaView.as_view(), "contrato_via"),
+    ("contratos/<int:pk>/link/", LinkAssinaturaView.as_view(), "contrato_link"),
+    ("assinaturas/", AssinaturasView.as_view(), "gestao_assinaturas"),
+    ("dados-do-contrato/", DadosContratoView.as_view(), "gestao_dados_contrato"),
+    ("dados-do-contrato/assinatura/", AssinaturaRepresentanteView.as_view(), "gestao_assinatura_representante"),
     ("perfil/", GestaoPerfilView.as_view(), "gestao_perfil"),
     # Clientes do comercial (core/views_clientes.py)
     ("clientes/", ClientesView.as_view(), "gestao_clientes"),

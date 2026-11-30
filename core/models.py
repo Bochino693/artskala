@@ -803,3 +803,135 @@ class ArquivoNoBanco(models.Model):
 
     def __str__(self):
         return self.nome
+
+
+# ======================================================================
+# CONTRATO E ASSINATURA NO CELULAR (core/contrato.py, core/documento_assinatura.py)
+# ======================================================================
+
+class DadosContrato(models.Model):
+    """Os dados da ArtSkala (a CONTRATADA) que saem no contrato. Uma linha só.
+
+    Nascem EM BRANCO de propósito: nada da empresa fica no código. O dono
+    preenche em Gestão > Dados do contrato. Sem razão social, CNPJ e cidade
+    do foro o contrato não sai (`faltando_essencial`). O contrato gerado
+    COPIA estes dados: trocar aqui depois não muda um contrato já gerado.
+    """
+
+    razao_social = models.CharField("Razão social", max_length=160, blank=True, default="")
+    nome_fantasia = models.CharField("Nome fantasia", max_length=120, blank=True, default="")
+    cnpj = models.CharField("CNPJ", max_length=14, blank=True, default="")
+    endereco_sede = models.CharField("Endereço da sede", max_length=240, blank=True, default="")
+    cidade_foro = models.CharField("Cidade do foro", max_length=80, blank=True, default="")
+    uf_foro = models.CharField("UF do foro", max_length=2, blank=True, default="")
+    representante_nome = models.CharField("Nome do representante", max_length=160, blank=True, default="")
+    representante_rg = models.CharField("RG do representante", max_length=30, blank=True, default="")
+    representante_endereco = models.CharField("Endereço do representante", max_length=240, blank=True, default="")
+    garantia_meses = models.PositiveSmallIntegerField("Garantia (meses)", default=12)
+    multa_percentual = models.PositiveSmallIntegerField("Multa por desistência (%)", default=20)
+    atualizado_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    modificado = models.DateTimeField(auto_now=True)
+
+    ESSENCIAIS = (("razao_social", "razão social"), ("cnpj", "CNPJ"), ("cidade_foro", "cidade do foro"))
+
+    class Meta:
+        verbose_name = "Dados do contrato"
+        verbose_name_plural = "Dados do contrato"
+
+    def __str__(self):
+        return self.nome_fantasia or self.razao_social or "Dados do contrato"
+
+    @classmethod
+    def atual(cls):
+        dados = cls.objects.order_by("id").first()
+        return dados or cls.objects.create()
+
+    def faltando_essencial(self):
+        from .validacoes import cnpj_valido
+        falta = [rotulo for campo, rotulo in self.ESSENCIAIS if not (getattr(self, campo) or "").strip()]
+        if self.cnpj and not cnpj_valido(self.cnpj) and "CNPJ" not in falta:
+            falta.append("CNPJ válido")
+        return falta
+
+    def faltando_recomendado(self):
+        campos = (("nome_fantasia", "nome fantasia"), ("endereco_sede", "endereço da sede"),
+                  ("representante_nome", "nome do representante"), ("representante_rg", "RG do representante"))
+        return [rotulo for campo, rotulo in campos if not (getattr(self, campo) or "").strip()]
+
+
+class AssinaturaRepresentante(models.Model):
+    """A assinatura de quem assina pela ArtSkala: PNG transparente gerado no
+    servidor a partir da foto (core/assinatura_representante.py). Mora no
+    banco, nunca no repositório nem em endereço público."""
+
+    png = models.BinaryField()
+    largura = models.PositiveIntegerField(default=0)
+    altura = models.PositiveIntegerField(default=0)
+    sha256 = models.CharField(max_length=64)
+    enviada_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Assinatura do representante"
+        verbose_name_plural = "Assinatura do representante"
+
+
+class DocumentoAssinatura(models.Model):
+    """O contrato que o cliente assina no celular.
+
+    Guarda o RETRATO (`conteudo`): o contrato inteiro, já escrito, copiado no
+    instante em que foi gerado, e o SHA-256 dele. Editar o orçamento depois
+    não muda o que o cliente assina. NÃO guarda o link: o link de 24 horas
+    é assinado com a SECRET_KEY e preso ao id e ao hash deste documento.
+    Gerar de novo não apaga: o anterior vira "substituído" e os links dele
+    morrem. Assinado, não muda mais.
+    """
+
+    class Situacao(models.TextChoices):
+        AGUARDANDO = "aguardando", "Aguardando assinatura"
+        ASSINADO = "assinado", "Assinado"
+        SUBSTITUIDO = "substituido", "Substituído"
+
+    orcamento = models.ForeignKey(Orcamento, on_delete=models.PROTECT, related_name="documentos_assinatura")
+    codigo_publico = models.UUIDField(unique=True, editable=False, default=None)
+    situacao = models.CharField(max_length=12, choices=Situacao.choices, default=Situacao.AGUARDANDO, db_index=True)
+    conteudo = models.JSONField("Retrato do contrato")
+    hash_conteudo = models.CharField("SHA-256 do retrato", max_length=64)
+    criado_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado = models.DateTimeField(auto_now=True)
+
+    links_gerados = models.PositiveIntegerField(default=0)
+    ultimo_link_em = models.DateTimeField(null=True, blank=True)
+    aberto_em = models.DateTimeField(null=True, blank=True)
+    diario = models.JSONField("Diário de bordo", default=list, blank=True)
+
+    assinado_em = models.DateTimeField(null=True, blank=True)
+    assinante_nome = models.CharField(max_length=160, blank=True, default="")
+    assinante_documento = models.CharField(max_length=14, blank=True, default="")
+    assinatura_png = models.BinaryField(null=True, blank=True)
+    assinatura_ip = models.GenericIPAddressField(null=True, blank=True)
+    assinatura_navegador = models.CharField(max_length=400, blank=True, default="")
+    hash_assinado = models.CharField(max_length=64, blank=True, default="")
+
+    class Meta:
+        verbose_name = "Contrato para assinatura"
+        verbose_name_plural = "Contratos para assinatura"
+        ordering = ["-criado_em", "-id"]
+
+    def __str__(self):
+        return f"Contrato do orçamento #{self.orcamento_id} ({self.get_situacao_display()})"
+
+    def save(self, *args, **kwargs):
+        if self.codigo_publico is None:
+            import uuid
+            self.codigo_publico = uuid.uuid4()
+        super().save(*args, **kwargs)
+
+    @property
+    def assinado(self):
+        return self.situacao == self.Situacao.ASSINADO
+
+    @property
+    def aguardando(self):
+        return self.situacao == self.Situacao.AGUARDANDO

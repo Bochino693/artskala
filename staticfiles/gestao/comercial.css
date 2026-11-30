@@ -122,3 +122,28 @@
 @media (max-width: 860px) {
     .tabela-responsiva:has(> #tabela-itens) { display: block !important; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 }
+
+/* ------------------------------------------------ cartão do contrato */
+.qr-cartao { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 14px; align-items: center; margin-top: 12px; padding: 12px; border: 1px solid var(--linha); border-radius: 14px; background: #fafbfd; }
+.qr-cartao[hidden] { display: none; }
+.qr-cartao .qr svg { display: block; width: 100%; height: auto; border-radius: 8px; }
+.qr-lado { display: grid; gap: 8px; min-width: 0; }
+.qr-lado small { color: #667389; }
+.diario { margin-top: 10px; font-size: 12.5px; }
+.diario summary { cursor: pointer; font-weight: 700; color: #4b5870; }
+.diario ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; }
+.diario time { display: inline-block; min-width: 76px; color: #98a2b3; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) { .qr-cartao { grid-template-columns: 1fr; } .qr-cartao .qr { max-width: 220px; margin: 0 auto; } }
+
+/* -------------------------------------------------- tela assinaturas */
+.assinatura-linha { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--linha); border-radius: 14px; background: #fff; }
+.assinatura-linha + .assinatura-linha { margin-top: 8px; }
+.assinatura-linha strong { display: block; }
+.assinatura-linha small { color: #667389; font-size: 12.5px; }
+@media (max-width: 760px) { .assinatura-linha { grid-template-columns: 1fr; } }
+
+/* ------------------------------------------- dados do contrato */
+.assinatura-previa { display: grid; place-items: center; min-height: 130px; padding: 12px; border: 1px dashed #cbd3e0; border-radius: 12px; background: #fff; }
+.assinatura-previa img { max-height: 110px; max-width: 100%; }
+.assinatura-previa .linha-assina { width: 80%; border-bottom: 1.5px solid #202b3e; margin-top: 4px; }
+.art-gestao [hidden] { display: none !important; }

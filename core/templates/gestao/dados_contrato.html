@@ -1,0 +1,75 @@
+{% extends "gestao/base_gestao.html" %}
+{% load static artskala %}
+{% block titulo %}Dados do contrato{% endblock %}
+{% block conteudo %}
+<div class="cabecalho-pagina">
+    <div>
+        <div class="eyebrow">Comercial</div>
+        <h1 class="titulo-pagina">Dados do contrato</h1>
+        <div class="subtitulo-pagina">Os dados da ArtSkala que saem no contrato (a CONTRATADA). Valem para os contratos gerados daqui em diante; um contrato já gerado não muda.</div>
+    </div>
+    <div class="acoes-linha"><a class="btn btn-secundario" href="{% url 'gestao_assinaturas' %}">Assinaturas</a></div>
+</div>
+
+{% if faltando %}
+<div class="aviso-faixa erro" role="status"><strong>O contrato ainda não sai.</strong> Falta: {{ faltando|join:", " }}.</div>
+{% else %}
+<div class="aviso-faixa ok" role="status"><strong>Pronto:</strong> os contratos já podem ser gerados.{% if recomendado %} Recomendado completar: {{ recomendado|join:", " }}.{% endif %}</div>
+{% endif %}
+
+<div class="duas-colunas-largas">
+<form method="post" class="painel" novalidate>
+    {% csrf_token %}
+    <h2 class="painel-titulo">Empresa</h2>
+    <div class="linha-campos">
+        <div class="campo {% if form.razao_social.errors %}com-erro{% endif %}" style="grid-column: span 2;"><label for="razao_social">Razão social <span class="texto-fraco">(obrigatório)</span></label><input type="text" id="razao_social" name="razao_social" maxlength="160" required value="{{ form.razao_social.value|default:'' }}" placeholder="Como no cartão do CNPJ"></div>
+        <div class="campo {% if form.cnpj.errors %}com-erro{% endif %}"><label for="cnpj">CNPJ <span class="texto-fraco">(obrigatório)</span></label><input type="text" id="cnpj" name="cnpj" data-campo="documento" maxlength="18" required value="{{ form.cnpj.value|default:'' }}" placeholder="00.000.000/0000-00">{% for e in form.cnpj.errors %}<small class="erro-campo">{{ e }}</small>{% endfor %}</div>
+    </div>
+    <div class="linha-campos">
+        <div class="campo"><label for="nome_fantasia">Nome fantasia</label><input type="text" id="nome_fantasia" name="nome_fantasia" maxlength="120" value="{{ form.nome_fantasia.value|default:'' }}"></div>
+        <div class="campo" style="grid-column: span 2;"><label for="endereco_sede">Endereço da sede</label><input type="text" id="endereco_sede" name="endereco_sede" maxlength="240" value="{{ form.endereco_sede.value|default:'' }}" placeholder="Rua, número, bairro, cidade/UF, CEP"></div>
+    </div>
+    <div class="linha-campos">
+        <div class="campo {% if form.cidade_foro.errors %}com-erro{% endif %}" style="grid-column: span 2;"><label for="cidade_foro">Cidade do foro <span class="texto-fraco">(obrigatório)</span></label><input type="text" id="cidade_foro" name="cidade_foro" maxlength="80" required value="{{ form.cidade_foro.value|default:'' }}" placeholder="Cidade da comarca que resolve o contrato"></div>
+        <div class="campo"><label for="uf_foro">UF do foro</label><input type="text" id="uf_foro" name="uf_foro" data-campo="uf" maxlength="2" value="{{ form.uf_foro.value|default:'' }}"></div>
+    </div>
+    <h2 class="painel-titulo" style="margin-top:8px">Quem assina pela empresa</h2>
+    <div class="linha-campos">
+        <div class="campo" style="grid-column: span 2;"><label for="representante_nome">Nome do representante</label><input type="text" id="representante_nome" name="representante_nome" maxlength="160" autocapitalize="words" value="{{ form.representante_nome.value|default:'' }}"></div>
+        <div class="campo"><label for="representante_rg">RG</label><input type="text" id="representante_rg" name="representante_rg" maxlength="30" value="{{ form.representante_rg.value|default:'' }}"></div>
+    </div>
+    <div class="campo"><label for="representante_endereco">Endereço do representante <span class="texto-fraco">(opcional; sai no preâmbulo)</span></label><input type="text" id="representante_endereco" name="representante_endereco" maxlength="240" value="{{ form.representante_endereco.value|default:'' }}"></div>
+    <h2 class="painel-titulo" style="margin-top:8px">Números das cláusulas</h2>
+    <div class="linha-campos">
+        <div class="campo {% if form.garantia_meses.errors %}com-erro{% endif %}"><label for="garantia_meses">Garantia (meses)</label><input type="text" id="garantia_meses" name="garantia_meses" data-campo="inteiro" min="1" value="{{ form.garantia_meses.value|default:'12' }}"></div>
+        <div class="campo {% if form.multa_percentual.errors %}com-erro{% endif %}"><label for="multa_percentual">Multa por desistência (%)</label><input type="text" id="multa_percentual" name="multa_percentual" data-campo="inteiro" min="0" value="{{ form.multa_percentual.value|default:'20' }}"></div>
+    </div>
+    <p class="texto-fraco" style="font-size:12.5px">O texto das cláusulas fica em core/contrato.py (lista CLAUSULAS), para revisar com calma — de preferência com um advogado.</p>
+    <div class="acoes-linha"><button type="submit" class="btn btn-primario">Salvar dados do contrato</button></div>
+</form>
+
+<div class="lateral-pegajosa">
+<section class="painel" id="assinatura-representante" data-url="{% url 'gestao_assinatura_representante' %}">
+    <h2 class="painel-titulo">Assinatura do representante</h2>
+    <p class="texto-fraco" style="font-size:13px;margin:0 0 10px">Foto da assinatura com caneta escura em papel branco. O sistema tira o papel e deixa só o traço. Ela entra no lado da ArtSkala <b>só depois que o cliente assina</b> (também nos contratos já assinados), com a frase “Assinatura do representante aplicada pela ArtSkala”. Fica guardada no banco, nunca no site público.</p>
+    <div class="assinatura-previa" data-previa>
+        {% if assinatura_img %}<img src="{{ assinatura_img }}" alt="Assinatura cadastrada" data-previa-img>{% else %}<span class="texto-fraco" data-previa-vazia>Nenhuma assinatura cadastrada</span><img alt="Prévia da assinatura" data-previa-img hidden>{% endif %}
+        <span class="linha-assina" aria-hidden="true"></span>
+        <small class="texto-fraco">{{ form.representante_nome.value|default:"Representante" }} · CONTRATADA</small>
+    </div>
+    <input type="file" accept="image/jpeg,image/png,image/webp" data-arquivo hidden>
+    <div class="acoes-linha" style="margin-top:10px" data-acoes-normal>
+        <button type="button" class="btn btn-primario" data-escolher>{% if assinatura %}Trocar a foto{% else %}Enviar a foto{% endif %}</button>
+        {% if assinatura %}<button type="button" class="btn btn-secundario" data-remover>Remover</button>{% endif %}
+    </div>
+    <div class="acoes-linha" style="margin-top:10px" data-acoes-previa hidden>
+        <button type="button" class="btn btn-primario" data-salvar>Salvar esta assinatura</button>
+        <button type="button" class="btn btn-secundario" data-escolher>Escolher outra foto</button>
+        <button type="button" class="btn btn-secundario" data-cancelar>Cancelar</button>
+    </div>
+    {% if assinatura %}<p class="texto-fraco" style="font-size:12px;margin:8px 0 0">Enviada em {{ assinatura.criado_em|date:"d/m/Y H:i" }}.</p>{% endif %}
+</section>
+</div>
+</div>
+<script src="{% static 'gestao/dados-contrato.js' %}?v=20261130"></script>
+{% endblock %}

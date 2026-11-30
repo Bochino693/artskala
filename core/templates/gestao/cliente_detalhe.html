@@ -49,6 +49,20 @@
             </ul>
             {% else %}<div class="vazio-mini">Nenhum orçamento ainda.</div>{% endif %}
         </section>
+        <section class="painel" id="assinaturas">
+            <h2 class="painel-titulo">Contratos e assinaturas</h2>
+            {% if assinaturas %}
+            <ul class="lista-simples">
+                {% for d in assinaturas %}
+                <li><a href="{% url 'contrato_via' d.pk %}">
+                    <span><strong>Contrato {{ d.orcamento|codigo }}</strong><small>Gerado em {{ d.criado_em|date:"d/m/Y" }}{% if d.assinado_em %} · assinado em {{ d.assinado_em|date:"d/m/Y" }}{% endif %}</small></span>
+                    <span class="direita"><span class="etiqueta {% if d.situacao == 'assinado' %}ok{% else %}alerta{% endif %}">{{ d.get_situacao_display }}</span></span>
+                </a></li>
+                {% endfor %}
+            </ul>
+            <p style="margin:10px 0 0"><a class="btn btn-secundario btn-mini" href="{% url 'gestao_assinaturas' %}?cliente={{ cliente.pk }}">Ver na tela Assinaturas</a></p>
+            {% else %}<div class="vazio-mini">Nenhum contrato gerado. O contrato sai do orçamento aprovado.</div>{% endif %}
+        </section>
     </div>
 </div>
 {% endblock %}

@@ -931,6 +931,11 @@
             {% if pode.clientes %}<a title="Clientes" href="{% url 'gestao_clientes' %}" class="nav-item {% if secao_ativa == 'clientes' %}ativo{% endif %}"><span class="nav-icone">◍</span><span class="nav-texto">Clientes</span>
             </a>{% endif %}
 
+            {% if pode.assinaturas %}<a title="Assinaturas" href="{% url 'gestao_assinaturas' %}" class="nav-item {% if secao_ativa == 'assinaturas' %}ativo{% endif %}"><span class="nav-icone">✍</span><span class="nav-texto">Assinaturas</span>
+            </a>
+            <a title="Dados do contrato" href="{% url 'gestao_dados_contrato' %}" class="nav-item {% if secao_ativa == 'dados_contrato' %}ativo{% endif %}"><span class="nav-icone">§</span><span class="nav-texto">Dados do contrato</span>
+            </a>{% endif %}
+
             {% if pode.pedidos %}<a title="Pedidos do site" href="{% url 'gestao_pedidos' %}" class="nav-item {% if secao_ativa == 'pedidos' %}ativo{% endif %}"><span class="nav-icone">▣</span><span class="nav-texto">Pedidos do site</span>
             </a>{% endif %}
 

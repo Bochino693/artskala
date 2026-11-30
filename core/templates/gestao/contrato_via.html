@@ -1,0 +1,31 @@
+{% load static artskala %}<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Contrato {{ doc.proposta.codigo }} · ArtSkala</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'site/publico.css' %}?v=20261130">
+<link rel="stylesheet" href="{% static 'site/contrato.css' %}?v=20261130">
+</head>
+{% comment %} A via do contrato no interno: CPF/CNPJ inteiro, diário de bordo e impressão/PDF. {% endcomment %}
+<body>
+<header class="app-barra nao-imprime">
+  <a class="app-marca" href="{% url 'orcamento_detalhe' documento.orcamento_id %}#contrato"><span><strong>← Voltar ao orçamento</strong><small>{{ doc.proposta.codigo }} · {{ doc.contratante.nome }}</small></span></a>
+  <span class="app-selo {% if situacao == 'assinado' %}{% elif situacao == 'aguardando' %}ambar{% else %}vermelho{% endif %}">{{ documento.get_situacao_display }}{% if situacao == "suspenso" %} · suspenso{% endif %}</span>
+</header>
+<main class="app-tela" style="width:min(920px,100%)">
+  <div class="acoes nao-imprime">
+    <button type="button" class="botao-principal" data-imprimir>Imprimir / salvar em PDF</button>
+    {% if copia_link %}<a class="botao-secundario" href="{{ copia_link }}" target="_blank" rel="noopener">Abrir a via do cliente ↗</a>{% else %}<a class="botao-secundario" href="{% url 'gestao_assinaturas' %}">Assinaturas</a>{% endif %}
+  </div>
+  {% include "contrato/folha.html" %}
+  {% if diario %}
+  <section class="cartao nao-imprime"><h2>Diário de bordo</h2>
+    <ul style="list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:13.5px">{% for l in diario %}<li><span class="fraco" style="display:inline-block;min-width:110px">{{ l.quando|date:"d/m/Y H:i" }}</span>{{ l.texto }}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+</main>
+<script src="{% static 'site/publico.js' %}?v=20261130" defer></script>
+</body>
+</html>

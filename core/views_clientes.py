@@ -11,7 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views import View
 
 from .clientes import ClienteForm, buscar, dados_para_orcamento
-from .models import Cliente
+from .models import Cliente, DocumentoAssinatura
 from .validacoes import somente_digitos
 from .views import SuperuserGestaoRequiredMixin
 
@@ -89,6 +89,8 @@ class ClienteDetalheView(SuperuserGestaoRequiredMixin, View):
             "orcamentos": orcamentos,
             "total_aprovado": sum((o.valor_total() for o in aprovados), 0),
             "n_aprovados": len(aprovados),
+            "assinaturas": list(DocumentoAssinatura.objects.filter(orcamento__cliente=cliente)
+                                .exclude(situacao="substituido").select_related("orcamento").order_by("-criado_em")),
             "secao_ativa": "clientes",
         }
 

@@ -78,5 +78,85 @@ CAMPOS ESTILO APP (todas as telas da gestão)
 - O link é um código aleatório de 32 letras e números: não dá para chegar
   numa proposta chutando outra. Rascunho não abre para ninguém.
 
+========================================================================
+3. CONTRATO E ASSINATURA NO CELULAR
+========================================================================
+PASSO A PASSO DO DONO (na primeira vez)
+  1. Gestão > Comercial > Dados do contrato: preencha a razão social, o
+     CNPJ e a cidade do foro (obrigatórios: sem eles o contrato não sai e
+     a tela diz o que falta) e, de preferência, nome fantasia, endereço da
+     sede, nome e RG de quem assina pela ArtSkala. Confira a garantia
+     (padrão 12 meses) e a multa por desistência (padrão 20%). Nada disso
+     vem preenchido: não há dado da empresa no código.
+  2. Na mesma tela, "Assinatura do representante" > Enviar a foto: a
+     assinatura com caneta escura em papel branco (JPEG, PNG ou WebP, até
+     6 MB). O sistema tira o papel e mostra só o traço; confira e toque em
+     "Salvar esta assinatura". (Trocar a foto / Remover quando quiser.)
+  3. Cadastre o cliente (Clientes) ou deixe o orçamento criar.
+  4. Mande a proposta (quadro "Proposta para o cliente"). Quando o cliente
+     aprovar no link, o orçamento vira Aprovado. (Aprovação por telefone:
+     mude o status para Aprovado na tela do orçamento.)
+  5. No orçamento aprovado, cartão "Contrato e assinatura":
+       Gerar contrato  confirma e congela o contrato (com código de
+                       integridade SHA-256);
+       Gerar link de assinatura (24 h)  mostra o QR Code (o cliente aponta
+                       a câmera), o link para copiar e "Mandar por WhatsApp"
+                       com a mensagem pronta;
+       Ver contrato    a via para conferir e imprimir/salvar em PDF.
+  6. O cliente abre o link no celular, lê o contrato (sem relógio na tela;
+     o link vale 24 horas), escreve o nome completo e o CPF/CNPJ, marca
+     "Li e concordo", assina com o dedo e confirma. Ele recebe a via na
+     hora (com "Baixar PDF").
+  7. Assinado: o cartão mostra quem e quando, e "Enviar a via por
+     WhatsApp" manda a cópia ao cliente.
+
+O CONTRATO
+- Título: CONTRATO DE PRESTAÇÃO DE SERVIÇOS DE FABRICAÇÃO E INSTALAÇÃO DE
+  COMUNICAÇÃO VISUAL. Partes (CONTRATADA e CONTRATANTE), o quadro dos
+  itens com valores, e 12 cláusulas: objeto; preço e forma de pagamento;
+  prazo de execução e instalação (contado da aprovação da arte e do
+  pagamento combinado); aprovação da arte/layout antes da produção;
+  obrigações do contratante (acesso ao local, energia e estrutura,
+  licenças e alvarás da prefeitura e do condomínio por conta dele);
+  obrigações da contratada; garantia (e o que ela não cobre: mau uso,
+  intempéries extremas, intervenção de terceiros, desgaste natural);
+  desistência e multa; inadimplência; rescisão; disposições gerais
+  (validade da assinatura eletrônica); foro.
+- O TEXTO ESTÁ EM core/contrato.py, na lista CLAUSULAS, num lugar só, para
+  revisar. Ele NÃO foi revisado por advogado: leia com calma e, se quiser,
+  leve a um. Mudar o texto vale para os contratos gerados depois; o que já
+  foi gerado ou assinado não muda.
+- O contrato gerado é um RETRATO: editar o orçamento depois não muda o que
+  o cliente assina (o cartão avisa "o orçamento mudou"; use "Gerar de
+  novo" e os links antigos param de valer).
+- O link de assinatura vale 24 horas e não dá para fabricar nem trocar por
+  outro contrato. Proposta que deixa de estar aprovada suspende o contrato.
+- Na assinatura: nome completo; o CPF/CNPJ tem de ser o do contrato (se o
+  contrato tiver um); pessoa física também confere o primeiro nome; para
+  empresa (CNPJ) assina o representante com o nome dele. Fica registrado:
+  data e hora, IP, aparelho, o traço e o SHA-256 conferido.
+- Na página do cliente o CPF/CNPJ aparece mascarado; inteiro só na via do
+  interno.
+- A assinatura do representante entra no lado da ArtSkala SÓ depois que o
+  cliente assina (inclusive nos contratos assinados antes de a foto ser
+  enviada), com a frase "Assinatura do representante aplicada pela
+  ArtSkala". O contrato gravado e o código de integridade não mudam. A
+  foto fica no banco, nunca no repositório nem num endereço público.
+
+TELA ASSINATURAS (Gestão > Comercial > Assinaturas)
+- Todos os contratos, com filtros: Aguardando, Assinadas, Suspensas,
+  Substituídas; busca por cliente, título, quem assinou ou CPF/CNPJ.
+- Na ficha do cliente, "Contratos e assinaturas" e o atalho "Ver na tela
+  Assinaturas" (filtra só os dele).
+
+DIÁRIO DE BORDO
+- Em cada contrato: gerado/refeito, links gerados, quando o cliente abriu
+  (e o aparelho), envios recusados e a assinatura.
+
+QUEM ACESSA
+- Clientes, envio da proposta, contrato, Assinaturas e Dados do contrato:
+  só a função Gestão (superusuário). Vendas e Produção continuam abrindo o
+  orçamento, sem esses quadros.
+
 VERIFICAÇÃO
 python manage.py test core

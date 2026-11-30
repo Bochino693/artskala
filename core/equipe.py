@@ -33,6 +33,7 @@ ACESSO = {
     # Comercial (clientes, contrato, assinaturas): só a função Gestão (superusuário).
     "clientes": set(),
     "propostas": set(),
+    "assinaturas": set(),
 }
 
 
@@ -79,6 +80,7 @@ ROTULOS_TELAS = {
     "dashboard": "Painel", "orcamentos": "Orçamentos", "pedidos": "Pedidos do site", "produtos": "Produtos",
     "projetos": "Projetos", "etiquetas": "Etiquetas", "relatorio": "Relatórios", "instagram": "Instagram",
     "equipe": "Equipe e clientes", "perfil": "Perfil", "fotos": "Restaurar fotos", "clientes": "Clientes",
+    "assinaturas": "Assinaturas e Dados do contrato",
 }
 
 
