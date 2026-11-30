@@ -1,0 +1,12 @@
+{% extends "admin/base.html" %}
+{% load artskala %}
+{% comment %} O Sistema (Django admin) com a cara do app da ArtSkala: cores, símbolo e atalho de volta. {% endcomment %}
+{# Fica em templates/ (DIRS) porque o app do admin vem antes de "core" em INSTALLED_APPS. #}
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | ArtSkala — Sistema{% endblock %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% estatico 'gestao/admin.css' %}">{% endblock %}
+{% block branding %}
+<div id="site-name"><a href="{% url 'admin:index' %}" class="ak-marca-admin"><img src="{% estatico 'gestao/app/marca.png' %}" alt="" width="34" height="34"><span><strong>Art<span>Skala</span></strong><small>Sistema · cadastros completos</small></span></a></div>
+{% if user.is_anonymous %}{% include "admin/color_theme_toggle.html" %}{% endif %}
+{% endblock %}
+{% block userlinks %}<a class="ak-voltar-app" href="/interno/">{% icone "arrow-left" %} Voltar ao app</a> / {{ block.super }}{% endblock %}
+{% block nav-global %}{% endblock %}

@@ -62,5 +62,29 @@ JANELAS (MODAIS) E FOLHAS
   numa tela própria, aberta inteira, como editor de documento: dentro de
   uma janela ele ficaria apertado no celular. Ver "o que ficou de fora".
 
+========================================================================
+3. O SISTEMA (cadastros completos para editar): artskala.com.br/system/
+========================================================================
+Entendi "pôr os elementos em system" como: tudo o que existe no site
+editável no Sistema (o Django admin, que já morava em /system/), com a cara
+da ArtSkala. Pelo app: menu > Conta > Sistema (só a função Gestão).
+- TODOS os cadastros estão lá (há teste que falha se um modelo novo ficar
+  de fora): clientes, orçamentos e itens, contratos, dados do contrato,
+  assinatura do representante, produtos, fotos, projetos (com vídeos),
+  pedidos, carrinhos, promoções, cupons, Instagram, fotos no banco.
+- Listas com busca, filtros, 50 por página e edição direto na lista onde
+  faz sentido (ativo, status do orçamento, preço e estoque do produto).
+- Dentro de um item: itens do orçamento, fotos do produto/projeto, vídeos
+  do projeto e os orçamentos do cliente.
+- Ações em massa: arquivar/reativar (nada é apagado), marcar orçamentos
+  como Enviado/Aprovado/Recusado, exportar clientes para planilha (CSV).
+- SÓ LEITURA, de propósito: o contrato (retrato congelado, hashes, traço do
+  cliente, IP e aparelho; ninguém cria, edita nem apaga por lá: gerar e
+  refazer é pelo app); a assinatura do representante (enviar e tratar a
+  foto é na tela Dados do contrato; no Sistema dá para ver e remover); os
+  Dados do contrato têm uma linha só e não se apagam.
+- Cores, símbolo e "Voltar ao app" da ArtSkala; o botão de modo escuro do
+  próprio Django continua no canto.
+
 VERIFICAÇÃO
 python manage.py test core

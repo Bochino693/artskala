@@ -1,0 +1,23 @@
+/* O Sistema (Django admin) com as cores e o símbolo da ArtSkala. Só variáveis e
+   uns retoques: o admin continua o do Django (e o modo escuro dele também). */
+:root, html[data-theme="light"] {
+    --primary: #c9233c; --secondary: #a91830; --accent: #ffd5da; --primary-fg: #fff;
+    --header-color: #ffe9ec; --header-branding-color: #fff; --header-bg: #a91830; --header-link-color: #fff;
+    --breadcrumbs-bg: #c9233c; --breadcrumbs-link-fg: #fff; --breadcrumbs-fg: #ffd5da;
+    --link-fg: #b21f35; --link-hover-color: #7f1324; --link-selected-fg: #c9233c;
+    --button-bg: #c9233c; --button-hover-bg: #a91830; --default-button-bg: #a91830; --default-button-hover-bg: #7f1324;
+    --selected-row: #fff3f5; --object-tools-bg: #64708a; --object-tools-hover-bg: #c9233c;
+    --font-family-primary: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+#header { background: linear-gradient(120deg, #a91830, #c9233c 55%, #ec3237); box-shadow: 0 6px 18px -8px rgba(169, 24, 48, .6); }
+.ak-marca-admin { display: inline-flex; align-items: center; gap: 10px; color: #fff !important; }
+.ak-marca-admin img { border-radius: 10px; background: #fff; }
+.ak-marca-admin strong { display: block; font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
+.ak-marca-admin strong span { color: #ffd5da; }
+.ak-marca-admin small { display: block; font-size: 11px; opacity: .85; letter-spacing: .04em; }
+.ak-voltar-app { font-weight: 700; }
+.ak-voltar-app .ic { width: 1em; height: 1em; fill: currentColor; vertical-align: -.12em; }
+.module, .inline-group, #changelist .changelist-form-container, .dashboard .module table { border-radius: 14px; overflow: hidden; }
+.module h2, .module caption, .inline-group h2 { border-radius: 0; }
+.button, input[type=submit], input[type=button], .submit-row input, a.button { border-radius: 10px !important; }
+input[type=text], input[type=email], input[type=number], input[type=url], input[type=password], select, textarea, .vTextField { border-radius: 9px; }

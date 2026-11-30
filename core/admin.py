@@ -21,9 +21,9 @@ from .models import (
 # CONFIGURAÇÃO GERAL DO PAINEL
 # ============================================================
 
-admin.site.site_header = "ArtSkala Admin"
-admin.site.site_title = "ArtSkala"
-admin.site.index_title = "Painel Administrativo"
+admin.site.site_header = "ArtSkala — Sistema"
+admin.site.site_title = "ArtSkala — Sistema"
+admin.site.index_title = "Cadastros completos"
 
 
 # ============================================================
@@ -719,12 +719,297 @@ class ArquivoNoBancoAdmin(admin.ModelAdmin):
         return format_html('<a href="{}" target="_blank" rel="noopener">abrir</a>', MidiaNoBanco().url(obj.nome))
 
 
-# ------------------------------------------------------------------ comercial
-from .models import Cliente  # noqa: E402
+# ======================================================================
+# COMERCIAL: clientes, orçamentos, contrato e assinatura
+# ("pôr os elementos em system, para poder editar")
+# ======================================================================
+import csv  # noqa: E402
+
+from django.http import HttpResponse  # noqa: E402
+from django.urls import reverse  # noqa: E402
+
+from .models import (  # noqa: E402
+    AssinaturaRepresentante, Cliente, DadosContrato, DocumentoAssinatura, ItemOrcamento, Orcamento,
+)
+
+
+@admin.action(description="Arquivar (sai das listas; nada é apagado)")
+def arquivar(modeladmin, request, queryset):
+    total = queryset.update(ativo=False)
+    modeladmin.message_user(request, f"{total} arquivado(s).")
+
+
+@admin.action(description="Reativar")
+def reativar(modeladmin, request, queryset):
+    total = queryset.update(ativo=True)
+    modeladmin.message_user(request, f"{total} reativado(s).")
+
+
+class OrcamentoDoClienteInline(admin.TabularInline):
+    model = Orcamento
+    fk_name = "cliente"
+    extra = 0
+    can_delete = False
+    show_change_link = True
+    fields = ("titulo", "status", "data_validade", "total", "criacao")
+    readonly_fields = fields
+    ordering = ("-criacao",)
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="Total")
+    def total(self, obj):
+        from .dinheiro import formatar_brl
+        return formatar_brl(obj.valor_total())
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related("itens")
 
 
 @admin.register(Cliente)
 class ClienteAdmin(admin.ModelAdmin):
-    list_display = ("nome", "tipo", "documento", "telefone", "email", "cidade", "ativo")
-    list_filter = ("tipo", "ativo")
-    search_fields = ("nome", "nome_fantasia", "documento", "telefone", "email")
+    list_display = ("nome", "tipo", "documento_br", "telefone_br", "email", "cidade", "uf", "n_orcamentos", "ativo")
+    list_display_links = ("nome",)
+    list_filter = ("tipo", "ativo", "uf", "criacao")
+    list_editable = ("ativo",)
+    search_fields = ("nome", "nome_fantasia", "contato", "documento", "telefone", "email", "cidade")
+    list_per_page = 50
+    readonly_fields = ("criado_por", "criacao", "modificado")
+    fieldsets = (
+        ("Cliente", {"fields": ("tipo", "nome", "nome_fantasia", "contato", "ativo")}),
+        ("Documento e contato", {"fields": ("documento", "telefone", "email"),
+                                 "description": "CPF/CNPJ e telefone só com os números."}),
+        ("Endereço", {"fields": ("cep", "endereco", "numero", "complemento", "bairro", "cidade", "uf")}),
+        ("Observações", {"fields": ("observacoes",)}),
+        ("Registro", {"fields": ("criado_por", "criacao", "modificado"), "classes": ("collapse",)}),
+    )
+    inlines = [OrcamentoDoClienteInline]
+    actions = [arquivar, reativar, "exportar_csv"]
+
+    def get_queryset(self, request):
+        from django.db.models import Count
+        return super().get_queryset(request).annotate(_n=Count("orcamentos"))
+
+    @admin.display(description="CPF/CNPJ", ordering="documento")
+    def documento_br(self, obj):
+        return obj.documento_formatado()
+
+    @admin.display(description="Telefone", ordering="telefone")
+    def telefone_br(self, obj):
+        return obj.telefone_formatado()
+
+    @admin.display(description="Orçamentos", ordering="_n")
+    def n_orcamentos(self, obj):
+        return obj._n
+
+    @admin.action(description="Exportar para planilha (CSV)")
+    def exportar_csv(self, request, queryset):
+        resposta = HttpResponse(content_type="text/csv; charset=utf-8")
+        resposta["Content-Disposition"] = 'attachment; filename="clientes-artskala.csv"'
+        resposta.write("﻿")
+        escritor = csv.writer(resposta, delimiter=";")
+        escritor.writerow(["Nome", "Tipo", "CPF/CNPJ", "Telefone", "E-mail", "Endereço", "Cidade", "UF"])
+        for c in queryset:
+            escritor.writerow([c.nome, c.get_tipo_display(), c.documento_formatado(), c.telefone_formatado(),
+                               c.email, c.endereco_completo(), c.cidade, c.uf])
+        return resposta
+
+
+class ItemOrcamentoInline(admin.TabularInline):
+    model = ItemOrcamento
+    extra = 0
+    fields = ("produto", "projeto", "descricao", "data_referencia", "quantidade", "valor_unitario", "custo_unitario")
+    autocomplete_fields = ("produto", "projeto")
+
+
+@admin.register(Orcamento)
+class OrcamentoAdmin(admin.ModelAdmin):
+    list_display = ("codigo_orc", "titulo", "cliente_nome", "status", "resposta", "data_validade", "total", "ativo", "criacao")
+    list_display_links = ("codigo_orc", "titulo")
+    list_filter = ("status", "resposta", "tipo", "forma_pagamento", "ativo", "criacao")
+    list_editable = ("status",)
+    search_fields = ("titulo", "cliente_nome", "cliente_email", "cliente_telefone", "cliente_documento", "cliente__nome")
+    date_hierarchy = "criacao"
+    list_select_related = ("cliente",)
+    list_per_page = 50
+    autocomplete_fields = ("cliente",)
+    readonly_fields = ("usuario", "token_publico", "enviado_em", "resposta", "respondido_em", "respondido_por",
+                       "resposta_documento", "resposta_mensagem", "resposta_ip", "resposta_navegador",
+                       "criacao", "modificado", "abrir_no_app")
+    fieldsets = (
+        ("Orçamento", {"fields": ("titulo", "tipo", "status", "ativo", "abrir_no_app")}),
+        ("Cliente (retrato do que foi proposto)", {"fields": ("cliente", "cliente_nome", "cliente_documento",
+                                                              "cliente_telefone", "cliente_email")}),
+        ("Local da instalação", {"fields": ("cep", "endereco", "numero", "complemento", "bairro", "cidade", "uf",
+                                            "distancia_km", "tempo_deslocamento_min"), "classes": ("collapse",)}),
+        ("Condições", {"fields": ("data_validade", "data_prevista_entrega", "prazo_execucao", "forma_pagamento",
+                                  "desconto_percentual", "custo_extra", "observacoes")}),
+        ("Resposta do cliente pelo link", {"fields": ("token_publico", "enviado_em", "resposta", "respondido_em",
+                                                      "respondido_por", "resposta_documento", "resposta_mensagem",
+                                                      "resposta_ip", "resposta_navegador"), "classes": ("collapse",)}),
+        ("Registro", {"fields": ("usuario", "criacao", "modificado"), "classes": ("collapse",)}),
+    )
+    inlines = [ItemOrcamentoInline]
+    actions = ["marcar_enviado", "marcar_aprovado", "marcar_recusado", arquivar, reativar]
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related("itens")
+
+    def save_model(self, request, obj, form, change):
+        if not change and not obj.usuario_id:
+            obj.usuario = request.user
+        super().save_model(request, obj, form, change)
+
+    @admin.display(description="Código", ordering="id")
+    def codigo_orc(self, obj):
+        from .dinheiro import codigo
+        return codigo(obj)
+
+    @admin.display(description="Total")
+    def total(self, obj):
+        from .dinheiro import formatar_brl
+        return formatar_brl(obj.valor_total())
+
+    @admin.display(description="No app")
+    def abrir_no_app(self, obj):
+        if not obj.pk:
+            return "—"
+        return format_html('<a href="{}">Abrir no app da gestão</a>', reverse("orcamento_detalhe", args=[obj.pk]))
+
+    def _status(self, request, queryset, status, rotulo):
+        total = queryset.update(status=status)
+        self.message_user(request, f"{total} orçamento(s) marcado(s) como {rotulo}.")
+
+    @admin.action(description="Marcar como Enviado")
+    def marcar_enviado(self, request, queryset):
+        self._status(request, queryset, "ENVIADO", "Enviado")
+
+    @admin.action(description="Marcar como Aprovado")
+    def marcar_aprovado(self, request, queryset):
+        self._status(request, queryset, "APROVADO", "Aprovado")
+
+    @admin.action(description="Marcar como Recusado")
+    def marcar_recusado(self, request, queryset):
+        self._status(request, queryset, "RECUSADO", "Recusado")
+
+
+@admin.register(ItemOrcamento)
+class ItemOrcamentoAdmin(admin.ModelAdmin):
+    list_display = ("__str__", "orcamento", "quantidade", "valor_unitario", "custo_unitario")
+    list_select_related = ("orcamento", "produto", "projeto")
+    search_fields = ("descricao", "orcamento__titulo", "produto__nome_produto", "projeto__titulo")
+    autocomplete_fields = ("orcamento", "produto", "projeto")
+
+
+@admin.register(DadosContrato)
+class DadosContratoAdmin(admin.ModelAdmin):
+    """Uma linha só (a tela "Dados do contrato" do app edita a mesma)."""
+    list_display = ("__str__", "razao_social", "cnpj", "cidade_foro", "garantia_meses", "multa_percentual", "modificado")
+    readonly_fields = ("atualizado_por", "modificado")
+    fieldsets = (
+        ("Empresa (CONTRATADA)", {"fields": ("razao_social", "nome_fantasia", "cnpj", "endereco_sede"),
+                                  "description": "CNPJ só com os números. Sem razão social, CNPJ e cidade do foro o contrato não sai."}),
+        ("Foro", {"fields": ("cidade_foro", "uf_foro")}),
+        ("Representante", {"fields": ("representante_nome", "representante_rg", "representante_endereco")}),
+        ("Números das cláusulas", {"fields": ("garantia_meses", "multa_percentual")}),
+        ("Registro", {"fields": ("atualizado_por", "modificado")}),
+    )
+
+    def has_add_permission(self, request):
+        return not DadosContrato.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def save_model(self, request, obj, form, change):
+        from .validacoes import somente_digitos
+        obj.cnpj = somente_digitos(obj.cnpj)
+        obj.uf_foro = (obj.uf_foro or "").upper()[:2]
+        obj.atualizado_por = request.user
+        super().save_model(request, obj, form, change)
+
+
+@admin.register(AssinaturaRepresentante)
+class AssinaturaRepresentanteAdmin(admin.ModelAdmin):
+    """Só consulta e remoção: a foto é enviada e tratada na tela Dados do contrato do app."""
+    list_display = ("previa", "largura", "altura", "enviada_por", "criado_em")
+    fields = ("previa", "largura", "altura", "sha256", "enviada_por", "criado_em")
+    readonly_fields = fields
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("enviada_por")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="Assinatura")
+    def previa(self, obj):
+        from .assinatura_representante import data_url
+        return format_html('<img src="{}" alt="" style="max-height:70px;background:#fff;padding:4px;border-radius:8px">', data_url(obj.png))
+
+
+@admin.register(DocumentoAssinatura)
+class DocumentoAssinaturaAdmin(admin.ModelAdmin):
+    """Contratos: só leitura. O retrato congelado, os hashes, o traço, IP e aparelho
+    não se editam; documento assinado não muda. Gerar e refazer é pelo app."""
+    list_display = ("id", "orcamento", "contratante", "situacao", "criado_em", "assinado_em", "assinante_nome", "links_gerados")
+    list_filter = ("situacao", "criado_em", "assinado_em")
+    search_fields = ("orcamento__titulo", "orcamento__cliente_nome", "assinante_nome", "assinante_documento",
+                     "hash_conteudo", "codigo_publico")
+    list_select_related = ("orcamento",)
+    date_hierarchy = "criado_em"
+    fields = ("orcamento", "situacao", "codigo_publico", "criado_por", "criado_em", "links_gerados", "ultimo_link_em",
+              "aberto_em", "assinado_em", "assinante_nome", "assinante_documento", "assinatura_ip",
+              "assinatura_navegador", "traco", "hash_conteudo", "hash_assinado", "conteudo_legivel", "via")
+    readonly_fields = fields
+    actions = None
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).defer("assinatura_png")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False          # abre só para ver (permissão de visualizar)
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="Contratante")
+    def contratante(self, obj):
+        return ((obj.conteudo or {}).get("contratante") or {}).get("nome", "")
+
+    @admin.display(description="Traço do cliente")
+    def traco(self, obj):
+        from .documento_assinatura import assinatura_data_url
+        doc = DocumentoAssinatura.objects.only("assinatura_png").get(pk=obj.pk)
+        url = assinatura_data_url(doc)
+        return format_html('<img src="{}" alt="" style="max-height:80px;background:#fff">', url) if url else "—"
+
+    @admin.display(description="Retrato congelado (JSON)")
+    def conteudo_legivel(self, obj):
+        import json
+        return format_html('<pre style="white-space:pre-wrap;max-height:420px;overflow:auto">{}</pre>',
+                           json.dumps(obj.conteudo, ensure_ascii=False, indent=2))
+
+    @admin.display(description="Via")
+    def via(self, obj):
+        return format_html('<a href="{}">Abrir a via no app</a>', reverse("contrato_via", args=[obj.pk]))
+
+
+# ------------------------------------------- ações em massa no catálogo
+class VideoProjetoInline(admin.TabularInline):
+    model = VideoProjeto
+    extra = 0
+    fields = ("titulo", "url", "ativo")
+
+
+ProjetoAdmin.inlines = list(ProjetoAdmin.inlines) + [VideoProjetoInline]
+for _modelo_admin in (CategoriaProdutosAdmin, ProdutoAdmin, ProjetoAdmin, PromocaoAdmin, CupomAdmin):
+    _modelo_admin.actions = list(getattr(_modelo_admin, "actions", None) or []) + [arquivar, reativar]
+    _modelo_admin.list_per_page = 50
