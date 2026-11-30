@@ -1049,3 +1049,69 @@ class AssinaturaTestemunhaAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+
+# ------------------------------------------------------------- pagamentos
+from .models import Pagamento, Parcela  # noqa: E402
+
+
+class ParcelaInline(admin.TabularInline):
+    model = Parcela
+    extra = 0
+    fields = ("numero", "valor", "vencimento", "forma", "observacao")
+
+
+class PagamentoInline(admin.TabularInline):
+    model = Pagamento
+    extra = 0
+    fields = ("data", "valor", "forma", "parcela", "observacao", "excluido_em", "motivo_exclusao")
+    readonly_fields = ("excluido_em", "motivo_exclusao")
+    can_delete = False
+
+
+OrcamentoAdmin.inlines = list(OrcamentoAdmin.inlines) + [ParcelaInline, PagamentoInline]
+
+
+@admin.register(Parcela)
+class ParcelaAdmin(admin.ModelAdmin):
+    list_display = ("orcamento", "numero", "valor", "vencimento", "forma")
+    list_filter = ("forma", "vencimento")
+    list_select_related = ("orcamento",)
+    search_fields = ("orcamento__titulo", "orcamento__cliente_nome")
+    autocomplete_fields = ("orcamento",)
+    date_hierarchy = "vencimento"
+
+
+@admin.register(Pagamento)
+class PagamentoAdmin(admin.ModelAdmin):
+    """Excluir pelo Sistema não é permitido: no app, "excluir" guarda o motivo e quem fez."""
+    list_display = ("orcamento", "data", "valor", "forma", "parcela", "tem_comprovante", "registrado_por", "excluido_em")
+    list_filter = ("forma", "data", ("excluido_em", admin.EmptyFieldListFilter))
+    list_select_related = ("orcamento", "parcela", "registrado_por")
+    search_fields = ("orcamento__titulo", "orcamento__cliente_nome", "observacao")
+    autocomplete_fields = ("orcamento",)
+    readonly_fields = ("registrado_por", "registrado_em", "excluido_em", "excluido_por", "motivo_exclusao", "comprovante_link")
+    date_hierarchy = "data"
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).defer("comprovante")
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.registrado_por = request.user
+        super().save_model(request, obj, form, change)
+
+    @admin.display(description="Comprovante", boolean=True)
+    def tem_comprovante(self, obj):
+        return bool(obj.comprovante_tamanho)
+
+    @admin.display(description="Comprovante")
+    def comprovante_link(self, obj):
+        if not obj.comprovante_tamanho:
+            return "—"
+        return format_html('<a href="{}" target="_blank" rel="noopener">abrir ({} KB)</a>',
+                           reverse("pagamento_comprovante", args=[obj.pk]), obj.comprovante_tamanho // 1024)

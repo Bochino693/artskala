@@ -67,8 +67,24 @@
 
   <section class="cartao">
     <h2>3. Pagamentos</h2>
-    <p>Condição contratada: <b>{{ doc.pagamento }}</b> · total {{ doc.valores.total }}.</p>
-    <p class="fraco">O sistema ainda não registra pagamentos nem parcelas dos orçamentos: junte a este dossiê os comprovantes (Pix, boletos, notas fiscais) e as conversas de cobrança.</p>
+    <p>Condição contratada: <b>{{ doc.pagamento }}</b> · total {{ doc.valores.total }} · recebido <b>{{ financeiro.pago|brl }}</b> · em aberto <b>{{ financeiro.aberto|brl }}</b>{% if financeiro.em_atraso %} · em atraso <b>{{ financeiro.em_atraso|brl }}</b>{% endif %}. Posição em {{ gerado_em|date:"d/m/Y" }}.</p>
+    {% if financeiro.parcelas %}
+    <table>
+      <tr><th style="width:auto">Parcela</th><th style="width:auto">Vencimento</th><th style="width:auto">Valor</th><th style="width:auto">Recebido</th><th style="width:auto">Situação</th><th style="width:auto">Saldo atualizado*</th></tr>
+      {% for p in financeiro.parcelas %}<tr><td>{{ p.parcela.numero }}</td><td>{{ p.parcela.vencimento|date:"d/m/Y" }}</td><td>{{ p.parcela.valor|brl }}</td><td>{{ p.pago|brl }}</td><td>{{ p.rotulo }}</td>
+        <td>{% if p.situacao == "vencida" %}{{ p.saldo|brl }} + multa {{ p.multa|brl }} + juros {{ p.juros|brl }} = <b>{{ p.atualizado|brl }}</b>{% elif p.situacao == "paga" %}—{% else %}{{ p.saldo|brl }}{% endif %}</td></tr>{% endfor %}
+    </table>
+    {% if financeiro.em_atraso %}<p class="fraco" style="margin-top:6px">Saldo devedor em atraso atualizado: <b>{{ financeiro.atualizado_atraso|brl }}</b>.</p>{% endif %}
+    <p class="fraco" style="font-size:12px">* Multa de 2% e juros de 1% ao mês, pro rata dia, sobre o saldo de cada parcela vencida (cláusula da inadimplência). A correção monetária pelo IPCA não está somada: depende do índice de cada mês, que o sistema não tem; calcule-a à parte (por exemplo, na Calculadora do Cidadão do Banco Central).</p>
+    {% else %}<p class="fraco">Nenhuma parcela registrada no sistema.</p>{% endif %}
+    {% if financeiro.pagamentos or financeiro.excluidos %}
+    <table style="margin-top:8px">
+      <tr><th style="width:auto">Data</th><th style="width:auto">Valor</th><th style="width:auto">Forma</th><th style="width:auto">Parcela</th><th style="width:auto">Comprovante</th><th style="width:auto">Registro</th></tr>
+      {% for pg in financeiro.pagamentos %}<tr><td>{{ pg.data|date:"d/m/Y" }}</td><td>{{ pg.valor|brl }}</td><td>{{ pg.get_forma_display }}</td><td>{{ pg.parcela.numero|default:"—" }}</td><td>{% if pg.comprovante_tamanho %}{{ pg.comprovante_nome }}{% else %}—{% endif %}</td><td>{{ pg.registrado_por.get_full_name|default:pg.registrado_por.username|default:"—" }} em {{ pg.registrado_em|date:"d/m/Y H:i" }}{% if pg.observacao %} · {{ pg.observacao }}{% endif %}</td></tr>{% endfor %}
+      {% for pg in financeiro.excluidos %}<tr><td><s>{{ pg.data|date:"d/m/Y" }}</s></td><td><s>{{ pg.valor|brl }}</s></td><td colspan="4">Excluído por {{ pg.excluido_por.get_full_name|default:pg.excluido_por.username|default:"—" }} em {{ pg.excluido_em|date:"d/m/Y H:i" }}: {{ pg.motivo_exclusao }}</td></tr>{% endfor %}
+    </table>
+    <p class="fraco" style="font-size:12px">Os comprovantes ficam guardados no sistema (abra pelo orçamento, bloco Pagamentos) para imprimir e juntar.</p>
+    {% endif %}
   </section>
 
   <section class="cartao">

@@ -23,6 +23,7 @@ from .models import Cliente, DadosContrato, DocumentoAssinatura, Orcamento
 from .validacoes import cnpj_valido, somente_digitos, whatsapp_internacional
 from .views import SuperuserGestaoRequiredMixin
 from .views_assinatura import contexto_da_folha
+from .pagamentos import resumo as resumo_financeiro
 
 
 def endereco_do_site(request, nome, *args) -> str:
@@ -376,6 +377,7 @@ class DossieView(SuperuserGestaoRequiredMixin, View):
             "gerado_em": timezone.localtime(),
             "outros_contratos": DocumentoAssinatura.objects.filter(orcamento=o).exclude(pk=documento.pk).order_by("criado_em"),
             "codigo_cliente": tsv.codigo_legivel(documento.codigo_verificacao),
+            "financeiro": resumo_financeiro(o),
             "codigos_testemunhas": {t.ordem: tsv.codigo_legivel(t.codigo_verificacao) for t in testemunhas},
         })
         return render(request, "gestao/dossie.html", ctx)

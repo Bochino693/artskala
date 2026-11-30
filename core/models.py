@@ -1009,3 +1009,59 @@ class AssinaturaTestemunha(models.Model):
     @property
     def assinado(self):
         return self.situacao == self.Situacao.ASSINADO
+
+
+# ======================================================================
+# PAGAMENTOS DO ORÇAMENTO / CONTRATO (core/pagamentos.py)
+# ======================================================================
+
+class Parcela(models.Model):
+    """O que o cliente combinou pagar e quando (gerada da forma de pagamento e editável)."""
+
+    orcamento = models.ForeignKey(Orcamento, on_delete=models.CASCADE, related_name="parcelas")
+    numero = models.PositiveSmallIntegerField(default=1)
+    valor = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
+    vencimento = models.DateField()
+    forma = models.CharField(max_length=20, choices=Orcamento.FORMAS_PAGAMENTO, default="PIX")
+    observacao = models.CharField(max_length=160, blank=True, default="")
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Parcela"
+        verbose_name_plural = "Parcelas"
+        ordering = ["orcamento_id", "vencimento", "numero"]
+
+    def __str__(self):
+        return f"Parcela {self.numero} de {self.orcamento}"
+
+
+class Pagamento(models.Model):
+    """Um pagamento recebido. Não se apaga: "excluir" marca com motivo e quem fez (rastro)."""
+
+    orcamento = models.ForeignKey(Orcamento, on_delete=models.CASCADE, related_name="pagamentos")
+    parcela = models.ForeignKey(Parcela, on_delete=models.SET_NULL, null=True, blank=True, related_name="pagamentos")
+    data = models.DateField()
+    valor = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
+    forma = models.CharField(max_length=20, choices=Orcamento.FORMAS_PAGAMENTO, default="PIX")
+    observacao = models.CharField(max_length=240, blank=True, default="")
+    comprovante = models.BinaryField(null=True, blank=True, editable=False)
+    comprovante_tipo = models.CharField(max_length=40, blank=True, default="", editable=False)
+    comprovante_nome = models.CharField(max_length=120, blank=True, default="", editable=False)
+    comprovante_tamanho = models.PositiveIntegerField(default=0, editable=False)
+    registrado_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    registrado_em = models.DateTimeField(auto_now_add=True)
+    excluido_em = models.DateTimeField(null=True, blank=True)
+    excluido_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    motivo_exclusao = models.CharField(max_length=240, blank=True, default="")
+
+    class Meta:
+        verbose_name = "Pagamento recebido"
+        verbose_name_plural = "Pagamentos recebidos"
+        ordering = ["-data", "-id"]
+
+    def __str__(self):
+        return f"Pagamento de {self.orcamento} em {self.data:%d/%m/%Y}"
+
+    @property
+    def excluido(self):
+        return self.excluido_em is not None

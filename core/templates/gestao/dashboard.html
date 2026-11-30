@@ -60,6 +60,13 @@
         <div class="valor">{{ kpis.clientes|numero_br }}</div>
         <div class="apoio">{{ kpis.clientes_mes }} novo{{ kpis.clientes_mes|pluralize }} este mês{% if pode.clientes %} · <a href="{% url 'gestao_clientes' %}">ver</a>{% endif %} · {{ kpis.contas_site }} conta{{ kpis.contas_site|pluralize }} no site</div>
     </div>
+    {% if receber %}
+    <a class="cartao-stat {% if receber.em_atraso %}vermelho{% else %}verde{% endif %}" href="{% url 'orcamentos' %}?financeiro=atraso">
+        <div class="rotulo">A receber / em atraso</div>
+        <div class="valor">{{ receber.a_receber|brl }}</div>
+        <div class="apoio">{% if receber.em_atraso %}<b>{{ receber.em_atraso|brl }} em atraso</b> · {{ receber.parcelas_em_atraso }} parcela{{ receber.parcelas_em_atraso|pluralize }} · {{ receber.clientes_em_atraso }} cliente{{ receber.clientes_em_atraso|pluralize }}{% else %}Nada em atraso{% endif %}</div>
+    </a>
+    {% endif %}
 </div>
 
 <div class="painel-grade">

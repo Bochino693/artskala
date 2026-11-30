@@ -13,7 +13,7 @@ from .tests_clientes import gerar_cpf
 
 #: teto de consultas por tela (folga pequena sobre o medido; ver LEIA-ME-APP.txt)
 TETO = {
-    "/interno/": 18,
+    "/interno/": 19,  # +1: cartão "A receber / em atraso" (uma consulta)
     "/interno/orcamentos/": 11,
     "/interno/clientes/": 10,
     "/interno/assinaturas/": 12,

@@ -1,0 +1,8 @@
+{% load artskala %}
+<form method="post" action="{% url 'pagamento_excluir' p.pk %}" novalidate>
+    {% csrf_token %}
+    {% if erro %}<div class="aviso-faixa erro" role="alert">{{ erro }}</div>{% endif %}
+    <p>Pagamento de <b>{{ p.valor|brl }}</b> em {{ p.data|date:"d/m/Y" }}. Ele deixa de contar, mas <b>não é apagado</b>: fica no registro com o motivo, quem excluiu e quando.</p>
+    <div class="campo"><label for="ex-motivo">Motivo</label><input type="text" id="ex-motivo" name="motivo" maxlength="240" required minlength="5" placeholder="Ex.: lançado em dobro"></div>
+    <div class="acoes-janela"><button type="button" class="btn btn-secundario" data-janela-fechar>Cancelar</button><button type="submit" class="btn btn-perigo">{% icone "trash3" %}Excluir pagamento</button></div>
+</form>

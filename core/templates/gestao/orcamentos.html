@@ -32,10 +32,11 @@
     {% endif %}
 </div>
 
-{% if orcamento and envio or orcamento and cartao %}
+{% if orcamento and envio or orcamento and cartao or orcamento and financeiro %}
 <div class="acoes-orcamento" style="margin-bottom:20px">
     {% if envio %}{% include "gestao/partes/envio_proposta.html" %}{% endif %}
     {% if cartao %}{% include "gestao/partes/cartao_contrato.html" %}{% endif %}
+    {% if financeiro %}{% include "gestao/partes/cartao_pagamentos.html" %}{% endif %}
 </div>
 {% endif %}
 
@@ -55,7 +56,8 @@
         <button type="button" class="btn btn-secundario" data-todas-linhas="#tabela-orcamentos">Abrir todos</button>
     </form>
     <nav class="chips chips-rolam" aria-label="Filtrar por status" style="margin-top:10px" data-trocar="#lista-orcamentos, #filtros-orcamentos">
-        <a class="chip {% if not status_filtro %}ativo{% endif %}" href="?q={{ busca|urlencode }}">Todos</a>
+        <a class="chip {% if not status_filtro and not financeiro_filtro %}ativo{% endif %}" href="?q={{ busca|urlencode }}">Todos</a>
+        {% if pode.pagamentos %}<a class="chip chip-perigo {% if financeiro_filtro == 'atraso' %}ativo{% endif %}" href="?financeiro=atraso&amp;q={{ busca|urlencode }}">{% icone "exclamation-triangle-fill" %}Em atraso</a>{% endif %}
         {% for chave, rotulo in status_choices %}<a class="chip {% if status_filtro == chave %}ativo{% endif %}" href="?status={{ chave }}&amp;q={{ busca|urlencode }}">{{ rotulo }}</a>{% endfor %}
     </nav>
 </div>

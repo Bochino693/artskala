@@ -226,12 +226,48 @@ tela Assinaturas), para imprimir ou salvar em PDF:
   código de verificação); a conferência de integridade feita na hora; o
   diário de bordo completo; as versões anteriores do contrato; e o
   contrato inteiro.
-- PAGAMENTOS: o sistema não registra pagamentos nem parcelas dos
-  orçamentos. O dossiê mostra a condição contratada e avisa para juntar
-  os comprovantes (Pix, boletos, notas) e as conversas de cobrança.
+- PAGAMENTOS: o dossiê traz as parcelas (vencimento, valor, recebido,
+  situação), os pagamentos recebidos com o nome do comprovante, os
+  pagamentos excluídos (quem, quando, motivo) e o saldo devedor. Ver o
+  item 5.
 - A via do cliente (/contrato/assinado/...) é a cópia que vai pelo
   WhatsApp ("Enviar a via por WhatsApp"); ela mostra as testemunhas e o
   código de verificação.
+
+========================================================================
+5. PAGAMENTOS E PARCELAS (orçamento aprovado > bloco "Pagamentos")
+========================================================================
+Quem usa: Gestão e Vendas registram; EXCLUIR pagamento é só da Gestão.
+- PARCELAS: botão "Gerar parcelas". Já vem preenchido pela forma
+  combinada: "A combinar" = 2 parcelas, 50% de entrada e o resto na
+  entrega prevista (ou 30 dias); Pix/cartão/dinheiro/transferência/
+  boleto = 1 parcela à vista na data da aprovação. Escolha quantidade (1 a
+  36), entrada em %, 1º vencimento, intervalo em dias e forma; a sobra de
+  centavos vai na última. Depois, "Parcelas" edita valor, vencimento e
+  forma de cada uma. Se a soma não bater com o total, o bloco avisa.
+  Refazer do zero só enquanto não houver pagamento registrado.
+- REGISTRAR PAGAMENTO: data, valor, forma, parcela (padrão: a mais antiga
+  em aberto), observação e comprovante opcional: foto (JPEG, PNG, WebP) ou
+  PDF, até 4 MB. O arquivo é conferido abrindo-o (SVG, HTML disfarçado e
+  PDF cortado são recusados); a foto é regravada (sem os dados do celular,
+  até 2000 px). Fica guardado no banco e só abre para a equipe com acesso.
+- SITUAÇÃO de cada parcela: Paga, Em aberto ou "Vencida há N dias"
+  (destacada em vermelho). Totais: contrato, recebido, em aberto e em
+  atraso.
+- EXCLUIR (só Gestão): pede o motivo. Não apaga: o pagamento fica riscado
+  no histórico com quem excluiu, quando e por quê (também no dossiê).
+- LEMBRETE POR WHATSAPP: o botão do WhatsApp em cada parcela em aberto ou
+  vencida abre a conversa com a mensagem pronta. Nada é enviado sozinho.
+- ONDE MAIS APARECE: filtro "Em atraso" na lista de Orçamentos; cartão "A
+  receber / em atraso" no Painel (clique abre o filtro); bloco
+  "Pagamentos em aberto" na ficha do cliente; dossiê do contrato.
+- SALDO DEVEDOR NO DOSSIÊ: para cada parcela vencida, o saldo + multa de
+  2% + juros de 1% ao mês pro rata dia (as cláusulas do contrato). A
+  correção pelo IPCA NÃO é somada: depende do índice de cada mês, que o
+  sistema não tem; calcule à parte (ex.: Calculadora do Cidadão do Banco
+  Central) ou deixe com o advogado.
+- No Sistema (/system/): Parcelas e Pagamentos, também dentro do
+  orçamento. Pelo Sistema não dá para apagar pagamento.
 
 VERIFICAÇÃO
 python manage.py test core

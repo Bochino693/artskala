@@ -1,0 +1,31 @@
+{% load artskala l10n %}
+{% if erro %}<div class="aviso-faixa erro" role="alert">{{ erro }}</div>{% endif %}
+{% if resumo.parcelas %}
+<form method="post" action="{% url 'pagamento_parcelas' o.pk %}" novalidate>
+    {% csrf_token %}<input type="hidden" name="acao" value="editar">
+    <p class="texto-fraco" style="margin:0 0 10px">Total do orçamento: <b>{{ resumo.total|brl }}</b>. Ajuste valor, vencimento e forma de cada parcela.</p>
+    {% for item in resumo.parcelas %}{% with p=item.parcela %}
+    <div class="linha-campos fin-editar">
+        <div class="campo"><label for="pv{{ p.pk }}">Parcela {{ p.numero }} · valor</label><input type="text" id="pv{{ p.pk }}" name="valor_{{ p.pk }}" data-campo="dinheiro" value="{{ p.valor|unlocalize }}"></div>
+        <div class="campo"><label for="pd{{ p.pk }}">Vencimento</label><input type="date" id="pd{{ p.pk }}" name="vencimento_{{ p.pk }}" value="{{ p.vencimento|date:'Y-m-d' }}"></div>
+        <div class="campo"><label for="pf{{ p.pk }}">Forma</label><select id="pf{{ p.pk }}" name="forma_{{ p.pk }}">{% for c, r in formas %}<option value="{{ c }}" {% if p.forma == c %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+    </div>
+    {% endwith %}{% endfor %}
+    <div class="acoes-janela"><button type="button" class="btn btn-secundario" data-janela-fechar>Cancelar</button><button type="submit" class="btn btn-primario">{% icone "check2" %}Salvar parcelas</button></div>
+</form>
+{% if not tem_pagamento %}<hr style="border:0;border-top:1px dashed var(--linha);margin:16px 0"><p class="texto-fraco" style="margin:0 0 8px">Ou refaça todas as parcelas:</p>{% endif %}
+{% endif %}
+{% if not resumo.parcelas or not tem_pagamento %}
+<form method="post" action="{% url 'pagamento_parcelas' o.pk %}" novalidate>
+    {% csrf_token %}<input type="hidden" name="acao" value="gerar">
+    {% if not resumo.parcelas %}<p class="texto-fraco" style="margin:0 0 10px">Combinado no orçamento: <b>{{ o.get_forma_pagamento_display }}</b>{% if o.prazo_execucao %} · prazo {{ o.prazo_execucao }}{% endif %}. Total {{ resumo.total|brl }}.</p>{% endif %}
+    <div class="linha-campos">
+        <div class="campo"><label for="gq">Parcelas</label><input type="text" id="gq" name="quantidade" data-campo="inteiro" min="1" value="{{ sugestao.quantidade }}"></div>
+        <div class="campo"><label for="ge">Entrada (%)</label><input type="text" id="ge" name="entrada" data-campo="pct" value="{{ sugestao.entrada|unlocalize }}"></div>
+        <div class="campo"><label for="gp">1º vencimento</label><input type="date" id="gp" name="primeiro" value="{{ sugestao.primeiro|date:'Y-m-d' }}"></div>
+        <div class="campo"><label for="gi">Intervalo (dias)</label><input type="text" id="gi" name="intervalo" data-campo="inteiro" min="1" value="{{ sugestao.intervalo }}"></div>
+    </div>
+    <fieldset class="chips campo"><legend>Forma</legend>{% for c, r in formas %}<label class="chip"><input type="radio" name="forma" value="{{ c }}" {% if sugestao.forma == c %}checked{% endif %}><span>{{ r }}</span></label>{% endfor %}</fieldset>
+    <div class="acoes-janela"><button type="button" class="btn btn-secundario" data-janela-fechar>Cancelar</button><button type="submit" class="btn btn-primario">{% icone "calendar3" %}{% if resumo.parcelas %}Refazer parcelas{% else %}Gerar parcelas{% endif %}</button></div>
+</form>
+{% endif %}

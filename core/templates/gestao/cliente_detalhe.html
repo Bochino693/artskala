@@ -49,6 +49,20 @@
             </ul>
             {% else %}<div class="vazio-mini">Nenhum orçamento ainda.</div>{% endif %}
         </section>
+        {% if devendo and devendo.itens %}
+        <section class="painel" id="financeiro-cliente">
+            <h2 class="painel-titulo">{% icone "cash-coin" %} Pagamentos em aberto</h2>
+            <p style="margin:0 0 8px">Em aberto: <b>{{ devendo.aberto|brl }}</b>{% if devendo.atraso %} · <span class="etiqueta perigo">em atraso {{ devendo.atraso|brl }}</span>{% endif %}</p>
+            <ul class="lista-simples">
+                {% for p in devendo.itens %}
+                <li><a href="{% url 'orcamento_detalhe' p.parcela.orcamento_id %}#pagamentos">
+                    <span><strong>{{ p.parcela.orcamento.titulo }} · parcela {{ p.parcela.numero }}</strong><small>vence {{ p.parcela.vencimento|date:"d/m/Y" }}</small></span>
+                    <span class="direita"><span class="etiqueta {% if p.situacao == 'vencida' %}perigo{% else %}alerta{% endif %}">{{ p.rotulo }}</span><br><small>{{ p.saldo|brl }}</small></span>
+                </a></li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
         <section class="painel" id="assinaturas">
             <h2 class="painel-titulo">Contratos e assinaturas</h2>
             {% if assinaturas %}

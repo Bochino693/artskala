@@ -91,8 +91,18 @@ class ClienteDetalheView(SuperuserGestaoRequiredMixin, View):
             "total_aprovado": sum((o.valor_total() for o in aprovados), 0),
             "n_aprovados": len(aprovados),
             "assinaturas": self._assinaturas(cliente),
+            "devendo": self._devendo(cliente),
             "secao_ativa": "clientes",
         }
+
+    def _devendo(self, cliente):
+        from .equipe import pode
+        if not pode(self.request.user, "pagamentos"):
+            return None
+        from .pagamentos import em_aberto_do_cliente
+        itens = em_aberto_do_cliente(cliente)
+        return {"itens": itens, "aberto": sum((i.saldo for i in itens), 0),
+                "atraso": sum((i.saldo for i in itens if i.situacao == "vencida"), 0)}
 
     @staticmethod
     def _assinaturas(cliente):

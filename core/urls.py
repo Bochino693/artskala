@@ -41,6 +41,7 @@ from .views_midia import GestaoFotosView, espelhar_midia_cron, midia_banco
 from .views_interno import LoginEquipeView, SairEquipeView
 from .views_clientes import ClienteDetalheView, ClienteJanelaView, ClientesBuscaView, ClientesView
 from .views_proposta import PropostaPublicaView, RegistrarEnvioView
+from .views_pagamentos import ComprovanteView, ExcluirPagamentoView, ParcelasView, RegistrarPagamentoView
 from .views_assinatura import assinar_como_testemunha, assinar_contrato, contrato_assinado, verificar_documento
 from .views_contrato import (AssinaturaRepresentanteView, AssinaturasView, ContratoViaView, DadosContratoView,
                              DossieView, GerarContratoView, LinkAssinaturaView, LinkTestemunhaView,
@@ -142,6 +143,10 @@ ROTAS_INTERNAS = [
     ("orcamentos/<int:pk>/imprimir/", PropostaImpressaoView.as_view(), "proposta_impressao"),
     ("orcamentos/<int:pk>/enviar/", RegistrarEnvioView.as_view(), "proposta_enviar"),
     ("orcamentos/novo/editor/", OrcamentoEditorView.as_view(), "orcamento_editor_novo"),
+    ("orcamentos/<int:pk>/parcelas/", ParcelasView.as_view(), "pagamento_parcelas"),
+    ("orcamentos/<int:pk>/pagamentos/novo/", RegistrarPagamentoView.as_view(), "pagamento_registrar"),
+    ("pagamentos/<int:pk>/excluir/", ExcluirPagamentoView.as_view(), "pagamento_excluir"),
+    ("pagamentos/<int:pk>/comprovante/", ComprovanteView.as_view(), "pagamento_comprovante"),
     ("orcamentos/<int:pk>/editor/", OrcamentoEditorView.as_view(), "orcamento_editor"),
     ("orcamentos/<int:pk>/contrato/", GerarContratoView.as_view(), "contrato_gerar"),
     ("contratos/<int:pk>/", ContratoViaView.as_view(), "contrato_via"),

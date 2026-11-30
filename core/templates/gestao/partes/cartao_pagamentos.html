@@ -1,0 +1,46 @@
+{% load artskala %}
+{% comment %} Bloco "Pagamentos" do orçamento aprovado (core/views_pagamentos.py, core/pagamentos.py). {% endcomment %}
+{% with r=financeiro.resumo %}
+<section class="cartao-acao" id="pagamentos">
+    <h2>{% icone "cash-coin" %} Pagamentos
+        {% if r.em_atraso %}<span class="etiqueta perigo">Em atraso: {{ r.em_atraso|brl }}</span>
+        {% elif r.parcelas and not r.aberto %}<span class="etiqueta ok">Quitado</span>{% endif %}
+    </h2>
+    <div class="fin-totais">
+        <div><small>Total do contrato</small><strong>{{ r.total|brl }}</strong></div>
+        <div class="ok"><small>Recebido</small><strong>{{ r.pago|brl }}</strong></div>
+        <div class="{% if r.em_atraso %}perigo{% endif %}"><small>Em aberto</small><strong>{{ r.aberto|brl }}</strong></div>
+    </div>
+    {% if r.parcelas %}
+    {% if r.diferenca %}<div class="aviso-faixa alerta">A soma das parcelas ({{ r.soma_parcelas|brl }}) não bate com o total do orçamento: diferença de {{ r.diferenca|brl }}. Ajuste em “Parcelas”.</div>{% endif %}
+    <ul class="lista-simples">
+        {% for p in r.parcelas %}
+        <li><div class="fin-parcela {{ p.situacao }}">
+            <span><strong>Parcela {{ p.parcela.numero }} · {{ p.parcela.valor|brl }}</strong>
+                <small>vence {{ p.parcela.vencimento|date:"d/m/Y" }} · {{ p.parcela.get_forma_display }}{% if p.pago and p.situacao != "paga" %} · recebido {{ p.pago|brl }}{% endif %}</small></span>
+            <span class="acoes-linha">
+                <span class="etiqueta {% if p.situacao == 'paga' %}ok{% elif p.situacao == 'vencida' %}perigo{% else %}alerta{% endif %}">{{ p.rotulo }}</span>
+                {% if p.lembrete %}<a class="btn btn-secundario btn-mini btn-so-icone" href="{{ p.lembrete }}" target="_blank" rel="noopener" title="Lembrete por WhatsApp" aria-label="Lembrete da parcela {{ p.parcela.numero }} por WhatsApp">{% icone "whatsapp" %}</a>{% endif %}
+            </span>
+        </div></li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p>Ainda sem parcelas. Gere a partir da forma combinada ({{ orcamento.get_forma_pagamento_display }}) e ajuste se precisar.</p>
+    {% endif %}
+    <div class="acoes-linha" style="margin-top:10px">
+        <a class="btn btn-primario" href="{% url 'orcamento_detalhe' orcamento.pk %}#pagamentos" data-janela="{% url 'pagamento_registrar' orcamento.pk %}" data-janela-titulo="Registrar pagamento">{% icone "plus-lg" %}Registrar pagamento</a>
+        <a class="btn btn-secundario" href="{% url 'orcamento_detalhe' orcamento.pk %}#pagamentos" data-janela="{% url 'pagamento_parcelas' orcamento.pk %}" data-janela-titulo="Parcelas">{% icone "calendar3" %}{% if r.parcelas %}Parcelas{% else %}Gerar parcelas{% endif %}</a>
+    </div>
+    {% if r.pagamentos or r.excluidos %}
+    <details class="diario" {% if r.pagamentos %}open{% endif %}><summary>Pagamentos recebidos ({{ r.pagamentos|length }})</summary>
+        <ul>
+        {% for pg in r.pagamentos %}<li><time>{{ pg.data|date:"d/m/Y" }}</time> <b>{{ pg.valor|brl }}</b> · {{ pg.get_forma_display }}{% if pg.parcela %} · parcela {{ pg.parcela.numero }}{% endif %}{% if pg.observacao %} · {{ pg.observacao }}{% endif %}
+            {% if pg.comprovante_tamanho %} · <a href="{% url 'pagamento_comprovante' pg.pk %}" target="_blank" rel="noopener">{% icone "file-earmark-check" %} comprovante</a>{% endif %}
+            {% if financeiro.pode_excluir %} · <a href="#pagamentos" data-janela="{% url 'pagamento_excluir' pg.pk %}" data-janela-titulo="Excluir pagamento">excluir</a>{% endif %}</li>{% endfor %}
+        {% for pg in r.excluidos %}<li class="excluido"><time>{{ pg.data|date:"d/m/Y" }}</time> <s>{{ pg.valor|brl }}</s> · excluído por {{ pg.excluido_por.get_full_name|default:pg.excluido_por.username|default:"—" }} em {{ pg.excluido_em|date:"d/m/Y H:i" }}: “{{ pg.motivo_exclusao }}”</li>{% endfor %}
+        </ul>
+    </details>
+    {% endif %}
+</section>
+{% endwith %}

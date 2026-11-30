@@ -37,6 +37,7 @@ ACESSO = {
     "clientes": {"gestao", "vendas"},
     "propostas": {"gestao", "vendas"},
     "assinaturas": {"gestao", "vendas"},
+    "pagamentos": {"gestao", "vendas"},
     "dados_contrato": set(),
     "excluir": set(),
 }
@@ -87,6 +88,7 @@ ROTULOS_TELAS = {
     "equipe": "Equipe e clientes", "perfil": "Perfil", "fotos": "Restaurar fotos", "clientes": "Clientes",
     "assinaturas": "Assinaturas e contratos",
     "dados_contrato": "Dados do contrato",
+    "pagamentos": "Pagamentos e parcelas",
 }
 
 

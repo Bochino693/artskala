@@ -151,3 +151,25 @@
 /* testemunhas no cartão do contrato */
 .testemunhas-bloco { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--linha); }
 .testemunhas-bloco h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; flex-wrap: wrap; }
+
+/* pagamentos */
+.fin-totais { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 6px 0 12px; }
+.fin-totais div { padding: 10px 12px; border-radius: 12px; background: var(--ak-c-sup2, #f6f7fb); }
+.fin-totais small { display: block; font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--ak-c-fraco, #667389); }
+.fin-totais strong { font: 700 16px "IBM Plex Mono", monospace; }
+.fin-totais .ok strong { color: var(--ak-c-verde-texto, #167c5b); }
+.fin-totais .perigo strong { color: var(--ak-c-vermelho-texto, #b21f35); }
+.fin-parcela.vencida { box-shadow: inset 4px 0 0 #c9233c; }
+.fin-parcela.paga { opacity: .8; }
+.diario li.excluido { opacity: .7; }
+.chip-perigo .ic { color: #c9233c; }
+.chip-perigo.ativo .ic { color: #fff; }
+.fin-editar { align-items: end; }
+.lista-simples li .fin-parcela a.btn-so-icone { flex: 0 0 34px; width: 34px; height: 30px; padding: 0; justify-content: center; border-radius: 9px; }
+.fin-parcela > span:first-child { min-width: 0; }
+.fin-parcela .acoes-linha { flex: 0 0 auto; gap: 8px; flex-wrap: nowrap; }
+@media (max-width: 560px) {
+    .lista-simples li > .fin-parcela { flex-wrap: wrap; }
+    .fin-parcela > span:first-child { flex: 1 1 100%; }
+}
+@media (max-width: 560px) { .fin-totais { grid-template-columns: 1fr 1fr; } .fin-totais div:first-child { grid-column: 1 / -1; } }

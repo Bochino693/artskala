@@ -1,0 +1,20 @@
+{% load artskala l10n %}
+<form method="post" action="{% url 'pagamento_registrar' o.pk %}" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+    {% if erro %}<div class="aviso-faixa erro" role="alert">{{ erro }}</div>{% endif %}
+    <p class="texto-fraco" style="margin:0 0 10px">Em aberto: <b>{{ resumo.aberto|brl }}</b>{% if resumo.em_atraso %} · em atraso: <b>{{ resumo.em_atraso|brl }}</b>{% endif %}.</p>
+    {% if resumo.parcelas %}
+    <fieldset class="chips campo"><legend>Parcela</legend>
+        {% for p in resumo.parcelas %}{% if p.situacao != "paga" %}<label class="chip"><input type="radio" name="parcela" value="{{ p.parcela.pk }}" {% if proxima and proxima.parcela.pk == p.parcela.pk %}checked{% endif %}><span>{{ p.parcela.numero }} · {{ p.saldo|brl }} · {{ p.parcela.vencimento|date:"d/m" }}</span></label>{% endif %}{% endfor %}
+        <label class="chip"><input type="radio" name="parcela" value="" {% if not proxima %}checked{% endif %}><span>Sem parcela</span></label>
+    </fieldset>
+    {% endif %}
+    <div class="linha-campos">
+        <div class="campo"><label for="pg-valor">Valor recebido</label><input type="text" id="pg-valor" name="valor" data-campo="dinheiro" required value="{{ dados.valor|default:valor_sugerido|unlocalize }}"></div>
+        <div class="campo"><label for="pg-data">Data</label><input type="date" id="pg-data" name="data" required value="{% if dados.data %}{{ dados.data }}{% else %}{{ hoje|date:'Y-m-d' }}{% endif %}"></div>
+    </div>
+    <fieldset class="chips campo"><legend>Forma</legend>{% for c, r in formas %}<label class="chip"><input type="radio" name="forma" value="{{ c }}" {% if dados.forma == c or not dados.forma and proxima.parcela.forma == c or not dados.forma and not proxima and c == 'PIX' %}checked{% endif %}><span>{{ r }}</span></label>{% endfor %}</fieldset>
+    <div class="campo"><label for="pg-comp">Comprovante <span class="texto-fraco">(opcional: foto ou PDF, até 4 MB)</span></label><input type="file" id="pg-comp" name="comprovante" accept="image/jpeg,image/png,image/webp,application/pdf"></div>
+    <div class="campo"><label for="pg-obs">Observação</label><input type="text" id="pg-obs" name="observacao" maxlength="240" value="{{ dados.observacao|default:'' }}" placeholder="Ex.: Pix da conta da empresa"></div>
+    <div class="acoes-janela"><button type="button" class="btn btn-secundario" data-janela-fechar>Cancelar</button><button type="submit" class="btn btn-primario">{% icone "check2" %}Registrar</button></div>
+</form>

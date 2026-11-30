@@ -952,6 +952,13 @@ class PaymentView(View):
 # ============================================================
 
 class GestaoDashboardView(SuperuserGestaoRequiredMixin, View):
+    def _receber(self, request):
+        from .equipe import pode
+        if not pode(request.user, "pagamentos"):
+            return None
+        from .pagamentos import totais_a_receber
+        return totais_a_receber()
+
     secao_gestao = "dashboard"
     """Painel: cartões do mês, gráficos (SVG) e a fila do que precisa de atenção."""
 
@@ -968,6 +975,7 @@ class GestaoDashboardView(SuperuserGestaoRequiredMixin, View):
             "kpis": painel["kpis"],
             "graficos": painel["graficos"],
             "fila": painel["fila"],
+            "receber": self._receber(request),
             "meses": meses,
             "orcamentos_recentes": _orcamentos_usuario(request).order_by("-criacao")[:5],
             "pedidos_recentes": Pedido.objects.select_related("usuario").order_by("-criacao")[:5],
@@ -1292,6 +1300,11 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
         if tipo_filtro:
             orcamentos = orcamentos.filter(tipo=tipo_filtro)
 
+        financeiro_filtro = request.GET.get("financeiro", "")
+        if financeiro_filtro == "atraso":
+            from .pagamentos import orcamentos_em_atraso
+            orcamentos = orcamentos.filter(pk__in=orcamentos_em_atraso().values("pk"))
+
         if busca:
             orcamentos = orcamentos.filter(
                 Q(titulo__icontains=busca) |
@@ -1323,8 +1336,10 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
             escolhido = Cliente.objects.filter(pk=int(request.GET["cliente"]), ativo=True).first()
             cliente_inicial = dados_para_orcamento(escolhido) if escolhido else None
 
-        envio = cartao = None
+        envio = cartao = financeiro = None
         if orcamento:
+            from .views_pagamentos import contexto_pagamentos
+            financeiro = contexto_pagamentos(request, orcamento)
             from .equipe import pode
             if pode(request.user, "propostas"):
                 from .proposta import links_de_envio
@@ -1337,6 +1352,7 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
             "orcamento": orcamento,
             "envio": envio,
             "cartao": cartao,
+            "financeiro": financeiro,
             "cliente_inicial": cliente_inicial,
             "orcamentos": orcamentos,
             "linhas_orcamentos": linhas_orcamentos,
@@ -1349,6 +1365,7 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
             "formas_pagamento": Orcamento.FORMAS_PAGAMENTO,
 
             "status_filtro": status_filtro,
+            "financeiro_filtro": financeiro_filtro,
             "tipo_filtro": tipo_filtro,
             "busca": busca,
 
