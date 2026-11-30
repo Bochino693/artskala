@@ -1,0 +1,23 @@
+{% load artskala %}
+<form method="post" action="{% url 'contrato_testemunha_indicar' documento.pk ordem %}" novalidate>
+    {% csrf_token %}
+    {% if erro %}<div class="aviso-faixa erro" role="alert">{{ erro }}</div>{% endif %}
+    {% if atual %}<p class="texto-fraco" style="margin:0 0 10px">Hoje: <b>{{ atual.nome }}</b> ({{ atual.cpf|documento_br }}). Trocar faz o link antigo dela parar de valer.</p>{% endif %}
+    {% if habituais %}
+    <fieldset class="chips" style="margin-bottom:12px"><legend>Testemunhas habituais</legend>
+        {% for h in habituais %}<label class="chip"><input type="radio" name="habitual" value="{{ h.pk }}"><span>{% icone "person-badge" %}{{ h.nome }}</span></label>{% endfor %}
+        <label class="chip"><input type="radio" name="habitual" value="" checked><span>Outra pessoa</span></label>
+    </fieldset>
+    {% endif %}
+    <div class="linha-campos">
+        <div class="campo" style="grid-column: span 2;"><label for="tt-nome">Nome completo</label><input type="text" id="tt-nome" name="nome" maxlength="160" autocapitalize="words" value="{{ dados.nome|default:'' }}" placeholder="Como no documento"></div>
+        <div class="campo"><label for="tt-cpf">CPF</label><input type="text" id="tt-cpf" name="cpf" data-campo="documento" maxlength="14" value="{{ dados.cpf|default:'' }}" placeholder="000.000.000-00"></div>
+        <div class="campo"><label for="tt-tel">Celular / WhatsApp</label><input type="tel" id="tt-tel" name="telefone" maxlength="16" value="{{ dados.telefone|default:'' }}" placeholder="(11) 99999-9999"></div>
+    </div>
+    <label class="check-linha"><input type="checkbox" name="guardar" value="1"> Guardar como testemunha habitual</label>
+    <p class="texto-fraco" style="font-size:12.5px">A testemunha não pode ser o cliente nem o representante da ArtSkala; as duas têm de ser pessoas diferentes. Cada uma assina pelo próprio link de 24 h, no próprio celular, depois que o cliente assinar.</p>
+    <div class="acoes-janela">
+        <button type="button" class="btn btn-secundario" data-janela-fechar>Cancelar</button>
+        <button type="submit" class="btn btn-primario">{% icone "check2" %}Indicar testemunha {{ ordem }}</button>
+    </div>
+</form>
