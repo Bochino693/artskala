@@ -13,9 +13,9 @@
         </span>
     </div>
     <div class="acoes-linha">
-        {% if cliente.whatsapp %}<a class="btn btn-secundario btn-whats" href="https://wa.me/{{ cliente.whatsapp }}" target="_blank" rel="noopener">WhatsApp</a>{% endif %}
-        {% if cliente.email %}<a class="btn btn-secundario" href="mailto:{{ cliente.email }}">E-mail</a>{% endif %}
-        <a class="btn btn-primario" href="{% url 'orcamentos' %}?novo=1&amp;cliente={{ cliente.pk }}">+ Orçamento para este cliente</a>
+        {% if cliente.whatsapp %}<a class="btn btn-secundario btn-whats" href="https://wa.me/{{ cliente.whatsapp }}" target="_blank" rel="noopener">{% icone "whatsapp" %}WhatsApp</a>{% endif %}
+        {% if cliente.email %}<a class="btn btn-secundario" href="mailto:{{ cliente.email }}">{% icone "envelope" %}E-mail</a>{% endif %}
+        <a class="btn btn-primario" href="{% url 'orcamentos' %}?novo=1&amp;cliente={{ cliente.pk }}">{% icone "plus-lg" %}Orçamento para este cliente</a>
     </div>
 </div>
 
@@ -23,7 +23,7 @@
 <div class="aviso-faixa alerta" role="status"><strong>Completar cadastro:</strong>&nbsp;falta {{ f|join:", " }}. Sem isso o contrato sai com campos em branco.</div>
 {% endif %}{% endwith %}
 
-<div class="duas-colunas-largas">
+<div class="duas-colunas-largas" id="ficha-cliente">
     <form method="post" class="painel" novalidate>
         {% csrf_token %}
         <h2 class="painel-titulo">Dados do cliente</h2>

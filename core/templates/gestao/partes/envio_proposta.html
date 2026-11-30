@@ -1,7 +1,7 @@
 {% load artskala %}
 {% comment %} Quadro "Enviar proposta ao cliente" (core/proposta.py). {% endcomment %}
 <section class="cartao-acao" id="envio-proposta" data-url-enviar="{% url 'proposta_enviar' orcamento.pk %}">
-    <h2>✉ Proposta para o cliente
+    <h2>{% icone "send" %} Proposta para o cliente
         {% if orcamento.resposta == "AJUSTE" %}<span class="etiqueta alerta">Ajuste pedido</span>
         {% elif orcamento.resposta == "APROVOU" %}<span class="etiqueta ok">Aprovada pelo cliente</span>
         {% elif orcamento.resposta == "RECUSOU" %}<span class="etiqueta perigo">Recusada pelo cliente</span>
@@ -22,10 +22,10 @@
         <p>O cliente abre pelo link, sem login, e aprova, pede ajuste ou recusa. Enviar marca a proposta como <b>Enviada</b>. A página não mostra custo nem margem.</p>
         {% endif %}
         <div class="botoes-envio">
-            <a class="btn btn-whats" href="{{ envio.whatsapp }}" target="_blank" rel="noopener" data-enviar-canal="whatsapp">WhatsApp{% if not envio.whatsapp_numero %} (escolher contato){% endif %}</a>
-            <a class="btn btn-secundario" href="{{ envio.email }}" data-enviar-canal="email">E-mail{% if not orcamento.cliente_email %} (sem endereço){% endif %}</a>
-            <button type="button" class="btn btn-secundario" data-enviar-canal="copiar" data-link="{{ envio.link }}">Copiar link</button>
+            <a class="btn btn-whats" href="{{ envio.whatsapp }}" target="_blank" rel="noopener" data-enviar-canal="whatsapp">{% icone "whatsapp" %}WhatsApp{% if not envio.whatsapp_numero %} (escolher contato){% endif %}</a>
+            <a class="btn btn-secundario" href="{{ envio.email }}" data-enviar-canal="email">{% icone "envelope" %}E-mail{% if not orcamento.cliente_email %} (sem endereço){% endif %}</a>
+            <button type="button" class="btn btn-secundario" data-enviar-canal="copiar" data-link="{{ envio.link }}">{% icone "copy" %}Copiar link</button>
         </div>
-        <div class="link-copiar"><input type="text" readonly value="{{ envio.link }}" aria-label="Link da proposta" data-link-campo><a class="btn btn-secundario btn-mini" href="{{ envio.link }}" target="_blank" rel="noopener">Abrir ↗</a></div>
+        <div class="link-copiar"><input type="text" readonly value="{{ envio.link }}" aria-label="Link da proposta" data-link-campo><a class="btn btn-secundario btn-mini" href="{{ envio.link }}" target="_blank" rel="noopener">{% icone "box-arrow-up-right" %}Abrir</a></div>
     {% endif %}
 </section>

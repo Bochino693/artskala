@@ -194,6 +194,70 @@
         if (b) fechar();
     }, true);
 
+    /* ------------------------------------- listas e filtros sem recarregar
+       <nav data-trocar="#lista-clientes"> (chips) e <form method=get
+       data-trocar="..."> (busca): busca a tela filtrada e troca só a lista;
+       o endereço da barra acompanha (dá para recarregar e compartilhar). A
+       paginação dentro de um bloco #lista-... faz o mesmo. */
+    async function trocar(url, seletores) {
+        const lista = String(seletores).split(",").map(s => s.trim()).filter(Boolean);
+        const alvoPrincipal = $(lista[0]);
+        if (alvoPrincipal) alvoPrincipal.classList.add("carregando-trecho");
+        try {
+            const r = await fetch(url, { credentials: "same-origin", headers: { "X-Trecho": "1" } });
+            if (!r.ok) throw new Error(r.status);
+            const doc = new DOMParser().parseFromString(await r.text(), "text/html");
+            lista.forEach(sel => {
+                const novo = $(sel, doc), atual = $(sel);
+                if (novo && atual) { atual.replaceWith(novo); if (G().aplicar) G().aplicar(novo); }
+            });
+            history.replaceState(history.state, "", url);
+        } catch (e) { location.href = url; }
+        finally { const a = $(lista[0]); if (a) a.classList.remove("carregando-trecho"); }
+    }
+    document.addEventListener("click", e => {
+        if (e.defaultPrevented || e.button > 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        const a = e.target.closest("a[href]");
+        if (!a) return;
+        const caixa = a.closest("[data-trocar]");
+        let seletores = caixa && caixa.dataset.trocar;
+        if (!seletores) {
+            const pag = a.closest(".ak-pagination");
+            const lista = pag && pag.closest("[id^=lista-]");
+            if (lista) seletores = "#" + lista.id;
+        }
+        if (!seletores) return;
+        e.preventDefault();
+        trocar(new URL(a.getAttribute("href"), location.href).href, seletores);
+    });
+    document.addEventListener("submit", e => {
+        const form = e.target;
+        if (!(form instanceof HTMLFormElement) || (form.method || "get").toLowerCase() !== "get" || !form.dataset.trocar) return;
+        e.preventDefault();
+        const url = new URL(form.getAttribute("action") || location.pathname, location.href);
+        url.search = new URLSearchParams(new FormData(form)).toString();
+        trocar(url.href, form.dataset.trocar);
+    });
+
+    /* --------------------------- mudar o status do orçamento (folha de chips) */
+    document.addEventListener("click", async e => {
+        const b = e.target.closest("[data-mudar-status]");
+        if (!b) return;
+        b.disabled = true;
+        try {
+            const r = await fetch(b.dataset.url, { method: "PUT", credentials: "same-origin",
+                headers: { "Content-Type": "application/json", "X-CSRFToken": csrf() }, body: JSON.stringify({ status: b.dataset.mudarStatus }) });
+            const d = await r.json();
+            if (!d.success) throw new Error(d.erro || "erro");
+            fechar();
+            if (G().aviso) G().aviso("Status: " + d.status_display, "ok", 2800);
+            atualizar(".conteudo > .cabecalho-pagina, .acoes-orcamento");
+        } catch (erro) {
+            if (G().aviso) G().aviso("Não foi possível mudar o status. Tente de novo.", "erro");
+            b.disabled = false;
+        }
+    });
+
     /* ------------------------------------------------ navegação rápida
        Pré-carrega a tela ao passar o mouse (ou tocar) num link do menu: quando
        o clique chega, o navegador já tem a página. Só links internos simples. */

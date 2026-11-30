@@ -82,3 +82,42 @@ class JanelaClienteTests(TestCase):
         self.assertEqual(self.client.post("/interno/clientes/novo/", {"nome": "X"}, **self.janela).status_code, 302)
         self.assertFalse(Cliente.objects.exists())
         self.assertNotContains(self.client.get("/interno/"), 'href="/system/"')
+
+
+class TelasDeAppTests(TestCase):
+    """As ações frequentes abrem em janela/folha e as listas se atualizam sem recarregar."""
+
+    def setUp(self):
+        from decimal import Decimal
+        from .models import ItemOrcamento, Orcamento
+        self.gestor = get_user_model().objects.create_superuser("gestor", "g@exemplo.test", "senha-forte-123")
+        self.client.force_login(self.gestor)
+        self.o = Orcamento.objects.create(usuario=self.gestor, titulo="Toldo", status="APROVADO", cliente_nome="Fulano Teste")
+        ItemOrcamento.objects.create(orcamento=self.o, descricao="Toldo", quantidade=1, valor_unitario=Decimal("900"))
+
+    def test_status_em_folha_de_chips(self):
+        pagina = self.client.get(f"/interno/orcamentos/{self.o.pk}/")
+        self.assertContains(pagina, 'id="folha-status"')
+        self.assertContains(pagina, 'data-mudar-status="RECUSADO"')
+        self.assertNotContains(pagina, 'id="seletor-status"')
+        r = self.client.put(f"/interno/orcamentos/{self.o.pk}/", data='{"status": "ENVIADO"}', content_type="application/json")
+        self.assertTrue(r.json()["success"])
+        self.o.refresh_from_db()
+        self.assertEqual(self.o.status, "ENVIADO")
+
+    def test_gerar_contrato_vai_pelo_post_normal(self):
+        from .models import DadosContrato
+        from .tests_clientes import gerar_cnpj
+        DadosContrato.objects.create(razao_social="Empresa Fictícia Ltda", cnpj=gerar_cnpj("123123120001"), cidade_foro="Cidade Exemplo")
+        pagina = self.client.get(f"/interno/orcamentos/{self.o.pk}/").content.decode()
+        self.assertIn("data-janela-normal", pagina)            # confirmação + POST normal (não vai por fetch)
+
+    def test_listas_com_trecho_trocavel(self):
+        Cliente.objects.create(nome="Cliente Lista")
+        for url, trecho in (("/interno/clientes/", "lista-clientes"), ("/interno/orcamentos/", "lista-orcamentos"),
+                            ("/interno/assinaturas/", "lista-assinaturas")):
+            html = self.client.get(url, HTTP_X_TRECHO="1").content.decode()
+            self.assertIn(f'id="{trecho}"', html, url)
+            self.assertIn("data-trocar=", html, url)
+        filtrado = self.client.get("/interno/orcamentos/?status=RECUSADO").content.decode()
+        self.assertNotIn("Toldo", filtrado.split('id="lista-orcamentos"')[1])

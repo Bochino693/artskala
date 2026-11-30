@@ -27,12 +27,12 @@
 </details>
 
 <div class="busca-linha">
-    <form method="get" role="search">
+    <form method="get" role="search" data-trocar="#lista-clientes">
         {% if filtro %}<input type="hidden" name="filtro" value="{{ filtro }}">{% endif %}
         <input type="search" name="q" value="{{ busca }}" placeholder="Nome, CPF/CNPJ, telefone, e-mail ou cidade" aria-label="Buscar cliente" enterkeyhint="search" autocomplete="off">
         <button type="submit" class="btn btn-secundario">Buscar</button>
     </form>
-    <nav class="chips chips-rolam" aria-label="Filtrar clientes">
+    <nav class="chips chips-rolam" aria-label="Filtrar clientes" data-trocar="#lista-clientes, .busca-linha">
         <a class="chip {% if not filtro %}ativo{% endif %}" href="?q={{ busca|urlencode }}">Todos</a>
         <a class="chip {% if filtro == 'pj' %}ativo{% endif %}" href="?filtro=pj&q={{ busca|urlencode }}">Empresas</a>
         <a class="chip {% if filtro == 'pf' %}ativo{% endif %}" href="?filtro=pf&q={{ busca|urlencode }}">Pessoas</a>

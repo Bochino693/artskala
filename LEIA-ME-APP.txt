@@ -41,5 +41,26 @@ JANELAS (MODAIS) E FOLHAS
   se atualiza sozinha. Erro de digitação fica marcado no campo.
 - Sem JavaScript (raro), os mesmos botões levam às páginas de sempre.
 
+========================================================================
+2. AS TELAS COM JANELAS E LISTAS QUE SE ATUALIZAM
+========================================================================
+- Clientes: "Novo cliente" (no topo, no botão + do celular e na tela
+  Clientes) e o lápis de cada cartão abrem o cadastro na janela; salvar
+  atualiza a lista na hora.
+- Orçamento aberto: no cabeçalho, o selo do status, "Status" (folha com os
+  status para tocar; muda na hora, sem recarregar), "Imprimir / PDF" e a
+  lixeira (confirmação em folha). O <select> de status saiu.
+- Contrato: "Gerar link de assinatura" abre o QR Code, o link para copiar e
+  "Mandar por WhatsApp" numa janela (folha no celular). Gerar contrato e
+  "Gerar de novo" pedem confirmação numa folha.
+- Lista de orçamentos: o olho abre o resumo numa janela; os números do
+  funil, os chips de status e a busca filtram sem recarregar a página (o
+  endereço acompanha: dá para recarregar e mandar o link).
+- Clientes e Assinaturas: filtros e busca sem recarregar, do mesmo jeito.
+- Confirmações (excluir, desligar acesso...) sobem de baixo no celular.
+- O editor completo do orçamento (itens, endereço, distância) continua
+  numa tela própria, aberta inteira, como editor de documento: dentro de
+  uma janela ele ficaria apertado no celular. Ver "o que ficou de fora".
+
 VERIFICAÇÃO
 python manage.py test core

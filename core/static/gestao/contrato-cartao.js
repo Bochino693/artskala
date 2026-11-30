@@ -12,6 +12,12 @@
             Gestao.aviso(ok ? "Link copiado." : "Não deu para copiar: " + copia.dataset.copiar, ok ? "ok" : "erro", 4000);
             return;
         }
+        const naJanela = e.target.closest(".qr-janela");
+        if (naJanela && e.target.closest("[data-copiar-link]")) {
+            const ok = await copiar(naJanela.querySelector("[data-qr-link]").value);
+            Gestao.aviso(ok ? "Link copiado. Cole na conversa com o cliente." : "Não deu para copiar: segure no link e copie.", ok ? "ok" : "erro", 3200);
+            return;
+        }
         const caixa = e.target.closest("[data-contrato-link]");
         if (!caixa) return;
         if (e.target.closest("[data-copiar-link]")) {
@@ -31,7 +37,15 @@
             caixa.querySelector("[data-qr-whatsapp]").href = d.whatsapp;
             caixa.querySelector("[data-qr-expira]").textContent = "Vale até " + d.expira + " (24 horas). Link nº " + d.links_gerados + ".";
             caixa.querySelector("[data-qr-caixa]").hidden = false;
-            botao.textContent = "Gerar outro link";
+            botao.lastChild.textContent = "Gerar outro link";
+            // no app, o QR abre numa janela (folha de baixo no celular)
+            if (Gestao.janela) {
+                const html = `<div class="qr-janela">${caixa.querySelector("[data-qr-caixa]").outerHTML.replace(" hidden", "")}</div>`;
+                Gestao.janela.abrir({ html, titulo: "Link de assinatura (24 h)" });
+                const aberto = document.querySelector("dialog.janela [data-qr-link]");
+                if (aberto) aberto.value = d.link;
+                caixa.querySelector("[data-qr-caixa]").hidden = true;
+            }
             Gestao.aviso("Link de assinatura pronto.", "ok", 2600);
         } catch (erro) {
             Gestao.aviso("Sem conexão: tente de novo.", "erro");

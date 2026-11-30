@@ -254,3 +254,39 @@ dialog.janela::backdrop { background: rgba(17, 22, 34, .48); backdrop-filter: bl
 @media (prefers-reduced-motion: reduce) {
     .art-gestao *, dialog.janela, dialog.janela::backdrop { animation: none !important; transition: none !important; }
 }
+
+/* ------------------------------------------- folhas do orçamento */
+.acoes-app { align-items: center; }
+.status-opcoes { display: grid; gap: 8px; }
+.status-opcao {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; padding: 10px 14px; border: 1px solid #e4e7ef;
+    border-radius: 14px; background: #fff; cursor: pointer; font: inherit; transition: border-color .15s, background .15s;
+}
+.status-opcao:hover { border-color: #f1c9d0; background: #fff8f9; }
+.status-opcao.atual { border-color: #c9233c; box-shadow: inset 0 0 0 1px #c9233c; }
+.status-opcao small { color: #64708a; font-weight: 700; }
+.qr-janela .qr-cartao { margin: 0; grid-template-columns: 220px minmax(0, 1fr); border: 0; padding: 0; background: none; }
+.carregando-trecho { opacity: .55; transition: opacity .15s; pointer-events: none; }
+.acabou-de-mudar { animation: piscar-trecho .9s ease; }
+@keyframes piscar-trecho { from { box-shadow: 0 0 0 4px rgba(236, 50, 55, .18); } }
+.art-gestao .ak-editor > summary { display: flex; align-items: center; gap: 8px; list-style: none; }
+.art-gestao .ak-editor > summary::-webkit-details-marker { display: none; }
+
+/* a confirmação (Gestao.confirmar) e as fichas antigas também viram folha no celular */
+@media (max-width: 860px) {
+    .qr-janela .qr-cartao { grid-template-columns: 1fr; }
+    .qr-janela .qr { max-width: 240px; margin: 0 auto; }
+    dialog.modal { width: 100% !important; max-width: 100% !important; margin: auto 0 0 !important; border-radius: 24px 24px 0 0 !important; }
+    dialog.modal[open] { animation: folha-sobe .28s cubic-bezier(.2, .8, .2, 1) !important; }
+    dialog.modal .modal-acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; padding-bottom: env(safe-area-inset-bottom); }
+}
+
+/* botões de perigo: claros na tela, cheios na confirmação */
+.art-gestao .btn-perigo { opacity: 1; background: #fff1f3; color: #b21f35; border: 1px solid #f3c3cb; box-shadow: var(--ak-sombra-1); }
+.art-gestao .btn-perigo:hover { background: #ffe4e8; color: #a91830; }
+dialog.modal .btn-perigo, dialog.janela .btn-perigo { background: linear-gradient(180deg, #f0424a, #c9233c) !important; color: #fff !important; border-color: #b81f36 !important; opacity: 1 !important; }
+@media (max-width: 860px) {
+    .art-gestao .acoes-app { flex-wrap: wrap; gap: 8px; }
+    .art-gestao .acoes-app .btn { width: auto !important; flex: 1 1 auto; }
+    .art-gestao .acoes-app .btn-so-icone { flex: 0 0 44px; width: 44px !important; }
+}

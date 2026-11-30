@@ -16,13 +16,19 @@
     </div>
 
     {% if orcamento %}
-    <div class="acoes-linha">
-        <a class="btn btn-secundario" href="{% url 'proposta_impressao' orcamento.pk %}">Imprimir proposta / PDF</a>
-        <select id="seletor-status" style="min-width: 180px;">
-            {% for chave, rotulo in status_choices %}<option value="{{ chave }}" {% if orcamento.status == chave %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
-        </select>
-        <button type="button" class="btn btn-perigo" id="btn-excluir">Excluir</button>
+    <div class="acoes-linha acoes-app" id="acoes-orcamento">
+        <span class="selo {% if orcamento.esta_expirado %}EXPIRADO{% else %}{{ orcamento.status }}{% endif %}" data-selo-status>{% if orcamento.esta_expirado %}Expirado{% else %}{{ orcamento.get_status_display }}{% endif %}</span>
+        <button type="button" class="btn btn-secundario" data-janela-local="#folha-status" data-janela-titulo="Status do orçamento">{% icone "sliders" %}Status</button>
+        <a class="btn btn-secundario" href="{% url 'proposta_impressao' orcamento.pk %}">{% icone "printer" %}Imprimir / PDF</a>
+        <button type="button" class="btn btn-perigo btn-so-icone" id="btn-excluir" aria-label="Excluir orçamento" title="Excluir">{% icone "trash3" %}</button>
     </div>
+    <template id="folha-status">
+        <p class="texto-fraco" style="margin:0 0 12px">Toque no novo status. O cliente que aprova ou recusa pelo link muda o status sozinho.</p>
+        <div class="status-opcoes">
+            {% for chave, rotulo in status_choices %}<button type="button" class="status-opcao selo-opcao {{ chave }}{% if orcamento.status == chave %} atual{% endif %}" data-mudar-status="{{ chave }}" data-url="{% url 'orcamento_detalhe' orcamento.pk %}">
+                <span class="selo {{ chave }}">{{ rotulo }}</span>{% if orcamento.status == chave %}<small>atual</small>{% endif %}</button>{% endfor %}
+        </div>
+    </template>
     {% endif %}
 </div>
 
@@ -34,8 +40,8 @@
 {% endif %}
 
 {% if not orcamento %}
-<div class="ak-pipeline">{% for etapa in funil %}<a class="cartao-stat" href="?status={{ etapa.chave }}"><div class="rotulo">{{ etapa.nome }}</div><div class="valor">{{ etapa.total }}</div></a>{% endfor %}</div>
-<details class="ak-editor" {% if request.GET.novo %}open{% endif %}><summary>+ Novo orçamento</summary>
+<div class="ak-pipeline" data-trocar="#lista-orcamentos, #filtros-orcamentos">{% for etapa in funil %}<a class="cartao-stat" href="?status={{ etapa.chave }}"><div class="rotulo">{{ etapa.nome }}</div><div class="valor">{{ etapa.total }}</div></a>{% endfor %}</div>
+<details class="ak-editor" id="novo-orcamento" {% if request.GET.novo %}open{% endif %}><summary>{% icone "plus-lg" %}Novo orçamento</summary>
 {% endif %}
 <form method="post" action="{% if orcamento %}{% url 'orcamento_detalhe' orcamento.pk %}{% else %}{% url 'orcamentos' %}{% endif %}" id="form-orcamento">
     {% csrf_token %}
@@ -130,7 +136,7 @@
     <div class="painel" style="margin-bottom:20px;">
         <div class="cabecalho-pagina" style="margin-bottom:16px;">
             <div><h2 class="painel-titulo" style="margin-bottom:4px;">Itens do orçamento</h2><div class="subtitulo-pagina" style="margin-top:0;">Cada linha pode ser produto, projeto ou item personalizado.</div></div>
-            <button type="button" class="btn btn-secundario" id="btn-add-item">+ Adicionar item</button>
+            <button type="button" class="btn btn-secundario" id="btn-add-item">{% icone "plus-lg" %}Adicionar item</button>
         </div>
 
         <div class="tabela-responsiva">
@@ -168,19 +174,20 @@
 {% if not orcamento %}</details>{% endif %}
 
 {% if not orcamento %}
-<div class="painel" style="margin-bottom:20px;">
-    <form method="get" class="acoes-linha" role="search">
+<div class="painel" style="margin-bottom:20px;" id="filtros-orcamentos">
+    <form method="get" class="acoes-linha" role="search" data-trocar="#lista-orcamentos, #filtros-orcamentos">
         {% if status_filtro %}<input type="hidden" name="status" value="{{ status_filtro }}">{% endif %}
         <div class="campo" style="flex:1; min-width:220px; margin-bottom:0;"><label for="q">Buscar</label><input type="search" id="q" name="q" value="{{ busca }}" placeholder="Título, cliente, telefone ou CPF/CNPJ" enterkeyhint="search"></div>
         <button type="submit" class="btn btn-secundario">Buscar</button>
         <button type="button" class="btn btn-secundario" data-todas-linhas="#tabela-orcamentos">Abrir todos</button>
     </form>
-    <nav class="chips chips-rolam" aria-label="Filtrar por status" style="margin-top:10px">
+    <nav class="chips chips-rolam" aria-label="Filtrar por status" style="margin-top:10px" data-trocar="#lista-orcamentos, #filtros-orcamentos">
         <a class="chip {% if not status_filtro %}ativo{% endif %}" href="?q={{ busca|urlencode }}">Todos</a>
         {% for chave, rotulo in status_choices %}<a class="chip {% if status_filtro == chave %}ativo{% endif %}" href="?status={{ chave }}&amp;q={{ busca|urlencode }}">{{ rotulo }}</a>{% endfor %}
     </nav>
 </div>
 
+<div id="lista-orcamentos">
 <div class="painel">
     {% if orcamentos %}
     <div class="tabela-responsiva tabela-desktop">
@@ -196,7 +203,7 @@
                     <td><span class="selo {% if item.esta_expirado %}EXPIRADO{% else %}{{ item.status }}{% endif %}">{% if item.esta_expirado %}Expirado{% else %}{{ item.get_status_display }}{% endif %}</span>{% if item.resposta == "AJUSTE" and item.status == "ENVIADO" %} <span class="etiqueta alerta">Ajuste pedido</span>{% endif %}</td>
                     <td>{{ item.data_validade|date:"d/m/Y"|default:"—" }}</td>
                     <td class="num"><strong>{{ item.valor_total|brl }}</strong></td>
-                    <td class="col-num"><div class="acoes-linha"><a class="btn btn-secundario btn-mini" href="{% url 'orcamento_detalhe' item.pk %}" data-ficha="{% url 'orcamento_ficha' item.pk %}" data-ficha-titulo="Orçamento #{{ item.pk }}">Abrir</a></div></td>
+                    <td class="col-num"><div class="acoes-linha"><a class="btn btn-secundario btn-mini btn-so-icone" href="{% url 'orcamento_detalhe' item.pk %}" data-ficha="{% url 'orcamento_ficha' item.pk %}" data-ficha-titulo="Orçamento #{{ item.pk }}" aria-label="Resumo" title="Resumo rápido">{% icone "eye" %}</a><a class="btn btn-primario btn-mini" href="{% url 'orcamento_detalhe' item.pk %}" data-pre>Abrir{% icone "chevron-right" %}</a></div></td>
                 </tr>
                 <tr class="linha-detalhe" hidden><td colspan="9"><div class="detalhe">
                     <div><h5>Itens</h5><ul>{% for i in item.itens.all %}<li><span>{{ i.quantidade }}× {{ i.nome_display }}</span><span>{{ i.subtotal|brl }}</span></li>{% empty %}<li><span>Sem itens</span><span>—</span></li>{% endfor %}</ul></div>
@@ -243,6 +250,7 @@
 <span>Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
 {% if page_obj.has_next %}<a href="?q={{ busca|urlencode }}&status={{ status_filtro|urlencode }}&tipo={{ tipo_filtro|urlencode }}&page={{ page_obj.next_page_number }}">Próxima →</a>{% endif %}
 </nav>
+</div>
 {% endif %}
 
 <template id="template-linha-item">
@@ -425,14 +433,6 @@
         return linha ? decodeURIComponent(linha.split("=")[1]) : "";
     }
     const csrftoken = getCookie("csrftoken");
-
-    const seletorStatus = document.getElementById("seletor-status");
-    if (seletorStatus) {
-        seletorStatus.addEventListener("change", function () {
-            fetch(URL_ORCAMENTO, { method: "PUT", headers: { "Content-Type": "application/json", "X-CSRFToken": csrftoken }, body: JSON.stringify({ status: this.value }) })
-            .then((r) => r.json()).then((dados) => { if (dados.success) location.reload(); });
-        });
-    }
 
     const btnExcluir = document.getElementById("btn-excluir");
     if (btnExcluir) {

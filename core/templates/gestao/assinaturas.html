@@ -12,13 +12,13 @@
 </div>
 
 <div class="busca-linha">
-    <form method="get" role="search">
+    <form method="get" role="search" data-trocar="#lista-assinaturas">
         {% if situacao %}<input type="hidden" name="situacao" value="{{ situacao }}">{% endif %}
         {% if cliente %}<input type="hidden" name="cliente" value="{{ cliente.pk }}">{% endif %}
         <input type="search" name="q" value="{{ busca }}" placeholder="Cliente, título, quem assinou ou CPF/CNPJ" aria-label="Buscar contrato" enterkeyhint="search">
         <button type="submit" class="btn btn-secundario">Buscar</button>
     </form>
-    <nav class="chips chips-rolam" aria-label="Situação">
+    <nav class="chips chips-rolam" aria-label="Situação" data-trocar="#lista-assinaturas, .busca-linha">
         {% with c=cliente.pk|default:'' %}
         <a class="chip {% if not situacao %}ativo{% endif %}" href="?cliente={{ c }}&amp;q={{ busca|urlencode }}">Todas <span class="conta">{{ contagem.todas }}</span></a>
         <a class="chip {% if situacao == 'aguardando' %}ativo{% endif %}" href="?situacao=aguardando&amp;cliente={{ c }}&amp;q={{ busca|urlencode }}">Aguardando <span class="conta">{{ contagem.aguardando }}</span></a>
@@ -30,6 +30,7 @@
 </div>
 {% if cliente %}<div class="aviso-faixa info" style="display:flex;justify-content:space-between;align-items:center;gap:10px">Só os contratos de <strong>{{ cliente.nome }}</strong><a class="btn btn-secundario btn-mini" href="?situacao={{ situacao }}">Ver de todos os clientes</a></div>{% endif %}
 
+<div id="lista-assinaturas">
 <div class="painel">
 {% for l in linhas %}{% with d=l.d o=l.d.orcamento %}
     <div class="assinatura-linha">
@@ -43,7 +44,7 @@
         <span class="acoes-linha" style="flex-wrap:nowrap">
             {% if o.cliente_id %}<a class="btn btn-secundario btn-mini" href="{% url 'gestao_cliente' o.cliente_id %}">Cliente</a>{% endif %}
             <a class="btn btn-secundario btn-mini" href="{% url 'orcamento_detalhe' o.pk %}#contrato">Orçamento</a>
-            <a class="btn btn-primario btn-mini" href="{% url 'contrato_via' d.pk %}">Contrato</a>
+            <a class="btn btn-primario btn-mini" href="{% url 'contrato_via' d.pk %}">{% icone "file-earmark-text" %}Contrato</a>
         </span>
     </div>
 {% endwith %}{% empty %}
@@ -57,4 +58,5 @@
 {% if page_obj.has_next %}<a href="?situacao={{ situacao }}&amp;cliente={{ cliente.pk|default:'' }}&amp;q={{ busca|urlencode }}&amp;page={{ page_obj.next_page_number }}">Próxima →</a>{% endif %}
 </nav>
 {% endif %}
+</div>
 {% endblock %}
