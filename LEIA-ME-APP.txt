@@ -1,0 +1,45 @@
+ARTSKALA — A GESTÃO COM CARA DE APLICATIVO (artskala.com.br/interno/)
+
+O pedido: "modernizar bem mais, fazer estilo app, ícones bons e boas
+texturas; pôr os elementos em system, para poder editar; capricho na
+velocidade; modais para parecer um app interativo."
+
+========================================================================
+1. VISUAL E NAVEGAÇÃO (todas as telas da gestão e o login da equipe)
+========================================================================
+- Ícones de verdade em todo o menu, nos botões, nos cartões e nos estados
+  vazios: Bootstrap Icons 1.11.3, licença MIT (c) The Bootstrap Authors.
+  Só os ícones usados, num arquivo só servido pelo próprio site
+  (core/static/gestao/app/icones.svg; a licença ao lado, em
+  LICENCA-bootstrap-icons.txt). Não depende de CDN.
+  Para pôr um ícone num template: {% load artskala %}{% icone "people" %}
+  (o nome é o do site icons.getbootstrap.com; se faltar no arquivo, inclua
+  o <symbol> dele em icones.svg).
+- Fundo com gradiente suave e grão discreto (SVG, sem imagem pesada),
+  cartões com sombra em camadas e cantos arredondados, o cabeçalho de cada
+  tela com as ondas vermelhas da ArtSkala (gestao/app/ondas.webp, 21 KB),
+  foco e toque bem visíveis e animações curtas (quem usa "reduzir
+  movimento" no aparelho não vê animação).
+- No computador: menu lateral com ícones, que recolhe só para os ícones
+  (botão do topo ou a tecla [ ). Topo fixo com a busca (Ctrl+K) e os
+  atalhos + Orçamento, + Cliente, + Produto.
+- No celular: cabeçalho fixo compacto, barra de baixo com Início,
+  Orçamentos, o botão + (folha "Criar": orçamento, cliente, produto,
+  projeto, etiqueta, buscar), Clientes e Menu (a gaveta com todas as
+  telas). Botões com 44 px para o dedo. Sem rolagem para o lado.
+- Login da equipe novo, com o símbolo da ArtSkala e "mostrar a senha"; a
+  imagem de fundo de 1,5 MB foi trocada pela de 21 KB.
+- O Sistema (cadastros completos, o Django admin) aparece no menu para a
+  função Gestão. /interno/system/ leva a artskala.com.br/system/.
+- Modo escuro: NÃO entrou (ver "o que ficou de fora" no fim).
+
+JANELAS (MODAIS) E FOLHAS
+- No computador abrem no meio da tela; no celular sobem de baixo (dá para
+  arrastar para baixo para fechar). Esc, o X, tocar fora e o "voltar" do
+  celular fecham. O foco fica dentro da janela.
+- Salvar dentro da janela não recarrega a página: aparece o aviso e a lista
+  se atualiza sozinha. Erro de digitação fica marcado no campo.
+- Sem JavaScript (raro), os mesmos botões levam às páginas de sempre.
+
+VERIFICAÇÃO
+python manage.py test core

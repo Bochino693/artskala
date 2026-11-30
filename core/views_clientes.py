@@ -8,6 +8,7 @@ from django.core.paginator import Paginator
 from django.db.models import Count, Max, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views import View
 
 from .clientes import ClienteForm, buscar, dados_para_orcamento
@@ -107,6 +108,47 @@ class ClienteDetalheView(SuperuserGestaoRequiredMixin, View):
         form.save()
         messages.success(request, "Cadastro salvo.")
         return redirect("gestao_cliente", pk=cliente.pk)
+
+
+def eh_janela(request):
+    """O pedido veio da janela (modal/folha) do app (core/static/gestao/app.js)."""
+    return request.headers.get("X-Janela") == "1"
+
+
+class ClienteJanelaView(SuperuserGestaoRequiredMixin, View):
+    """Novo cliente e editar cliente na janela do app. Sem a janela (sem JS),
+    leva às páginas de sempre."""
+    secao_gestao = "clientes"
+
+    def _render(self, request, form, cliente, status=200):
+        acao = reverse("gestao_cliente_editar", args=[cliente.pk]) if cliente else reverse("gestao_cliente_novo")
+        return render(request, "gestao/partes/janela_cliente.html", {"form": form, "cliente": cliente, "acao": acao},
+                      status=status)
+
+    def get(self, request, pk=None):
+        cliente = get_object_or_404(Cliente, pk=pk, ativo=True) if pk else None
+        if not eh_janela(request):
+            return redirect("gestao_cliente", pk=pk) if pk else redirect(reverse("gestao_clientes") + "?novo=1")
+        return self._render(request, ClienteForm(instance=cliente), cliente)
+
+    def post(self, request, pk=None):
+        cliente = get_object_or_404(Cliente, pk=pk, ativo=True) if pk else None
+        form = ClienteForm(request.POST, instance=cliente)
+        if not form.is_valid():
+            if eh_janela(request):
+                return self._render(request, form, cliente, status=400)
+            _avisar_erros(request, form)
+            return redirect(reverse("gestao_clientes") + "?novo=1")
+        novo = form.save(commit=False)
+        if not cliente:
+            novo.criado_por = request.user
+        novo.save()
+        msg = "Cadastro salvo." if cliente else f"Cliente {novo.nome} cadastrado."
+        if eh_janela(request):
+            return JsonResponse({"ok": True, "msg": msg, "atualizar": "#lista-clientes, #ficha-cliente",
+                                 "ir": reverse("gestao_cliente", args=[novo.pk])})
+        messages.success(request, msg)
+        return redirect("gestao_cliente", pk=novo.pk)
 
 
 class ClientesBuscaView(SuperuserGestaoRequiredMixin, View):

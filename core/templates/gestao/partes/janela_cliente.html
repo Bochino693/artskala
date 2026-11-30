@@ -1,0 +1,9 @@
+{% load artskala %}
+<form method="post" action="{{ acao }}" novalidate>
+    {% csrf_token %}
+    {% include "gestao/partes/cliente_campos.html" with form=form prefixo="jc-" %}
+    <div class="acoes-janela">
+        <button type="button" class="btn btn-secundario" data-janela-fechar>Cancelar</button>
+        <button type="submit" class="btn btn-primario">{% icone "check2" %}{% if cliente %}Salvar cadastro{% else %}Cadastrar cliente{% endif %}</button>
+    </div>
+</form>

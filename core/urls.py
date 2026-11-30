@@ -38,7 +38,7 @@ from .ofertas import promocoes
 from .views_instagram import GestaoInstagramView, sincronizar_instagram
 from .views_midia import GestaoFotosView, espelhar_midia_cron, midia_banco
 from .views_interno import LoginEquipeView, SairEquipeView
-from .views_clientes import ClienteDetalheView, ClientesBuscaView, ClientesView
+from .views_clientes import ClienteDetalheView, ClienteJanelaView, ClientesBuscaView, ClientesView
 from .views_proposta import PropostaPublicaView, RegistrarEnvioView
 from .views_assinatura import assinar_contrato, contrato_assinado
 from .views_contrato import (AssinaturaRepresentanteView, AssinaturasView, ContratoViaView, DadosContratoView,
@@ -146,7 +146,12 @@ ROTAS_INTERNAS = [
     ("clientes/", ClientesView.as_view(), "gestao_clientes"),
     ("clientes/buscar/", ClientesBuscaView.as_view(), "gestao_clientes_buscar"),
     ("clientes/<int:pk>/", ClienteDetalheView.as_view(), "gestao_cliente"),
+    ("clientes/novo/", ClienteJanelaView.as_view(), "gestao_cliente_novo"),
+    ("clientes/<int:pk>/editar/", ClienteJanelaView.as_view(), "gestao_cliente_editar"),
 ]
 
 urlpatterns += [path("interno/" + rota, view, name=nome) for rota, view, nome in ROTAS_INTERNAS]
+# o "Sistema" (Django admin) mora em /system/; /interno/system/ leva até lá
+from django.views.generic import RedirectView  # noqa: E402
+urlpatterns += [path("interno/system/", RedirectView.as_view(url="/system/", permanent=False))]
 urlpatterns += [path("gestao/" + rota, view) for rota, view, _nome in ROTAS_INTERNAS]

@@ -1,0 +1,84 @@
+"""O "jeito de app" da gestão: ícones, navegação, janelas (modais) e o Sistema. Dados sintéticos."""
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+
+from .models import Cliente
+from .tests_clientes import gerar_cpf
+
+
+class BaseAppTests(TestCase):
+    def setUp(self):
+        self.gestor = get_user_model().objects.create_superuser("gestor", "g@exemplo.test", "senha-forte-123")
+        self.client.force_login(self.gestor)
+
+    def test_estrutura_de_app(self):
+        r = self.client.get("/interno/")
+        html = r.content.decode()
+        self.assertIn('class="barra-app"', html)                    # barra de baixo do celular
+        self.assertIn("gestao/app/icones.svg?v=", html)             # ícones SVG com versão do conteúdo
+        self.assertIn('<use href="/static/gestao/app/icones.svg?v=', html)
+        self.assertNotIn("--tinta: #11161b", html)                  # o CSS base não vem mais dentro de cada página
+        self.assertRegex(html, r'gestao/app\.css\?v=[0-9a-f]{10}|gestao/app/interno\.css\?v=[0-9a-f]{10}')
+        self.assertIn('href="/system/"', html)                      # o Sistema no menu (só Gestão)
+
+    def test_icone_e_estatico(self):
+        from django.template import Context, Template
+        saida = Template('{% load artskala %}{% icone "people" "x" "Clientes" %}{% estatico "gestao/app.css" %}').render(Context())
+        self.assertIn('aria-label="Clientes"', saida)
+        self.assertIn("#people", saida)
+        self.assertRegex(saida, r"/static/gestao/app\.css\?v=[0-9a-f]{10}")
+
+    def test_sistema_pelo_interno(self):
+        r = self.client.get("/interno/system/")
+        self.assertEqual((r.status_code, r["Location"]), (302, "/system/"))
+
+    def test_login_da_equipe_leve(self):
+        self.client.logout()
+        r = self.client.get("/interno/login/")
+        self.assertContains(r, "ondas.webp")
+        self.assertNotContains(r, "back-art.png")                   # a imagem de 1,5 MB saiu do login
+
+
+class JanelaClienteTests(TestCase):
+    def setUp(self):
+        self.gestor = get_user_model().objects.create_superuser("gestor", "g@exemplo.test", "senha-forte-123")
+        self.client.force_login(self.gestor)
+        self.janela = {"HTTP_X_JANELA": "1"}
+
+    def test_novo_cliente_na_janela(self):
+        r = self.client.get("/interno/clientes/novo/", **self.janela)
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, "<html")                          # só o pedaço do formulário
+        self.assertContains(r, 'name="documento"')
+        r = self.client.post("/interno/clientes/novo/", {"tipo": "PF", "nome": "Nova Pessoa", "documento": "111.111.111-11"}, **self.janela)
+        self.assertEqual(r.status_code, 400)
+        self.assertContains(r, "com-erro", status_code=400)
+        cpf = gerar_cpf("147258369")
+        r = self.client.post("/interno/clientes/novo/", {"tipo": "PF", "nome": "Nova Pessoa", "documento": cpf}, **self.janela)
+        d = r.json()
+        self.assertTrue(d["ok"])
+        self.assertIn("#lista-clientes", d["atualizar"])
+        c = Cliente.objects.get()
+        self.assertEqual((c.documento, c.criado_por), (cpf, self.gestor))
+
+    def test_editar_e_sem_javascript(self):
+        c = Cliente.objects.create(nome="Antiga")
+        r = self.client.post(f"/interno/clientes/{c.pk}/editar/", {"tipo": "PF", "nome": "Nome Novo"}, **self.janela)
+        self.assertTrue(r.json()["ok"])
+        c.refresh_from_db()
+        self.assertEqual(c.nome, "Nome Novo")
+        # sem a janela (sem JS) o link leva às páginas de sempre
+        self.assertEqual(self.client.get(f"/interno/clientes/{c.pk}/editar/")["Location"], f"/interno/clientes/{c.pk}/")
+        self.assertEqual(self.client.get("/interno/clientes/novo/")["Location"], "/interno/clientes/?novo=1")
+        r = self.client.post("/interno/clientes/novo/", {"tipo": "PF", "nome": "Sem Js"})
+        self.assertEqual(r.status_code, 302)
+
+    def test_so_gestao(self):
+        from .equipe import definir_funcao
+        vendas = get_user_model().objects.create_user("vendas", password="senha-forte-123")
+        definir_funcao(vendas, "vendas")
+        self.client.force_login(vendas)
+        self.assertEqual(self.client.get("/interno/clientes/novo/", **self.janela).status_code, 302)
+        self.assertEqual(self.client.post("/interno/clientes/novo/", {"nome": "X"}, **self.janela).status_code, 302)
+        self.assertFalse(Cliente.objects.exists())
+        self.assertNotContains(self.client.get("/interno/"), 'href="/system/"')

@@ -1,986 +1,98 @@
-{% load static %}
-<!DOCTYPE html>
+{% load static artskala %}<!DOCTYPE html>
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#c9233c">
+    <meta name="robots" content="noindex, nofollow">
     <title>{% block titulo %}Gestão{% endblock %} · ArtSkala</title>
-
     <link rel="icon" href="{% static 'images/favicon.ico' %}?v=2" sizes="any">
     <link rel="icon" type="image/png" sizes="32x32" href="{% static 'images/favicon-32.png' %}?v=2">
     <link rel="apple-touch-icon" href="{% static 'images/apple-touch-icon.png' %}?v=2">
-
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-    <style>
-        :root {
-            --tinta: #11161b;
-            --tinta-2: #151b21;
-            --painel: #1d242b;
-            --painel-2: #242c34;
-            --linha: rgba(232,230,222,.13);
-
-            --papel: #ece8dc;
-            --papel-fraco: #aaa79a;
-
-            --ouro: #ff5a5f;   /* vermelho da marca, claro para o fundo escuro */
-            --ouro-2: #ec3237;
-            --verde: #4e8a63;
-            --azul: #3e7c74;
-            --vermelho: #b5484d;
-            --laranja: #c9782b;
-
-            --sombra: 0 18px 50px rgba(0,0,0,.24);
-            --raio: 16px;
-
-            --fonte-display: 'Fraunces', serif;
-            --fonte-corpo: 'Inter', sans-serif;
-            --fonte-dados: 'IBM Plex Mono', monospace;
-        }
-
-        * {
-            box-sizing: border-box;
-        }
-
-        html {
-            scroll-behavior: smooth;
-        }
-
-        body {
-            margin: 0;
-            min-height: 100vh;
-            overflow-x: hidden;
-            background:
-                radial-gradient(circle at top left, rgba(236,50,55,.12), transparent 34%),
-                radial-gradient(circle at bottom right, rgba(62,124,116,.16), transparent 32%),
-                var(--tinta);
-            color: var(--papel);
-            font-family: var(--fonte-corpo);
-            font-size: 15px;
-            line-height: 1.5;
-        }
-
-        a {
-            color: inherit;
-            text-decoration: none;
-        }
-
-        button,
-        input,
-        select,
-        textarea {
-            font: inherit;
-        }
-
-        img {
-            max-width: 100%;
-            display: block;
-        }
-
-        .layout {
-            display: grid;
-            grid-template-columns: 268px minmax(0, 1fr);
-            min-height: 100vh;
-        }
-
-        .sidebar {
-            position: sticky;
-            top: 0;
-            height: 100vh;
-            background: linear-gradient(180deg, rgba(29,36,43,.98), rgba(20,25,30,.98));
-            border-right: 1px solid var(--linha);
-            padding: 28px 20px;
-            display: flex;
-            flex-direction: column;
-            box-shadow: 12px 0 40px rgba(0,0,0,.16);
-            overflow-y: auto;
-        }
-
-        .marca {
-            font-family: var(--fonte-display);
-            font-size: 24px;
-            font-weight: 700;
-            letter-spacing: .02em;
-        }
-
-        .marca span {
-            color: var(--ouro);
-        }
-
-        .marca-sub {
-            font-size: 12px;
-            text-transform: uppercase;
-            letter-spacing: .16em;
-            color: var(--papel-fraco);
-            margin: 2px 0 30px;
-        }
-
-        .nav-secao {
-            font-size: 12px;
-            text-transform: uppercase;
-            letter-spacing: .16em;
-            color: var(--papel-fraco);
-            margin: 20px 0 9px 5px;
-        }
-
-        .nav-item {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 10px 12px;
-            border-radius: 12px;
-            color: var(--papel-fraco);
-            border: 1px solid transparent;
-            transition: .18s ease;
-            white-space: nowrap;
-        }
-
-        .nav-item:hover {
-            background: var(--painel-2);
-            color: var(--papel);
-            transform: translateX(2px);
-        }
-
-        .nav-item.ativo {
-            color: var(--papel);
-            background: rgba(236,50,55,.12);
-            border-color: rgba(236,50,55,.28);
-        }
-
-        .nav-icone {
-            width: 18px;
-            text-align: center;
-            opacity: .9;
-            color: var(--ouro);
-        }
-
-        .sidebar-rodape {
-            margin-top: auto;
-            padding-top: 20px;
-            border-top: 1px solid var(--linha);
-            font-size: 12.5px;
-            color: var(--papel-fraco);
-        }
-
-        .sidebar-rodape a {
-            color: var(--ouro-2);
-        }
-
-        .form-sair { margin: 10px 0 0; }
-        .form-sair button {
-            padding: 7px 12px;
-            border: 1px solid var(--linha);
-            border-radius: 999px;
-            background: transparent;
-            color: inherit;
-            font: inherit;
-            font-weight: 700;
-            cursor: pointer;
-        }
-        .form-sair button:hover { border-color: currentColor; }
-        .topo-mobile-acoes { display: flex; gap: 8px; align-items: center; }
-        .topo-mobile-acoes .form-sair { margin: 0; }
-        .topo-mobile-acoes .form-sair button { min-height: 36px; font-size: 13px; }
-
-        .topo-mobile {
-            display: none;
-        }
-
-        .conteudo {
-            width: 100%;
-            max-width: 1360px;
-            padding: 34px 42px 64px;
-            min-width: 0;
-        }
-
-        .cabecalho-pagina {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-end;
-            gap: 18px;
-            margin-bottom: 26px;
-            flex-wrap: wrap;
-        }
-
-        .eyebrow {
-            font-size: 12px;
-            text-transform: uppercase;
-            letter-spacing: .16em;
-            color: var(--ouro);
-            margin-bottom: 7px;
-        }
-
-        h1.titulo-pagina {
-            font-family: var(--fonte-display);
-            font-size: clamp(28px, 4vw, 42px);
-            line-height: 1.05;
-            font-weight: 650;
-            margin: 0;
-        }
-
-        .subtitulo-pagina {
-            color: var(--papel-fraco);
-            font-size: 14px;
-            margin-top: 8px;
-            max-width: 720px;
-        }
-
-        .painel {
-            min-width: 0;
-            overflow: hidden;
-            background: linear-gradient(180deg, rgba(29,36,43,.96), rgba(25,31,37,.96));
-            border: 1px solid var(--linha);
-            border-radius: var(--raio);
-            padding: 22px;
-            box-shadow: var(--sombra);
-        }
-
-        .painel + .painel {
-            margin-top: 20px;
-        }
-
-        .painel-titulo {
-            font-family: var(--fonte-display);
-            font-size: 18px;
-            margin: 0 0 16px;
-        }
-
-        .grade-cartoes {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 16px;
-            margin-bottom: 22px;
-            min-width: 0;
-        }
-
-        .cartao-stat {
-            position: relative;
-            overflow: hidden;
-            background: linear-gradient(160deg, rgba(36,44,52,.95), rgba(25,31,37,.95));
-            border: 1px solid var(--linha);
-            border-radius: var(--raio);
-            padding: 18px 18px 16px;
-            min-height: 118px;
-            min-width: 0;
-        }
-
-        .cartao-stat::after {
-            content: "";
-            position: absolute;
-            right: -26px;
-            top: -26px;
-            width: 76px;
-            height: 76px;
-            border-radius: 50%;
-            background: rgba(236,50,55,.11);
-        }
-
-        .cartao-stat.azul::after {
-            background: rgba(62,124,116,.16);
-        }
-
-        .cartao-stat.verde::after {
-            background: rgba(78,138,99,.14);
-        }
-
-        .cartao-stat.vermelho::after {
-            background: rgba(181,72,77,.13);
-        }
-
-        .cartao-stat .rotulo {
-            position: relative;
-            z-index: 1;
-            font-size: 12px;
-            text-transform: uppercase;
-            letter-spacing: .11em;
-            color: var(--papel-fraco);
-            margin-bottom: 10px;
-        }
-
-        .cartao-stat .valor {
-            position: relative;
-            z-index: 1;
-            font-family: var(--fonte-dados);
-            font-size: clamp(21px, 2.4vw, 30px);
-            font-weight: 700;
-            font-variant-numeric: tabular-nums;
-            line-height: 1.15;
-            overflow-wrap: anywhere;
-        }
-
-        .cartao-stat .apoio {
-            position: relative;
-            z-index: 1;
-            color: var(--papel-fraco);
-            font-size: 12px;
-            margin-top: 6px;
-        }
-
-        .duas-colunas {
-            display: grid;
-            grid-template-columns: minmax(0, 1.25fr) minmax(280px, .75fr);
-            gap: 20px;
-            align-items: start;
-            min-width: 0;
-        }
-
-        .tres-colunas {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 16px;
-        }
-
-        .acoes-linha {
-            display: flex;
-            gap: 12px;
-            align-items: center;
-            flex-wrap: wrap;
-            min-width: 0;
-        }
-
-        .acoes-linha .btn {
-            white-space: nowrap;
-        }
-
-        .tabela-responsiva {
-            width: 100%;
-            overflow-x: visible;
-        }
-
-        .tabela-scroll {
-            width: 100%;
-            overflow-x: auto;
-            overflow-y: hidden;
-            padding-bottom: 8px;
-            -webkit-overflow-scrolling: touch;
-        }
-
-        .tabela-scroll table.ledger {
-            min-width: 860px;
-        }
-
-        .tabela-scroll::-webkit-scrollbar,
-        .nav-mobile::-webkit-scrollbar,
-        .sidebar::-webkit-scrollbar {
-            height: 9px;
-            width: 9px;
-        }
-
-        .tabela-scroll::-webkit-scrollbar-track,
-        .nav-mobile::-webkit-scrollbar-track,
-        .sidebar::-webkit-scrollbar-track {
-            background: rgba(255,255,255,.04);
-            border-radius: 999px;
-        }
-
-        .tabela-scroll::-webkit-scrollbar-thumb,
-        .nav-mobile::-webkit-scrollbar-thumb,
-        .sidebar::-webkit-scrollbar-thumb {
-            background: linear-gradient(90deg, var(--ouro), var(--ouro-2));
-            border-radius: 999px;
-        }
-
-        table.ledger {
-            width: 100%;
-            min-width: 0;
-            border-collapse: collapse;
-            table-layout: auto;
-        }
-
-        table.ledger th {
-            text-align: left;
-            font-size: 12px;
-            text-transform: uppercase;
-            letter-spacing: .08em;
-            color: var(--papel-fraco);
-            font-weight: 600;
-            padding: 11px 12px;
-            border-bottom: 1px solid var(--linha);
-        }
-
-        table.ledger td {
-            padding: 13px 12px;
-            border-bottom: 1px solid var(--linha);
-            vertical-align: middle;
-            overflow-wrap: anywhere;
-        }
-
-        table.ledger tr:last-child td {
-            border-bottom: none;
-        }
-
-        table.ledger .num {
-            font-family: var(--fonte-dados);
-            font-variant-numeric: tabular-nums;
-            text-align: right;
-            white-space: nowrap;
-        }
-
-        table.ledger tbody tr:hover {
-            background: rgba(255,255,255,.025);
-        }
-
-        .ledger-compacta th,
-        .ledger-compacta td {
-            padding: 11px 10px;
-        }
-
-        .col-titulo {
-            min-width: 170px;
-        }
-
-        .col-status {
-            width: 1%;
-            white-space: nowrap;
-        }
-
-        .col-num {
-            width: 1%;
-            white-space: nowrap;
-        }
-
-        .selo {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 7px;
-            padding: 5px 10px;
-            border-radius: 999px;
-            font-size: 10.5px;
-            font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: .06em;
-            border: 1px solid currentColor;
-            white-space: nowrap;
-            line-height: 1;
-            min-height: 28px;
-            transform: none;
-        }
-
-        .selo::before {
-            content: "";
-            width: 7px;
-            height: 7px;
-            border-radius: 999px;
-            background: currentColor;
-            flex: 0 0 auto;
-        }
-
-        .selo.RASCUNHO,
-        .selo.PENDENTE,
-        .selo.PEDIDO_PENDENTE {
-            color: var(--papel-fraco);
-        }
-
-        .selo.ENVIADO,
-        .selo.PEDIDO_ENVIADO {
-            color: var(--azul);
-        }
-
-        .selo.APROVADO,
-        .selo.PAGO,
-        .selo.ENTREGUE,
-        .selo.PEDIDO_PAGO,
-        .selo.PEDIDO_ENTREGUE {
-            color: var(--verde);
-        }
-
-        .selo.RECUSADO,
-        .selo.CANCELADO,
-        .selo.PEDIDO_CANCELADO {
-            color: var(--vermelho);
-        }
-
-        .selo.EXPIRADO {
-            color: var(--laranja);
-        }
-
-        .status-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-            gap: 12px;
-        }
-
-        .status-card {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            padding: 13px 14px;
-            border-radius: 15px;
-            border: 1px solid var(--linha);
-            background: rgba(255,255,255,.026);
-            min-width: 0;
-        }
-
-        .status-card-info {
-            min-width: 0;
-        }
-
-        .status-card-label {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 12px;
-            font-weight: 900;
-            text-transform: uppercase;
-            letter-spacing: .07em;
-            white-space: nowrap;
-        }
-
-        .status-card-label::before {
-            content: "";
-            width: 8px;
-            height: 8px;
-            border-radius: 999px;
-            background: currentColor;
-            flex: 0 0 auto;
-        }
-
-        .status-card-sub {
-            margin-top: 4px;
-            font-size: 12px;
-            color: var(--papel-fraco);
-        }
-
-        .status-card-num {
-            font-family: var(--fonte-dados);
-            font-size: 24px;
-            font-weight: 800;
-            color: var(--papel);
-            white-space: nowrap;
-        }
-
-        .status-card.RASCUNHO,
-        .status-card.PENDENTE {
-            color: var(--papel-fraco);
-        }
-
-        .status-card.ENVIADO {
-            color: var(--azul);
-        }
-
-        .status-card.APROVADO,
-        .status-card.PAGO,
-        .status-card.ENTREGUE {
-            color: var(--verde);
-        }
-
-        .status-card.RECUSADO,
-        .status-card.CANCELADO {
-            color: var(--vermelho);
-        }
-
-        .status-card.EXPIRADO {
-            color: var(--laranja);
-        }
-
-        label {
-            font-size: 12.5px;
-            color: var(--papel-fraco);
-            display: block;
-            margin-bottom: 6px;
-        }
-
-        input,
-        select,
-        textarea {
-            width: 100%;
-            background: rgba(17,22,27,.88);
-            border: 1px solid var(--linha);
-            color: var(--papel);
-            border-radius: 12px;
-            padding: 10px 12px;
-            outline: none;
-        }
-
-        input:focus,
-        select:focus,
-        textarea:focus {
-            border-color: rgba(236,50,55,.55);
-            box-shadow: 0 0 0 3px rgba(236,50,55,.12);
-        }
-
-        input:disabled {
-            opacity: .7;
-            cursor: not-allowed;
-        }
-
-        .campo {
-            margin-bottom: 16px;
-        }
-
-        .linha-campos {
-            display: grid;
-            gap: 16px;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-        }
-
-        .btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            padding: 10px 16px;
-            border-radius: 12px;
-            font-size: 14px;
-            font-weight: 800;
-            border: 1px solid transparent;
-            cursor: pointer;
-            min-height: 42px;
-            transition: .18s ease;
-        }
-
-        .btn:hover {
-            transform: translateY(-1px);
-        }
-
-        .btn-primario {
-            background: linear-gradient(135deg, var(--ouro), var(--ouro-2));
-            color: var(--tinta);
-        }
-
-        .btn-secundario {
-            background: rgba(255,255,255,.03);
-            border-color: var(--linha);
-            color: var(--papel);
-        }
-
-        .btn-perigo {
-            background: rgba(181,72,77,.08);
-            border-color: rgba(181,72,77,.5);
-            color: #ff9aa0;
-        }
-
-        .mensagens {
-            margin-bottom: 20px;
-        }
-
-        .mensagem {
-            padding: 12px 14px;
-            border-radius: 12px;
-            font-size: 13.5px;
-            margin-bottom: 8px;
-            border-left: 4px solid var(--azul);
-            background: var(--painel-2);
-        }
-
-        .mensagem.error {
-            border-left-color: var(--vermelho);
-        }
-
-        .mensagem.success {
-            border-left-color: var(--verde);
-        }
-
-        .vazio {
-            text-align: center;
-            padding: 46px 20px;
-            color: var(--papel-fraco);
-        }
-
-        .vazio .fonte-display {
-            font-family: var(--fonte-display);
-            font-size: 22px;
-            color: var(--papel);
-            margin-bottom: 8px;
-        }
-
-        .mobile-card-list {
-            display: none;
-        }
-
-        .mobile-card {
-            border: 1px solid var(--linha);
-            border-radius: 14px;
-            padding: 14px;
-            background: rgba(255,255,255,.025);
-            margin-bottom: 12px;
-            transition: .18s ease;
-        }
-
-        .mobile-card:hover {
-            border-color: rgba(236,50,55,.35);
-            background: rgba(236,50,55,.045);
-        }
-
-        .mobile-card-topo {
-            display: flex;
-            justify-content: space-between;
-            gap: 12px;
-            align-items: flex-start;
-            margin-bottom: 10px;
-        }
-
-        .mobile-card-titulo {
-            font-weight: 800;
-        }
-
-        .mobile-card-meta {
-            color: var(--papel-fraco);
-            font-size: 13px;
-        }
-
-        .mobile-card-valor {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-end;
-            gap: 12px;
-            margin-top: 10px;
-        }
-
-        .mobile-card-valor .rotulo-mini {
-            color: var(--papel-fraco);
-            font-size: 12px;
-        }
-
-        .mobile-card-valor .valor-mini {
-            font-family: var(--fonte-dados);
-            font-size: 18px;
-            font-weight: 800;
-            white-space: nowrap;
-        }
-
-        .resumo-lista {
-            display: grid;
-            gap: 10px;
-        }
-
-        .resumo-item {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 14px;
-            padding: 12px 0;
-            border-bottom: 1px solid var(--linha);
-        }
-
-        .resumo-item:last-child {
-            border-bottom: none;
-        }
-
-        .resumo-item strong {
-            font-family: var(--fonte-dados);
-            white-space: nowrap;
-        }
-
-        @media (max-width: 1100px) {
-            .grade-cartoes {
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-            }
-
-            .duas-colunas {
-                grid-template-columns: 1fr;
-            }
-
-            .tres-colunas {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        @media (max-width: 860px) {
-            .layout {
-                display: block;
-            }
-
-            .sidebar {
-                display: none;
-            }
-
-            .topo-mobile {
-                display: block;
-                position: sticky;
-                top: 0;
-                z-index: 10;
-                background: rgba(17,22,27,.96);
-                backdrop-filter: blur(14px);
-                border-bottom: 1px solid var(--linha);
-            }
-
-            .topo-mobile-linha {
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                padding: 14px 18px 10px;
-            }
-
-            .nav-mobile {
-                display: flex;
-                gap: 8px;
-                overflow-x: auto;
-                padding: 0 18px 14px;
-                -webkit-overflow-scrolling: touch;
-            }
-
-            .nav-mobile .nav-item {
-                white-space: nowrap;
-                padding: 9px 12px;
-                border-radius: 999px;
-                background: rgba(255,255,255,.035);
-            }
-
-            .conteudo {
-                padding: 22px 18px 46px;
-                overflow-x: hidden;
-            }
-
-            .painel {
-                padding: 18px;
-                border-radius: 14px;
-            }
-
-            .grade-cartoes {
-                grid-template-columns: 1fr;
-            }
-
-            .cabecalho-pagina {
-                align-items: flex-start;
-                gap: 14px;
-            }
-
-            .acoes-linha {
-                width: 100%;
-            }
-
-            .acoes-linha .btn,
-            .acoes-linha .campo {
-                width: 100%;
-            }
-
-            .status-grid {
-                grid-template-columns: 1fr;
-            }
-
-            .tabela-desktop,
-            .tabela-responsiva,
-            .tabela-scroll {
-                display: none;
-            }
-
-            .mobile-card-list {
-                display: block;
-            }
-        }
-    </style>
-
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="preload" href="{% estatico 'gestao/app/icones.svg' %}" as="image" type="image/svg+xml">
     {% block extra_head %}{% endblock %}
-    <link rel="stylesheet" href="{% static 'gestao/modern.css' %}">
-    <link rel="stylesheet" href="{% static 'gestao/sistema.css' %}?v=20261108">
-    <link rel="stylesheet" href="{% static 'gestao/comercial.css' %}?v=20261130">
-    <script src="{% static 'gestao/sistema.js' %}?v=20261130"></script>
-    <script src="{% static 'gestao/envio-fotos.js' %}?v=20261123"></script>
+    {% include "gestao/partes/estilos.html" %}
+    {% include "gestao/partes/scripts.html" %}
     {% include "partials/foto_reserva.html" %}
-    <script>try { if (window.matchMedia("(min-width: 861px)").matches && localStorage.getItem("ak-menu") === "recolhido") document.documentElement.classList.add("menu-recolhido"); } catch (e) { /* sem armazenamento */ }</script>
+    <script>try { var h = document.documentElement; if (window.matchMedia("(min-width: 861px)").matches && localStorage.getItem("ak-menu") === "recolhido") h.classList.add("menu-recolhido"); } catch (e) { /* sem armazenamento */ }</script>
 </head>
-
 <body class="art-gestao {% block body_class %}{% endblock %}">
-    <div class="topo-mobile">
+    <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+    <header class="topo-mobile">
         <div class="topo-mobile-linha">
-            <button type="button" class="btn-menu" data-menu-alternar aria-label="Abrir o menu" aria-controls="menu-lateral" aria-expanded="false">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-            </button>
-            <div class="topo-mobile-marca">
-                <div class="marca">Art<span>Skala</span></div>
-                <div class="marca-sub" style="margin:0;">Área de gestão</div>
-            </div>
-
+            <button type="button" class="btn-icone" data-menu-alternar aria-label="Abrir o menu" aria-controls="menu-lateral" aria-expanded="false">{% icone "list" %}</button>
+            <a class="topo-mobile-marca" href="{% url 'gestao_dashboard' %}" aria-label="Painel da ArtSkala">
+                <img src="{% estatico 'gestao/app/marca.png' %}" alt="" width="30" height="30">
+                <span class="marca">Art<span>Skala</span></span>
+            </a>
             <div class="topo-mobile-acoes">
-                <button type="button" class="botao-busca" data-abrir-busca aria-label="Busca rápida">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                </button>
-                <a href="{{ loja_url }}" class="btn btn-secundario" style="padding:8px 12px; min-height:36px;">
-                    Loja
-                </a>
-                <form method="post" action="{% url 'interno_logout' %}" class="form-sair">
-                    {% csrf_token %}
-                    <button type="submit">Sair</button>
-                </form>
+                <button type="button" class="btn-icone" data-abrir-busca aria-label="Busca rápida">{% icone "search" %}</button>
+                <a class="btn-icone" href="{% url 'gestao_perfil' %}" aria-label="Perfil">{% icone "person-circle" %}</a>
             </div>
         </div>
-
-    </div>
+    </header>
 
     <div class="layout">
-        <div class="menu-fundo" data-menu-fechar aria-hidden="true"></div>
         <aside class="sidebar" id="menu-lateral" aria-label="Menu da gestão">
             <div class="marca-bloco">
-                <div class="marca"><span class="marca-cheia">Art<span>Skala</span></span><span class="marca-curta" aria-hidden="true">A<span>S</span></span></div>
-                <div class="marca-sub">Área de gestão</div>
+                <a class="marca-link" href="{% url 'gestao_dashboard' %}">
+                    <img class="marca-simbolo" src="{% estatico 'gestao/app/marca.png' %}" alt="" width="36" height="36">
+                    <span><span class="marca"><span class="marca-cheia">Art<span>Skala</span></span></span><span class="marca-sub">Área de gestão</span></span>
+                </a>
             </div>
-            <button type="button" class="menu-fechar-gaveta" data-menu-fechar aria-label="Fechar o menu">×</button>
+            <button type="button" class="menu-fechar-gaveta btn-icone" data-menu-fechar aria-label="Fechar o menu">{% icone "x-lg" %}</button>
 
+            <nav class="nav-lista" aria-label="Telas">
             <div class="nav-secao">Visão geral</div>
+            <a title="Painel" href="{% url 'gestao_dashboard' %}" class="nav-item {% if secao_ativa == 'dashboard' %}ativo{% endif %}"><span class="nav-icone">{% icone "grid-1x2" %}</span><span class="nav-texto">Painel</span></a>
 
-            <a title="Dashboard" href="{% url 'gestao_dashboard' %}" class="nav-item {% if secao_ativa == 'dashboard' %}ativo{% endif %}"><span class="nav-icone">◆</span><span class="nav-texto">Dashboard</span>
-            </a>
-
-            <div class="nav-secao">Catálogo</div>
-
-            {% if pode.produtos %}<a title="Produtos" href="{% url 'gestao_produtos' %}" class="nav-item {% if secao_ativa == 'produtos' %}ativo{% endif %}"><span class="nav-icone">◈</span><span class="nav-texto">Produtos</span>
-            </a>{% endif %}
-
-            {% if pode.projetos %}<a title="Projetos" href="{% url 'gestao_projetos' %}" class="nav-item {% if secao_ativa == 'projetos' %}ativo{% endif %}"><span class="nav-icone">▧</span><span class="nav-texto">Projetos</span>
-            </a>{% endif %}
+            {% if pode.produtos or pode.projetos %}<div class="nav-secao">Catálogo</div>{% endif %}
+            {% if pode.produtos %}<a title="Produtos" href="{% url 'gestao_produtos' %}" class="nav-item {% if secao_ativa == 'produtos' %}ativo{% endif %}"><span class="nav-icone">{% icone "box-seam" %}</span><span class="nav-texto">Produtos</span></a>{% endif %}
+            {% if pode.projetos %}<a title="Projetos" href="{% url 'gestao_projetos' %}" class="nav-item {% if secao_ativa == 'projetos' %}ativo{% endif %}"><span class="nav-icone">{% icone "images" %}</span><span class="nav-texto">Projetos</span></a>{% endif %}
 
             <div class="nav-secao">Comercial</div>
+            {% if pode.orcamentos %}<a title="Orçamentos" href="{% url 'orcamentos' %}" class="nav-item {% if secao_ativa == 'orcamentos' %}ativo{% endif %}"><span class="nav-icone">{% icone "file-earmark-text" %}</span><span class="nav-texto">Orçamentos</span></a>{% endif %}
+            {% if pode.clientes %}<a title="Clientes" href="{% url 'gestao_clientes' %}" class="nav-item {% if secao_ativa == 'clientes' %}ativo{% endif %}"><span class="nav-icone">{% icone "people" %}</span><span class="nav-texto">Clientes</span></a>{% endif %}
+            {% if pode.assinaturas %}<a title="Assinaturas" href="{% url 'gestao_assinaturas' %}" class="nav-item {% if secao_ativa == 'assinaturas' %}ativo{% endif %}"><span class="nav-icone">{% icone "pen" %}</span><span class="nav-texto">Assinaturas</span></a>
+            <a title="Dados do contrato" href="{% url 'gestao_dados_contrato' %}" class="nav-item {% if secao_ativa == 'dados_contrato' %}ativo{% endif %}"><span class="nav-icone">{% icone "briefcase" %}</span><span class="nav-texto">Dados do contrato</span></a>{% endif %}
+            {% if pode.pedidos %}<a title="Pedidos do site" href="{% url 'gestao_pedidos' %}" class="nav-item {% if secao_ativa == 'pedidos' %}ativo{% endif %}"><span class="nav-icone">{% icone "bag-check" %}</span><span class="nav-texto">Pedidos do site</span></a>{% endif %}
+            {% if pode.etiquetas %}<a title="Etiquetas" href="{% url 'gestao_etiquetas' %}" class="nav-item {% if secao_ativa == 'etiquetas' %}ativo{% endif %}"><span class="nav-icone">{% icone "tags" %}</span><span class="nav-texto">Etiquetas</span></a>{% endif %}
+            {% if pode.relatorio %}<a title="Relatórios" href="{% url 'gestao_relatorio' %}" class="nav-item {% if secao_ativa == 'relatorio' %}ativo{% endif %}"><span class="nav-icone">{% icone "bar-chart-line" %}</span><span class="nav-texto">Relatórios</span></a>{% endif %}
 
-            {% if pode.orcamentos %}<a title="Orçamentos" href="{% url 'orcamentos' %}" class="nav-item {% if secao_ativa == 'orcamentos' %}ativo{% endif %}"><span class="nav-icone">▤</span><span class="nav-texto">Orçamentos</span>
-            </a>{% endif %}
-
-            {% if pode.clientes %}<a title="Clientes" href="{% url 'gestao_clientes' %}" class="nav-item {% if secao_ativa == 'clientes' %}ativo{% endif %}"><span class="nav-icone">◍</span><span class="nav-texto">Clientes</span>
-            </a>{% endif %}
-
-            {% if pode.assinaturas %}<a title="Assinaturas" href="{% url 'gestao_assinaturas' %}" class="nav-item {% if secao_ativa == 'assinaturas' %}ativo{% endif %}"><span class="nav-icone">✍</span><span class="nav-texto">Assinaturas</span>
-            </a>
-            <a title="Dados do contrato" href="{% url 'gestao_dados_contrato' %}" class="nav-item {% if secao_ativa == 'dados_contrato' %}ativo{% endif %}"><span class="nav-icone">§</span><span class="nav-texto">Dados do contrato</span>
-            </a>{% endif %}
-
-            {% if pode.pedidos %}<a title="Pedidos do site" href="{% url 'gestao_pedidos' %}" class="nav-item {% if secao_ativa == 'pedidos' %}ativo{% endif %}"><span class="nav-icone">▣</span><span class="nav-texto">Pedidos do site</span>
-            </a>{% endif %}
-
-            {% if pode.etiquetas %}<a title="Etiquetas" href="{% url 'gestao_etiquetas' %}" class="nav-item {% if secao_ativa == 'etiquetas' %}ativo{% endif %}"><span class="nav-icone">▦</span><span class="nav-texto">Etiquetas</span>
-            </a>{% endif %}
-
-            {% if pode.relatorio %}<a title="Relatórios" href="{% url 'gestao_relatorio' %}" class="nav-item {% if secao_ativa == 'relatorio' %}ativo{% endif %}"><span class="nav-icone">Σ</span><span class="nav-texto">Relatórios</span>
-            </a>{% endif %}
-
-            {% if pode.instagram %}<a title="Instagram" href="{% url 'gestao_instagram' %}" class="nav-item {% if secao_ativa == 'instagram' %}ativo{% endif %}"><span class="nav-icone">◎</span><span class="nav-texto">Instagram</span>
-            </a>{% endif %}
-
-            {% if pode.fotos %}<a title="Restaurar fotos" href="{% url 'gestao_fotos' %}" class="nav-item {% if secao_ativa == 'fotos' %}ativo{% endif %}"><span class="nav-icone">▨</span><span class="nav-texto">Restaurar fotos</span>
-            </a>{% endif %}
+            {% if pode.instagram or pode.fotos %}<div class="nav-secao">Site</div>{% endif %}
+            {% if pode.instagram %}<a title="Instagram" href="{% url 'gestao_instagram' %}" class="nav-item {% if secao_ativa == 'instagram' %}ativo{% endif %}"><span class="nav-icone">{% icone "instagram" %}</span><span class="nav-texto">Instagram</span></a>{% endif %}
+            {% if pode.fotos %}<a title="Restaurar fotos" href="{% url 'gestao_fotos' %}" class="nav-item {% if secao_ativa == 'fotos' %}ativo{% endif %}"><span class="nav-icone">{% icone "cloud-arrow-up" %}</span><span class="nav-texto">Restaurar fotos</span></a>{% endif %}
 
             <div class="nav-secao">Conta</div>
-
-            {% if pode.equipe %}<a title="Equipe e clientes" href="{% url 'gestao_equipe' %}" class="nav-item {% if secao_ativa == 'equipe' %}ativo{% endif %}"><span class="nav-icone">◉</span><span class="nav-texto">Equipe e clientes</span>
-            </a>{% endif %}
-
-            <a title="Perfil da gestão" href="{% url 'gestao_perfil' %}" class="nav-item {% if secao_ativa == 'gestao_perfil' %}ativo{% endif %}"><span class="nav-icone">●</span><span class="nav-texto">Perfil da gestão</span>
-            </a>
+            {% if pode.equipe %}<a title="Equipe e clientes do site" href="{% url 'gestao_equipe' %}" class="nav-item {% if secao_ativa == 'equipe' %}ativo{% endif %}"><span class="nav-icone">{% icone "person-badge" %}</span><span class="nav-texto">Equipe e clientes do site</span></a>
+            <a title="Sistema (cadastros completos)" href="/system/" class="nav-item"><span class="nav-icone">{% icone "gear" %}</span><span class="nav-texto">Sistema</span></a>{% endif %}
+            <a title="Perfil da gestão" href="{% url 'gestao_perfil' %}" class="nav-item {% if secao_ativa == 'gestao_perfil' %}ativo{% endif %}"><span class="nav-icone">{% icone "person-circle" %}</span><span class="nav-texto">Perfil</span></a>
+            </nav>
 
             <div class="sidebar-rodape">
                 <div class="usuario-cartao"><span class="avatar-inicial">{{ request.user.first_name|default:request.user.username|slice:":1"|upper }}</span><span><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>{{ funcao_equipe|default:"Equipe" }}</small></span></div>
-                <a href="{{ loja_url }}" title="Voltar à loja"><span class="nav-icone">←</span><span class="nav-texto">Voltar à loja</span></a>
-                <form method="post" action="{% url 'interno_logout' %}" class="form-sair">
+                <a href="{{ loja_url }}" title="Abrir o site"><span class="nav-icone">{% icone "shop" %}</span><span class="nav-texto">Abrir o site</span></a>
+                <form method="post" action="{% url 'interno_logout' %}" class="form-sair" data-sem-aviso>
                     {% csrf_token %}
-                    <button type="submit" title="Sair da gestão"><span class="sair-icone" aria-hidden="true">⏻</span><span class="nav-texto">Sair da gestão</span></button>
+                    <button type="submit" title="Sair da gestão"><span class="nav-icone">{% icone "box-arrow-right" %}</span><span class="nav-texto">Sair da gestão</span></button>
                 </form>
             </div>
         </aside>
+        <div class="menu-fundo" data-menu-fechar aria-hidden="true"></div>
 
-        <main class="conteudo">
+        <main class="conteudo" id="conteudo">
             <div class="barra-topo">
-                <button type="button" class="btn-menu btn-menu--topo" data-menu-alternar aria-label="Fechar ou abrir o menu" aria-controls="menu-lateral" aria-expanded="true" title="Fechar ou abrir o menu ( [ )">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-                </button>
-                <button type="button" class="barra-busca" data-abrir-busca><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Buscar produto, cliente, orçamento ou código…</span><kbd>Ctrl K</kbd></button>
+                <button type="button" class="btn-icone btn-menu--topo" data-menu-alternar aria-label="Recolher ou abrir o menu" aria-controls="menu-lateral" aria-expanded="true" title="Recolher ou abrir o menu ( [ )">{% icone "layout-sidebar" %}</button>
+                <button type="button" class="barra-busca" data-abrir-busca>{% icone "search" %}<span>Buscar produto, cliente, orçamento ou código…</span><kbd>Ctrl K</kbd></button>
                 <div class="ak-atalhos">
-                    <a class="btn btn-primario" href="{% url 'orcamentos' %}?novo=1">+ Orçamento</a>
-                    {% if pode.produtos %}<a class="btn btn-secundario" href="{% url 'gestao_produtos' %}#form-produto">+ Produto</a>{% endif %}
-                    <a class="btn btn-secundario" href="{% url 'gestao_etiquetas' %}">Etiquetas</a>
-                    {% if pode.equipe %}<details class="mais-menu"><summary class="btn btn-secundario" aria-label="Mais opções">•••</summary><div class="mais-lista"><a href="/system/core/promocao/">Promoções</a><a href="/system/core/cupom/">Cupons</a><a href="/system/core/videoprojeto/">Vídeos de projetos</a><a href="/system/">Admin completo</a></div></details>{% endif %}
-                    <a class="btn btn-secundario" href="{{ loja_url }}" title="Abrir o site">Site ↗</a>
+                    {% if pode.orcamentos %}<a class="btn btn-primario" href="{% url 'orcamentos' %}?novo=1">{% icone "plus-lg" %}Orçamento</a>{% endif %}
+                    {% if pode.clientes %}<a class="btn btn-secundario" href="{% url 'gestao_clientes' %}?novo=1" data-janela="{% url 'gestao_cliente_novo' %}" data-janela-titulo="Novo cliente">{% icone "person-plus" %}Cliente</a>{% endif %}
+                    {% if pode.produtos %}<a class="btn btn-secundario" href="{% url 'gestao_produtos' %}#form-produto">{% icone "box-seam" %}Produto</a>{% endif %}
+                    {% if pode.equipe %}<details class="mais-menu"><summary class="btn btn-secundario" aria-label="Mais opções">{% icone "three-dots" %}</summary><div class="mais-lista"><a href="/system/core/promocao/">Promoções</a><a href="/system/core/cupom/">Cupons</a><a href="/system/core/videoprojeto/">Vídeos de projetos</a><a href="/system/">Sistema (cadastros completos)</a></div></details>{% endif %}
+                    <a class="btn btn-secundario btn-so-icone" href="{{ loja_url }}" title="Abrir o site" aria-label="Abrir o site">{% icone "box-arrow-up-right" %}</a>
                 </div>
             </div>
             {% if messages %}
@@ -995,10 +107,31 @@
         </main>
     </div>
 
+    {# barra de baixo do celular: os atalhos principais #}
+    <nav class="barra-app" aria-label="Atalhos">
+        <a href="{% url 'gestao_dashboard' %}" class="{% if secao_ativa == 'dashboard' %}ativo{% endif %}">{% icone "house-door" %}<span>Início</span></a>
+        {% if pode.orcamentos %}<a href="{% url 'orcamentos' %}" class="{% if secao_ativa == 'orcamentos' %}ativo{% endif %}">{% icone "file-earmark-text" %}<span>Orçamentos</span></a>{% endif %}
+        <button type="button" class="barra-app-mais" data-janela-local="#folha-criar" data-janela-titulo="Criar" aria-label="Criar">{% icone "plus-lg" %}</button>
+        {% if pode.clientes %}<a href="{% url 'gestao_clientes' %}" class="{% if secao_ativa == 'clientes' %}ativo{% endif %}">{% icone "people" %}<span>Clientes</span></a>
+        {% elif pode.pedidos %}<a href="{% url 'gestao_pedidos' %}" class="{% if secao_ativa == 'pedidos' %}ativo{% endif %}">{% icone "bag-check" %}<span>Pedidos</span></a>
+        {% else %}<a href="{% url 'gestao_etiquetas' %}">{% icone "tags" %}<span>Etiquetas</span></a>{% endif %}
+        <button type="button" data-menu-alternar aria-controls="menu-lateral">{% icone "list" %}<span>Menu</span></button>
+    </nav>
+    <template id="folha-criar">
+        <div class="criar-grade">
+            {% if pode.orcamentos %}<a class="criar-item" href="{% url 'orcamentos' %}?novo=1">{% icone "file-earmark-text" %}<strong>Orçamento</strong><small>Itens, valores e cliente</small></a>{% endif %}
+            {% if pode.clientes %}<a class="criar-item" href="{% url 'gestao_clientes' %}?novo=1" data-janela="{% url 'gestao_cliente_novo' %}" data-janela-titulo="Novo cliente">{% icone "person-plus" %}<strong>Cliente</strong><small>Pessoa ou empresa</small></a>{% endif %}
+            {% if pode.produtos %}<a class="criar-item" href="{% url 'gestao_produtos' %}#form-produto">{% icone "box-seam" %}<strong>Produto</strong><small>Catálogo do site</small></a>{% endif %}
+            {% if pode.projetos %}<a class="criar-item" href="{% url 'gestao_projetos' %}#form-projeto">{% icone "images" %}<strong>Projeto</strong><small>Portfólio</small></a>{% endif %}
+            {% if pode.etiquetas %}<a class="criar-item" href="{% url 'gestao_etiquetas' %}">{% icone "tags" %}<strong>Etiqueta</strong><small>Imprimir</small></a>{% endif %}
+            <button type="button" class="criar-item" data-abrir-busca data-janela-fechar>{% icone "search" %}<strong>Buscar</strong><small>Ou ler um código</small></button>
+        </div>
+    </template>
+
     <dialog class="busca-rapida" id="busca-rapida" data-url="{% url 'gestao_buscar' %}" aria-label="Busca rápida">
         <div class="busca-rapida-topo">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input type="text" placeholder="Produto, cliente, orçamento, pedido ou código da etiqueta…" aria-label="Buscar" autocomplete="off" spellcheck="false">
+            {% icone "search" %}
+            <input type="text" placeholder="Produto, cliente, orçamento, pedido ou código da etiqueta…" aria-label="Buscar" autocomplete="off" spellcheck="false" enterkeyhint="search">
             <kbd>Esc</kbd>
         </div>
         <ul role="listbox" data-resultados></ul>

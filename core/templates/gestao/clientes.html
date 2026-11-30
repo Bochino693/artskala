@@ -9,7 +9,7 @@
         <h1 class="titulo-pagina">Clientes</h1>
         <div class="subtitulo-pagina">Quem recebe orçamento, proposta e contrato. Complete o cadastro (CPF/CNPJ, contato e endereço) para o contrato sair certo.</div>
     </div>
-    <div class="acoes-linha"><a class="btn btn-primario" href="?novo=1#novo-cliente">+ Novo cliente</a></div>
+    <div class="acoes-linha"><a class="btn btn-primario" href="?novo=1#novo-cliente" data-janela="{% url 'gestao_cliente_novo' %}" data-janela-titulo="Novo cliente">{% icone "person-plus" %}Novo cliente</a></div>
 </div>
 
 <div class="grade-cartoes">
@@ -40,6 +40,7 @@
     </nav>
 </div>
 
+<div id="lista-clientes">
 {% if clientes %}
 <div class="clientes-grade">
     {% for c in clientes %}
@@ -49,16 +50,17 @@
             <span><strong>{{ c.nome }}</strong><small>{% if c.nome_fantasia %}{{ c.nome_fantasia }} · {% endif %}{{ c.get_tipo_display }}</small></span>
         </a>
         <dl class="cliente-linhas">
-            <div><dt aria-label="Documento">#</dt><dd>{{ c.documento_formatado|default:"Sem CPF/CNPJ" }}</dd></div>
-            <div><dt aria-label="Telefone">☏</dt><dd>{{ c.telefone_formatado|default:"Sem telefone" }}{% if c.email %} · {{ c.email }}{% endif %}</dd></div>
-            <div><dt aria-label="Cidade">⌂</dt><dd>{{ c.cidade|default:"Sem endereço" }}{% if c.uf %} - {{ c.uf }}{% endif %}</dd></div>
+            <div><dt aria-label="Documento">{% icone "person-vcard" %}</dt><dd>{{ c.documento_formatado|default:"Sem CPF/CNPJ" }}</dd></div>
+            <div><dt aria-label="Telefone">{% icone "telephone" %}</dt><dd>{{ c.telefone_formatado|default:"Sem telefone" }}{% if c.email %} · {{ c.email }}{% endif %}</dd></div>
+            <div><dt aria-label="Cidade">{% icone "geo-alt" %}</dt><dd>{{ c.cidade|default:"Sem endereço" }}{% if c.uf %} - {{ c.uf }}{% endif %}</dd></div>
         </dl>
         <div class="cliente-rodape">
             <span>{% with f=c.faltando %}{% if f %}<span class="etiqueta alerta" title="Falta: {{ f|join:', ' }}">Completar cadastro</span>{% else %}<span class="etiqueta ok">Cadastro completo</span>{% endif %}{% endwith %}
                 {{ c.n_orcamentos }} orçamento{{ c.n_orcamentos|pluralize }}</span>
             <span class="acoes-linha">
-                {% if c.whatsapp %}<a class="btn btn-secundario btn-mini" href="https://wa.me/{{ c.whatsapp }}" target="_blank" rel="noopener" aria-label="WhatsApp de {{ c.nome }}">WhatsApp</a>{% endif %}
-                <a class="btn btn-primario btn-mini" href="{% url 'gestao_cliente' c.pk %}">Abrir</a>
+                {% if c.whatsapp %}<a class="btn btn-secundario btn-mini btn-so-icone" href="https://wa.me/{{ c.whatsapp }}" target="_blank" rel="noopener" aria-label="WhatsApp de {{ c.nome }}" title="WhatsApp">{% icone "whatsapp" %}</a>{% endif %}
+                <a class="btn btn-secundario btn-mini btn-so-icone" href="{% url 'gestao_cliente' c.pk %}" data-janela="{% url 'gestao_cliente_editar' c.pk %}" data-janela-titulo="Editar {{ c.nome }}" aria-label="Editar {{ c.nome }}" title="Editar">{% icone "pencil-square" %}</a>
+                <a class="btn btn-primario btn-mini" href="{% url 'gestao_cliente' c.pk %}" data-pre>Abrir{% icone "chevron-right" %}</a>
             </span>
         </div>
     </article>
@@ -72,4 +74,5 @@
 {% else %}
 <div class="painel"><div class="vazio"><div class="fonte-display">Nenhum cliente encontrado</div>{% if busca or filtro %}Ajuste a busca ou os filtros.{% else %}Cadastre o primeiro cliente ou crie um orçamento: o cliente entra sozinho.{% endif %}</div></div>
 {% endif %}
+</div>
 {% endblock %}

@@ -388,7 +388,7 @@
     function ligarValidacao() {
         document.addEventListener("submit", e => {
             const form = e.target;
-            if (!(form instanceof HTMLFormElement) || (form.method || "").toLowerCase() !== "post" || !form.closest(".conteudo")) return;
+            if (!(form instanceof HTMLFormElement) || (form.method || "").toLowerCase() !== "post" || !form.closest(".conteudo, dialog.janela")) return;
             const campos = $$("input, select, textarea", form).filter(c => !c.disabled && c.willValidate);
             const invalidos = campos.filter(c => !c.checkValidity());
             if (!invalidos.length) return;
@@ -565,7 +565,7 @@
             const el = e.target.closest("[data-ficha]");
             if (!el || e.ctrlKey || e.metaKey || e.shiftKey) return;
             e.preventDefault();
-            abrirFicha(el.dataset.ficha, el.dataset.fichaTitulo || "Detalhes");
+            (window.Gestao && window.Gestao.abrirFicha || abrirFicha)(el.dataset.ficha, el.dataset.fichaTitulo || "Detalhes");
         });
     }
 
@@ -622,7 +622,7 @@
         }));
     }
 
-    window.Gestao = { lerNumero, formatarBRL, formatarNumero, definirValor, aplicar, aviso, confirmar, abrirFicha, marcarErro };
+    window.Gestao = { lerNumero, formatarBRL, formatarNumero, definirValor, aplicar, aviso, confirmar, abrirFicha, marcarErro, ligarStatus };
 
     /* ------------------------- alterações não salvas e Ctrl+S salva */
     function prepararFormularios() {

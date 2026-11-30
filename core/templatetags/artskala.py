@@ -120,3 +120,21 @@ def documento_mascarado(valor):
     """CPF/CNPJ com o miolo escondido (páginas abertas pelo link)."""
     from ..validacoes import mascarar_documento
     return mascarar_documento(valor)
+
+
+@register.simple_tag
+def estatico(caminho):
+    """Estático com ?v=<hash do conteúdo> (core/estaticos.py)."""
+    from ..estaticos import url_estatica
+    return url_estatica(caminho)
+
+
+@register.simple_tag
+def icone(nome, classe="", rotulo=""):
+    """Ícone SVG do conjunto da gestão (Bootstrap Icons, gestao/app/icones.svg)."""
+    from django.utils.html import escape
+    from django.utils.safestring import mark_safe
+    from ..estaticos import url_estatica
+    aria = f'role="img" aria-label="{escape(rotulo)}"' if rotulo else 'aria-hidden="true"'
+    return mark_safe(f'<svg class="ic {escape(classe)}" {aria} focusable="false">'
+                     f'<use href="{url_estatica("gestao/app/icones.svg")}#{escape(nome)}"></use></svg>')
