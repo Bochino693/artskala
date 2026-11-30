@@ -145,3 +145,21 @@ class TestemunhasTests(BaseContrato):
         r = self.client.post(f"/interno/contratos/{doc.pk}/testemunha/1/", {"habitual": str(h.pk)}, **JANELA)
         self.assertTrue(r.json()["ok"])
         self.assertEqual(AssinaturaTestemunha.objects.get(documento=doc, ordem=1).cpf, T1)
+
+
+class TestemunhaAntesTests(BaseContrato):
+    def test_opcao_desligada_e_ligada(self):
+        from .models import DadosContrato
+        doc = self.gerar()
+        self.client.post(f"/interno/contratos/{doc.pk}/testemunha/1/", {"nome": "Testemunha Um Exemplo", "cpf": T1}, **JANELA)
+        t = AssinaturaTestemunha.objects.get(documento=doc)
+        self.assertEqual(self.client.post(f"/interno/testemunhas/{t.pk}/link/").status_code, 409)   # padrão: depois
+        DadosContrato.objects.update(testemunhas_antes=True)
+        r = self.client.post(f"/interno/testemunhas/{t.pk}/link/")
+        url = r.json()["link"].split("testserver", 1)[1]
+        self.client.logout()
+        self.assertContains(self.client.get(url), "O cliente ainda vai assinar")
+        r = self.client.post(url, {"nome": "Testemunha Um Exemplo", "documento": T1, "concordo": "1", "assinatura": traco_png()}, **JSON)
+        self.assertTrue(r.json()["ok"])
+        doc.refresh_from_db()
+        self.assertFalse(doc.assinado)                                   # o contrato continua esperando o cliente

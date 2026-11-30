@@ -831,7 +831,11 @@ class DadosContrato(models.Model):
     representante_nome = models.CharField("Nome do representante", max_length=160, blank=True, default="")
     representante_rg = models.CharField("RG do representante", max_length=30, blank=True, default="")
     representante_cpf = models.CharField("CPF do representante", max_length=11, blank=True, default="",
-                                         help_text="Opcional. Só para conferir que a testemunha não é o representante.")
+                                         help_text="Opcional. Não sai no contrato; impede indicar o representante como testemunha.")
+    testemunhas_antes = models.BooleanField(
+        "Testemunhas podem assinar antes do cliente", default=False,
+        help_text="Desligado (padrão): o link da testemunha só vale depois que o cliente assina. "
+                  "Ligado: vale assim que o contrato é gerado.")
     representante_endereco = models.CharField("Endereço do representante", max_length=240, blank=True, default="")
     garantia_meses = models.PositiveSmallIntegerField("Garantia (meses)", default=12)
     multa_percentual = models.PositiveSmallIntegerField("Multa por desistência (%)", default=20)

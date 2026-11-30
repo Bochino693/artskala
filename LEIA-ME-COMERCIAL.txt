@@ -190,6 +190,13 @@ TESTEMUNHAS (contratos gerados de agora em diante: modelo 2026-12)
   registro de cada uma (data e hora com fuso, IP, aparelho, hash).
   Escolhi um link por pessoa (e não as duas no aparelho do cliente) porque
   assinaturas em aparelhos separados provam melhor que cada pessoa assinou.
+- Opção em Dados do contrato: "Testemunhas podem assinar antes do
+  cliente" (DESLIGADA por padrão: o natural é a testemunha assinar depois
+  de ver o contrato assinado). Ligada, o link da testemunha vale assim que
+  o contrato é gerado; o contrato só fica "Completo" quando o cliente
+  também assinar.
+- CPF do representante (Dados do contrato): opcional; não sai no
+  contrato; impede indicar o representante como testemunha.
 - Trocar uma testemunha que ainda não assinou faz o link antigo dela
   parar de valer. Quem já assinou não se troca.
 - Situação do contrato: "Aguardando o cliente" -> "Assinado pelo cliente ·

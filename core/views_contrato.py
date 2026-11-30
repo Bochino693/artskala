@@ -51,6 +51,7 @@ def cartao_do_contrato(request, orcamento) -> dict:
         lista = {t.ordem: t for t in documento.testemunhas.all()}
         ctx["testemunhas"] = {"exige": tsv.exige_testemunhas(documento), "lista": [(n, lista.get(n)) for n in (1, 2)],
                               "situacao": tsv.situacao(documento, list(lista.values())),
+                              "antes": tsv.pode_antes_do_cliente(documento),
                               "rotulo": tsv.ROTULOS[tsv.situacao(documento, list(lista.values()))]}
     if documento and documento.assinado:
         copia = endereco_do_site(request, "contrato_assinado", documento.codigo_publico)
@@ -185,7 +186,7 @@ class DadosContratoForm(forms.ModelForm):
         model = DadosContrato
         fields = ("razao_social", "nome_fantasia", "cnpj", "endereco_sede", "cidade_foro", "uf_foro",
                   "representante_nome", "representante_rg", "representante_cpf", "representante_endereco",
-                  "garantia_meses", "multa_percentual")
+                  "garantia_meses", "multa_percentual", "testemunhas_antes")
 
     def clean_cnpj(self):
         numero = somente_digitos(self.cleaned_data.get("cnpj"))
@@ -343,7 +344,7 @@ class LinkTestemunhaView(SuperuserGestaoRequiredMixin, View):
         t = get_object_or_404(AssinaturaTestemunha.objects.select_related("documento"), pk=pk)
         if t.assinado:
             return JsonResponse({"ok": False, "erro": "Esta testemunha já assinou."}, status=409)
-        if not t.documento.assinado:
+        if not t.documento.assinado and not tsv.pode_antes_do_cliente(t.documento):
             return JsonResponse({"ok": False, "erro": "O link da testemunha sai depois que o cliente assinar."}, status=409)
         if t.documento.situacao == DocumentoAssinatura.Situacao.SUBSTITUIDO:
             return JsonResponse({"ok": False, "erro": "Contrato substituído."}, status=409)

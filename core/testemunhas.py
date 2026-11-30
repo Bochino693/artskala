@@ -206,10 +206,19 @@ def ler_link(token, *, bloquear=False):
     if _carga(t) != carga or t.documento.situacao == DocumentoAssinatura.Situacao.SUBSTITUIDO:
         return "substituido", t
     if not t.documento.assinado:
-        return "falta_cliente", t
+        if not pode_antes_do_cliente(t.documento):
+            return "falta_cliente", t
+        from .documento_assinatura import motivo_da_suspensao
+        if motivo_da_suspensao(t.documento):
+            return "substituido", t
     if expirado:
         return "expirado", t
     return "valido", t
+
+
+def pode_antes_do_cliente(documento) -> bool:
+    """Opção de Dados do contrato (desligada por padrão)."""
+    return bool(DadosContrato.atual().testemunhas_antes)
 
 
 def conferir(t, *, nome, cpf, concordo):

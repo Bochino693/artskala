@@ -25,7 +25,7 @@
     {% if papel == "testemunha" %}
     <span class="kicker">Testemunha {{ testemunha.ordem }} · contrato da proposta {{ doc.proposta.codigo }}</span>
     <h1>Olá, {{ testemunha.nome }}! Você foi indicado(a) como testemunha.</h1>
-    <p>O contrato abaixo já foi assinado pelo cliente. Confira e assine como testemunha no fim da página, com o seu nome e o seu CPF. Este link vale {{ prazo_do_link }}, até {{ assinar_ate|date:"d/m" }} às {{ assinar_ate|date:"H:i" }}.</p>
+    <p>{% if documento.assinado %}O contrato abaixo já foi assinado pelo cliente.{% else %}O cliente ainda vai assinar o contrato abaixo.{% endif %} Confira e assine como testemunha no fim da página, com o seu nome e o seu CPF. Este link vale {{ prazo_do_link }}, até {{ assinar_ate|date:"d/m" }} às {{ assinar_ate|date:"H:i" }}.</p>
     {% else %}
     <span class="kicker">Proposta {{ doc.proposta.codigo }} · aprovada</span>
     <h1>Olá{% if doc.contratante.nome %}, {{ doc.contratante.nome }}{% endif %}! Falta só assinar.</h1>

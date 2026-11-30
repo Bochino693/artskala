@@ -59,13 +59,13 @@
                     <span><strong>Testemunha {{ ordem }}{% if t %}: {{ t.nome }}{% endif %}</strong>
                     <small>{% if t %}{{ t.cpf|documento_br }} · {% if t.assinado %}assinou em {{ t.assinado_em|date:"d/m/Y H:i" }}{% else %}aguardando · {{ t.links_gerados }} link{{ t.links_gerados|pluralize }}{% endif %}{% else %}não indicada{% endif %}</small></span>
                     <span class="acoes-linha" style="flex-wrap:nowrap">
-                        {% if t and not t.assinado and d.assinado %}<button type="button" class="btn btn-primario btn-mini" data-link-testemunha="{% url 'testemunha_link' t.pk %}">{% icone "qr-code" %}Link 24 h</button>{% endif %}
+                        {% if t and not t.assinado and d.assinado or t and not t.assinado and cartao.testemunhas.antes %}<button type="button" class="btn btn-primario btn-mini" data-link-testemunha="{% url 'testemunha_link' t.pk %}">{% icone "qr-code" %}Link 24 h</button>{% endif %}
                         {% if not t or not t.assinado %}<a class="btn btn-secundario btn-mini" href="{% url 'orcamento_detalhe' orcamento.pk %}#contrato" data-janela="{% url 'contrato_testemunha_indicar' d.pk ordem %}" data-janela-titulo="Testemunha {{ ordem }}">{% if t %}{% icone "pencil-square" %}Trocar{% else %}{% icone "person-plus" %}Indicar{% endif %}</a>{% endif %}
                     </span>
                 </div></li>
             {% endfor %}
             </ul>
-            {% if not d.assinado %}<p class="texto-fraco" style="font-size:12.5px;margin:6px 0 0">Indique já as testemunhas; os links delas saem depois que o cliente assinar.</p>{% endif %}
+            {% if not d.assinado %}<p class="texto-fraco" style="font-size:12.5px;margin:6px 0 0">{% if cartao.testemunhas.antes %}As testemunhas podem assinar já (opção ligada em Dados do contrato).{% else %}Indique já as testemunhas; os links delas saem depois que o cliente assinar.{% endif %}</p>{% endif %}
         </div>
         {% elif d.assinado %}<p class="texto-fraco" style="font-size:12.5px">Contrato de antes das testemunhas: assinado sem testemunhas.</p>{% endif %}
         <p style="margin:10px 0 0"><a class="btn btn-secundario btn-mini" href="{% url 'contrato_dossie' d.pk %}">{% icone "briefcase" %}Dossiê do contrato</a></p>
