@@ -134,7 +134,7 @@ def _orcamentos_usuario(request):
     """Orçamentos da equipe toda (a gestão é só para superusuários)."""
     return (
         Orcamento.objects.filter(ativo=True)
-        .select_related("usuario")
+        .select_related("usuario", "cliente")
         .prefetch_related("itens", "itens__produto", "itens__projeto")
     )
 
@@ -1297,7 +1297,9 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
                 Q(titulo__icontains=busca) |
                 Q(cliente_nome__icontains=busca) |
                 Q(cliente_email__icontains=busca) |
-                Q(cliente_telefone__icontains=busca)
+                Q(cliente_telefone__icontains=busca) |
+                Q(cliente_documento__icontains=busca) |
+                Q(cliente__nome__icontains=busca)
             )
 
         resumo = _orcamentos_usuario(request).values("status").annotate(total=Count("id"))
@@ -1312,8 +1314,18 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
             "quantidade": i.quantidade, "valor_unitario": str(i.valor_unitario), "custo_unitario": str(i.custo_unitario)
         } for i in orcamento.itens.all()] if orcamento else []
 
+        from .clientes import dados_para_orcamento
+        cliente_inicial = None
+        if orcamento and orcamento.cliente_id and orcamento.cliente.ativo:
+            cliente_inicial = dados_para_orcamento(orcamento.cliente)
+        elif not orcamento and request.GET.get("cliente", "").isdigit():
+            from .models import Cliente
+            escolhido = Cliente.objects.filter(pk=int(request.GET["cliente"]), ativo=True).first()
+            cliente_inicial = dados_para_orcamento(escolhido) if escolhido else None
+
         ctx = {
             "orcamento": orcamento,
+            "cliente_inicial": cliente_inicial,
             "orcamentos": orcamentos,
             "linhas_orcamentos": linhas_orcamentos,
             "page_obj": page_obj,
@@ -1358,15 +1370,26 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
                 if not form.is_valid():
                     raise ValidationError([f"{field}: {error}" for field, errors in form.errors.items() for error in errors])
                 itens = validar_itens(dados)
+                cliente_escolhido = None
+                if dados.get("cliente", "").strip():
+                    from .models import Cliente
+                    cliente_escolhido = Cliente.objects.filter(pk=dados["cliente"].strip(), ativo=True).first() \
+                        if dados["cliente"].strip().isdigit() else None
+                    if cliente_escolhido is None:
+                        raise ValidationError(["cliente: o cliente escolhido não existe mais. Escolha de novo."])
                 orcamento = form.save()
                 orcamento.itens.all().delete()
                 for item in itens:
                     item.orcamento = orcamento
                     item.save()
+                from .clientes import ligar_orcamento
+                _cliente, situacao_cliente = ligar_orcamento(orcamento, request.user, cliente_escolhido)
         except ValidationError as exc:
             messages.error(request, "Não foi salvo: " + "; ".join(exc.messages))
             return redirect(request.path + ("?novo=1" if not pk else ""))
-        messages.success(request, "Orçamento salvo com sucesso!")
+        messages.success(request, "Orçamento salvo com sucesso!" + (" Cliente novo cadastrado em Clientes." if situacao_cliente == "criado" else ""))
+        if situacao_cliente == "ambiguo":
+            messages.info(request, "Este telefone/e-mail é de mais de um cliente: escolha o cliente certo em “Buscar cliente cadastrado” e salve de novo.")
         return redirect("orcamento_detalhe", pk=orcamento.pk)
 
     def put(self, request, pk):

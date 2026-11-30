@@ -345,6 +345,86 @@ class PerfilUsuario(Prime):
         return self.usuario.username
 
 
+class Cliente(Prime):
+    """Cliente do comercial (quem recebe orçamento, proposta e contrato).
+
+    É o cadastro que fica: o orçamento guarda também uma cópia dos dados do
+    cliente (cliente_nome, cliente_documento...), que é o retrato do que foi
+    proposto naquele dia. CPF/CNPJ e telefone são gravados só com os
+    números (core/validacoes.py formata na tela); o e-mail em minúsculas.
+    """
+
+    TIPOS = (
+        ("PF", "Pessoa física"),
+        ("PJ", "Empresa"),
+    )
+
+    tipo = models.CharField(max_length=2, choices=TIPOS, default="PF")
+    nome = models.CharField("Nome ou razão social", max_length=150)
+    nome_fantasia = models.CharField(max_length=150, blank=True, default="")
+    contato = models.CharField("Pessoa de contato", max_length=120, blank=True, default="")
+    documento = models.CharField("CPF/CNPJ", max_length=14, blank=True, default="", db_index=True)
+    telefone = models.CharField("Telefone / WhatsApp", max_length=13, blank=True, default="", db_index=True)
+    email = models.EmailField("E-mail", blank=True, default="", db_index=True)
+
+    cep = models.CharField(max_length=9, blank=True, default="")
+    endereco = models.CharField("Rua", max_length=200, blank=True, default="")
+    numero = models.CharField("Número", max_length=20, blank=True, default="")
+    complemento = models.CharField(max_length=80, blank=True, default="")
+    bairro = models.CharField(max_length=80, blank=True, default="")
+    cidade = models.CharField(max_length=80, blank=True, default="")
+    uf = models.CharField("UF", max_length=2, blank=True, default="")
+
+    observacoes = models.TextField(blank=True, default="")
+    criado_por = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="clientes_cadastrados",
+    )
+
+    class Meta:
+        verbose_name = "Cliente"
+        verbose_name_plural = "Clientes"
+        ordering = ["nome", "id"]
+
+    def __str__(self):
+        return self.nome
+
+    def documento_formatado(self):
+        from .validacoes import formatar_documento
+        return formatar_documento(self.documento)
+
+    def telefone_formatado(self):
+        from .validacoes import formatar_telefone
+        return formatar_telefone(self.telefone)
+
+    def whatsapp(self):
+        from .validacoes import whatsapp_internacional
+        return whatsapp_internacional(self.telefone)
+
+    def endereco_completo(self):
+        rua = ", ".join(p for p in (self.endereco, self.numero) if p)
+        if self.complemento:
+            rua = f"{rua} - {self.complemento}" if rua else self.complemento
+        cidade = " - ".join(p for p in (self.cidade, self.uf) if p)
+        partes = [rua, self.bairro, cidade, f"CEP {self.cep}" if self.cep else ""]
+        return " · ".join(p for p in partes if p)
+
+    def iniciais(self):
+        palavras = [p for p in self.nome.split() if p[:1].isalnum()]
+        return "".join(p[0] for p in palavras[:2]).upper() or "?"
+
+    def faltando(self):
+        """O que falta para o cadastro servir num contrato."""
+        from .validacoes import documento_valido
+        falta = []
+        if not documento_valido(self.documento):
+            falta.append("CPF/CNPJ")
+        if not self.telefone and not self.email:
+            falta.append("telefone ou e-mail")
+        if not (self.endereco and self.cidade):
+            falta.append("endereço")
+        return falta
+
+
 class Orcamento(Prime):
     TIPO = (
         ("PRODUTO", "Produto"),
@@ -378,7 +458,12 @@ class Orcamento(Prime):
     tipo = models.CharField(max_length=10, choices=TIPO, default="MISTO")
     status = models.CharField(max_length=10, choices=STATUS, default="RASCUNHO")
 
-    cliente_nome = models.CharField(max_length=150, blank=True, default="")
+    # O cadastro do cliente. Os campos cliente_* abaixo continuam: são o
+    # retrato do que foi proposto (o cadastro pode mudar depois).
+    cliente = models.ForeignKey(
+        Cliente, on_delete=models.SET_NULL, null=True, blank=True, related_name="orcamentos",
+    )
+    cliente_nome =models.CharField(max_length=150, blank=True, default="")
     cliente_email = models.EmailField(blank=True, default="")
     cliente_telefone = models.CharField(max_length=20, blank=True, default="")
     cliente_documento = models.CharField("CPF/CNPJ", max_length=18, blank=True, default="")

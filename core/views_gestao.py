@@ -12,7 +12,9 @@ from django.urls import reverse
 from django.views import View
 
 from .dinheiro import codigo, formatar_brl, ler_codigo
-from .models import Orcamento, Pedido, Produto, Projeto
+from .clientes import buscar as buscar_clientes
+from .equipe import pode
+from .models import Cliente, Orcamento, Pedido, Produto, Projeto
 from .views import SuperuserGestaoRequiredMixin
 
 REMETENTE = {
@@ -28,6 +30,7 @@ PAGINAS = [
     ("Projetos", "gestao_projetos", "Portfólio"),
     ("Orçamentos", "orcamentos", "Propostas e produção"),
     ("Novo orçamento", "orcamentos", "Abrir o formulário"),
+    ("Clientes", "gestao_clientes", "Cadastro do comercial"),
     ("Pedidos do site", "gestao_pedidos", "Compras da loja"),
     ("Etiquetas", "gestao_etiquetas", "Preço, envio, produção e livre"),
     ("Relatórios", "gestao_relatorio", "Receita, custo e lucro"),
@@ -95,6 +98,8 @@ class BuscaRapidaView(SuperuserGestaoRequiredMixin, View):
         resultados = []
 
         lido = ler_codigo(termo)
+        if lido and lido[0] == "CLI" and not pode(request.user, "clientes"):
+            lido = None
         if lido:
             achado = self._por_codigo(*lido)
             if achado:
@@ -110,6 +115,10 @@ class BuscaRapidaView(SuperuserGestaoRequiredMixin, View):
             Q(nome_produto__icontains=termo) | Q(categoria__nome_categoria__icontains=termo)
         ).select_related("categoria").order_by("nome_produto")[: self.LIMITE]:
             resultados.append(self._produto(produto))
+
+        if pode(request.user, "clientes"):
+            for cliente in buscar_clientes(termo, self.LIMITE):
+                resultados.append(self._cliente(cliente))
 
         filtro_orc = Q(titulo__icontains=termo) | Q(cliente_nome__icontains=termo) | Q(cliente_telefone__icontains=termo)
         if termo.isdigit():
@@ -144,6 +153,9 @@ class BuscaRapidaView(SuperuserGestaoRequiredMixin, View):
         if prefixo == "ORC":
             obj = Orcamento.objects.filter(pk=pk, ativo=True).first()
             return obj and self._orcamento(obj)
+        if prefixo == "CLI":
+            obj = Cliente.objects.filter(pk=pk, ativo=True).first()
+            return obj and self._cliente(obj)
         if prefixo == "PRJ":
             obj = Projeto.objects.filter(pk=pk, ativo=True).first()
             return obj and self._projeto(obj)
@@ -171,6 +183,14 @@ class BuscaRapidaView(SuperuserGestaoRequiredMixin, View):
             "tipo": "Orçamento", "titulo": o.titulo, "codigo": codigo(o),
             "detalhe": f"{o.cliente_nome or 'Sem cliente'} · {o.get_status_display()} · {formatar_brl(o.valor_total())}",
             "url": reverse("orcamento_detalhe", args=[o.pk]),
+        }
+
+    @staticmethod
+    def _cliente(c):
+        return {
+            "tipo": "Cliente", "titulo": c.nome, "codigo": codigo(c),
+            "detalhe": " · ".join(p for p in (c.documento_formatado(), c.telefone_formatado(), c.cidade) if p) or c.get_tipo_display(),
+            "url": reverse("gestao_cliente", args=[c.pk]),
         }
 
     @staticmethod

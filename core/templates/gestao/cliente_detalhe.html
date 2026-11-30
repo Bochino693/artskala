@@ -1,0 +1,54 @@
+{% extends "gestao/base_gestao.html" %}
+{% load artskala %}
+{% block titulo %}{{ cliente.nome }}{% endblock %}
+
+{% block conteudo %}
+<div class="cabecalho-pagina">
+    <div class="pessoa">
+        <span class="avatar-inicial grande {% if cliente.tipo == 'PF' %}cliente{% endif %}">{{ cliente.iniciais }}</span>
+        <span>
+            <span class="eyebrow"><a href="{% url 'gestao_clientes' %}">← Clientes</a> · <code class="codigo-mini">{{ cliente|codigo }}</code></span>
+            <h1 class="titulo-pagina">{{ cliente.nome }}</h1>
+            <span class="subtitulo-pagina">{{ cliente.get_tipo_display }}{% if cliente.documento %} · {{ cliente.documento_formatado }}{% endif %} · desde {{ cliente.criacao|date:"d/m/Y" }}</span>
+        </span>
+    </div>
+    <div class="acoes-linha">
+        {% if cliente.whatsapp %}<a class="btn btn-secundario btn-whats" href="https://wa.me/{{ cliente.whatsapp }}" target="_blank" rel="noopener">WhatsApp</a>{% endif %}
+        {% if cliente.email %}<a class="btn btn-secundario" href="mailto:{{ cliente.email }}">E-mail</a>{% endif %}
+        <a class="btn btn-primario" href="{% url 'orcamentos' %}?novo=1&amp;cliente={{ cliente.pk }}">+ Orçamento para este cliente</a>
+    </div>
+</div>
+
+{% with f=cliente.faltando %}{% if f %}
+<div class="aviso-faixa alerta" role="status"><strong>Completar cadastro:</strong>&nbsp;falta {{ f|join:", " }}. Sem isso o contrato sai com campos em branco.</div>
+{% endif %}{% endwith %}
+
+<div class="duas-colunas-largas">
+    <form method="post" class="painel" novalidate>
+        {% csrf_token %}
+        <h2 class="painel-titulo">Dados do cliente</h2>
+        {% include "gestao/partes/cliente_campos.html" with form=form prefixo="" %}
+        <div class="acoes-linha"><button type="submit" class="btn btn-primario">Salvar cadastro</button></div>
+    </form>
+
+    <div class="lateral-pegajosa">
+        <div class="grade-cartoes" style="margin:0">
+            <div class="cartao-stat"><div class="rotulo">Orçamentos</div><div class="valor">{{ orcamentos|length }}</div></div>
+            <div class="cartao-stat verde"><div class="rotulo">Aprovados</div><div class="valor">{{ total_aprovado|brl }}</div><div class="apoio">{{ n_aprovados }} orçamento{{ n_aprovados|pluralize }}</div></div>
+        </div>
+        <section class="painel">
+            <h2 class="painel-titulo">Orçamentos</h2>
+            {% if orcamentos %}
+            <ul class="lista-simples">
+                {% for o in orcamentos %}
+                <li><a href="{% url 'orcamento_detalhe' o.pk %}">
+                    <span><strong>{{ o.titulo }}</strong><small>{{ o|codigo }} · {{ o.criacao|date:"d/m/Y" }}</small></span>
+                    <span class="direita"><span class="selo {% if o.esta_expirado %}EXPIRADO{% else %}{{ o.status }}{% endif %}">{% if o.esta_expirado %}Expirado{% else %}{{ o.get_status_display }}{% endif %}</span><br><small>{{ o.valor_total|brl }}</small></span>
+                </a></li>
+                {% endfor %}
+            </ul>
+            {% else %}<div class="vazio-mini">Nenhum orçamento ainda.</div>{% endif %}
+        </section>
+    </div>
+</div>
+{% endblock %}

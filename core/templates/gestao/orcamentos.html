@@ -36,22 +36,44 @@
     <div class="painel" style="margin-bottom:20px;">
         <h2 class="painel-titulo">Dados gerais</h2>
         <div class="linha-campos">
-            <div class="campo" style="grid-column: span 2;"><label for="titulo">Título do orçamento</label><input type="text" id="titulo" name="titulo" required value="{{ orcamento.titulo|default:'' }}" placeholder="Ex: Fachada em ACM + letreiro"></div>
-            <div class="campo"><label for="tipo">Tipo</label><select id="tipo" name="tipo">{% for chave, rotulo in tipo_choices %}<option value="{{ chave }}" {% if orcamento.tipo == chave %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}</select></div>
+            <div class="campo" style="grid-column: span 2;"><label for="titulo">Título do orçamento</label><input type="text" id="titulo" name="titulo" required maxlength="150" value="{{ orcamento.titulo|default:'' }}" placeholder="Ex: Fachada em ACM + letreiro"></div>
+            <fieldset class="chips campo" aria-label="Tipo"><legend>Tipo</legend>{% for chave, rotulo in tipo_choices %}<label class="chip"><input type="radio" name="tipo" value="{{ chave }}" {% if orcamento.tipo == chave or not orcamento and chave == 'MISTO' %}checked{% endif %}><span>{{ rotulo }}</span></label>{% endfor %}</fieldset>
+        </div>
+    </div>
+
+    <div class="painel" style="margin-bottom:20px;" data-cliente-escolha data-url-busca="{% url 'gestao_clientes_buscar' %}"{% if pode.clientes %} data-url-cliente="{% url 'gestao_clientes' %}"{% endif %}>
+        <h2 class="painel-titulo" style="margin-bottom:4px;">Cliente</h2>
+        <div class="subtitulo-pagina" style="margin:0 0 10px;">Escolha um cliente cadastrado ou preencha os dados abaixo: ao salvar, o cliente novo entra sozinho em Clientes (o mesmo CPF/CNPJ, telefone ou e-mail não duplica).</div>
+        <input type="hidden" name="cliente" value="{{ cliente_inicial.id|default:'' }}" data-cliente-id>
+        {{ cliente_inicial|json_script:"cliente-inicial" }}
+        <div class="cliente-escolha">
+            <div class="cliente-escolhido" data-cliente-escolhido hidden>
+                <span class="pessoa"><span class="avatar-inicial cliente" data-cliente-iniciais>?</span><span><strong data-cliente-nome></strong><small data-cliente-resumo></small></span></span>
+                <span class="acoes-linha"><a class="btn btn-secundario btn-mini" data-cliente-abrir hidden>Abrir cadastro</a><button type="button" class="btn btn-secundario btn-mini" data-cliente-trocar>Trocar</button></span>
+            </div>
+            <div class="campo" data-cliente-busca-caixa style="margin-bottom:0">
+                <label for="busca-cliente">Buscar cliente cadastrado</label>
+                <input type="search" id="busca-cliente" autocomplete="off" enterkeyhint="search" placeholder="Nome, CPF/CNPJ, telefone ou e-mail" data-cliente-busca aria-controls="resultados-cliente" aria-expanded="false">
+            </div>
+            <ul class="cliente-resultados" id="resultados-cliente" data-cliente-resultados hidden></ul>
         </div>
         <div class="linha-campos">
-            <div class="campo"><label for="cliente_nome">Cliente</label><input type="text" id="cliente_nome" name="cliente_nome" value="{{ orcamento.cliente_nome|default:'' }}" placeholder="Nome do cliente"></div>
-            <div class="campo"><label for="cliente_email">E-mail</label><input type="email" id="cliente_email" name="cliente_email" value="{{ orcamento.cliente_email|default:'' }}"></div>
-            <div class="campo"><label for="cliente_telefone">Celular / telefone</label><input type="text" id="cliente_telefone" name="cliente_telefone" value="{{ orcamento.cliente_telefone|default:'' }}" placeholder="(11) 99999-9999"></div>
-            <div class="campo"><label for="cliente_documento">CPF ou CNPJ</label><input type="text" id="cliente_documento" name="cliente_documento" value="{{ orcamento.cliente_documento|default:'' }}" placeholder="000.000.000-00"></div>
+            <div class="campo"><label for="cliente_nome">Nome do cliente</label><input type="text" id="cliente_nome" name="cliente_nome" maxlength="150" autocapitalize="words" value="{{ orcamento.cliente_nome|default:'' }}" placeholder="Nome ou razão social"></div>
+            <div class="campo"><label for="cliente_documento">CPF ou CNPJ</label><input type="text" id="cliente_documento" name="cliente_documento" maxlength="18" value="{{ orcamento.cliente_documento|default:'' }}" placeholder="000.000.000-00"></div>
+            <div class="campo"><label for="cliente_telefone">Celular / WhatsApp</label><input type="tel" id="cliente_telefone" name="cliente_telefone" maxlength="16" value="{{ orcamento.cliente_telefone|default:'' }}" placeholder="(11) 99999-9999"></div>
+            <div class="campo"><label for="cliente_email">E-mail</label><input type="email" id="cliente_email" name="cliente_email" maxlength="254" value="{{ orcamento.cliente_email|default:'' }}" placeholder="nome@empresa.com.br"></div>
         </div>
+    </div>
+
+    <div class="painel" style="margin-bottom:20px;">
+        <h2 class="painel-titulo">Condições</h2>
         <div class="linha-campos">
             <div class="campo"><label for="data_validade">Válido até</label><input type="date" id="data_validade" name="data_validade" value="{{ orcamento.data_validade|date:'Y-m-d'|default:'' }}"></div>
             <div class="campo"><label for="data_prevista_entrega">Entrega / instalação prevista</label><input type="date" id="data_prevista_entrega" name="data_prevista_entrega" value="{{ orcamento.data_prevista_entrega|date:'Y-m-d'|default:'' }}"></div>
             <div class="campo"><label for="prazo_execucao">Prazo de execução</label><input type="text" id="prazo_execucao" name="prazo_execucao" maxlength="120" value="{{ orcamento.prazo_execucao|default:'' }}" placeholder="Ex: 10 dias úteis"></div>
         </div>
+        <fieldset class="chips campo" style="margin-bottom:12px"><legend>Forma de pagamento</legend>{% for chave, rotulo in formas_pagamento %}<label class="chip"><input type="radio" name="forma_pagamento" value="{{ chave }}" {% if orcamento.forma_pagamento == chave or not orcamento and chave == 'A_COMBINAR' %}checked{% endif %}><span>{{ rotulo }}</span></label>{% endfor %}</fieldset>
         <div class="linha-campos">
-            <div class="campo"><label for="forma_pagamento">Forma de pagamento</label><select id="forma_pagamento" name="forma_pagamento">{% for chave, rotulo in formas_pagamento %}<option value="{{ chave }}" {% if orcamento.forma_pagamento == chave or not orcamento and chave == 'A_COMBINAR' %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}</select></div>
             <div class="campo"><label for="desconto_percentual">Desconto</label><input type="text" id="desconto_percentual" name="desconto_percentual" data-campo="pct" value="{{ orcamento.desconto_percentual|default:'0'|unlocalize }}"></div>
             <div class="campo"><label for="custo_extra">Custo extra (frete, material, terceiros)</label><input type="text" id="custo_extra" name="custo_extra" value="{{ orcamento.custo_extra|default:'0'|unlocalize }}"></div>
         </div>
@@ -140,12 +162,16 @@
 
 {% if not orcamento %}
 <div class="painel" style="margin-bottom:20px;">
-    <form method="get" class="acoes-linha">
-        <div class="campo" style="flex:1; min-width:220px; margin-bottom:0;"><label for="q">Buscar</label><input type="text" id="q" name="q" value="{{ busca }}" placeholder="Título ou cliente"></div>
-        <div class="campo" style="min-width:190px; margin-bottom:0;"><label for="status">Status</label><select id="status" name="status"><option value="">Todos</option>{% for chave, rotulo in status_choices %}<option value="{{ chave }}" {% if status_filtro == chave %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}</select></div>
-        <button type="submit" class="btn btn-secundario">Filtrar</button>
+    <form method="get" class="acoes-linha" role="search">
+        {% if status_filtro %}<input type="hidden" name="status" value="{{ status_filtro }}">{% endif %}
+        <div class="campo" style="flex:1; min-width:220px; margin-bottom:0;"><label for="q">Buscar</label><input type="search" id="q" name="q" value="{{ busca }}" placeholder="Título, cliente, telefone ou CPF/CNPJ" enterkeyhint="search"></div>
+        <button type="submit" class="btn btn-secundario">Buscar</button>
         <button type="button" class="btn btn-secundario" data-todas-linhas="#tabela-orcamentos">Abrir todos</button>
     </form>
+    <nav class="chips chips-rolam" aria-label="Filtrar por status" style="margin-top:10px">
+        <a class="chip {% if not status_filtro %}ativo{% endif %}" href="?q={{ busca|urlencode }}">Todos</a>
+        {% for chave, rotulo in status_choices %}<a class="chip {% if status_filtro == chave %}ativo{% endif %}" href="?status={{ chave }}&amp;q={{ busca|urlencode }}">{{ rotulo }}</a>{% endfor %}
+    </nav>
 </div>
 
 <div class="painel">
@@ -158,7 +184,7 @@
                 <tr data-expansivel>
                     <td class="col-chevron"><button type="button" class="chevron" data-linha-alternar aria-expanded="false" aria-label="Ver detalhes"></button></td>
                     <td><strong>{{ item.titulo }}</strong><br><code class="codigo-mini">{{ item|codigo }}</code></td>
-                    <td>{{ item.cliente_nome|default:"—" }}</td>
+                    <td>{% if item.cliente_id and pode.clientes %}<a href="{% url 'gestao_cliente' item.cliente_id %}">{{ item.cliente_nome|default:item.cliente.nome }}</a>{% else %}{{ item.cliente_nome|default:"—" }}{% endif %}</td>
                     <td>{{ item.get_tipo_display }}</td>
                     <td><span class="selo {% if item.esta_expirado %}EXPIRADO{% else %}{{ item.status }}{% endif %}">{% if item.esta_expirado %}Expirado{% else %}{{ item.get_status_display }}{% endif %}</span></td>
                     <td>{{ item.data_validade|date:"d/m/Y"|default:"—" }}</td>
@@ -414,4 +440,5 @@
 })();
 </script>
 <script src="{% static 'gestao/endereco.js' %}?v=20261107"></script>
+<script src="{% static 'gestao/cliente-escolha.js' %}?v=20261130"></script>
 {% endblock %}

@@ -38,6 +38,7 @@ from .ofertas import promocoes
 from .views_instagram import GestaoInstagramView, sincronizar_instagram
 from .views_midia import GestaoFotosView, espelhar_midia_cron, midia_banco
 from .views_interno import LoginEquipeView, SairEquipeView
+from .views_clientes import ClienteDetalheView, ClientesBuscaView, ClientesView
 from .views_gestao import (
     BuscaRapidaView,
     ClienteFichaView,
@@ -124,6 +125,10 @@ ROTAS_INTERNAS = [
     ("orcamentos/<int:pk>/", OrcamentoView.as_view(), "orcamento_detalhe"),
     ("orcamentos/<int:pk>/imprimir/", PropostaImpressaoView.as_view(), "proposta_impressao"),
     ("perfil/", GestaoPerfilView.as_view(), "gestao_perfil"),
+    # Clientes do comercial (core/views_clientes.py)
+    ("clientes/", ClientesView.as_view(), "gestao_clientes"),
+    ("clientes/buscar/", ClientesBuscaView.as_view(), "gestao_clientes_buscar"),
+    ("clientes/<int:pk>/", ClienteDetalheView.as_view(), "gestao_cliente"),
 ]
 
 urlpatterns += [path("interno/" + rota, view, name=nome) for rota, view, nome in ROTAS_INTERNAS]

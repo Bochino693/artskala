@@ -290,7 +290,9 @@
                         campo.dispatchEvent(new Event("input", { bubbles: true }));
                     }
                 };
-                colocar(pegar(["endereco", "logradouro", "rua"]), [dados.logradouro, dados.bairro].filter(Boolean).join(", "));
+                // com campo de bairro no formulário, a rua leva só o logradouro
+                const temBairro = Boolean(pegar(["bairro"]));
+                colocar(pegar(["endereco", "logradouro", "rua"]), temBairro ? dados.logradouro : [dados.logradouro, dados.bairro].filter(Boolean).join(", "));
                 colocar(pegar(["bairro"]), dados.bairro);
                 colocar(pegar(["cidade", "municipio"]), dados.localidade);
                 colocar(pegar(["estado", "uf"]), dados.uf);
@@ -310,7 +312,12 @@
             case "inteiro": campoInteiro(input); break;
             case "telefone":
                 input.type = "tel";
-                campoMascara(input, telefone, 11, (d, saiu) => dica(input, saiu && d && d.length < 10 ? "Telefone incompleto: DDD + número." : ""));
+                input.setAttribute("autocomplete", input.getAttribute("autocomplete") || "off");
+                campoMascara(input, telefone, 11, (d, saiu) => {
+                    const erro = saiu && d && d.length < 10 ? "Telefone incompleto: DDD + número." : "";
+                    if (saiu || !erro) { input.setCustomValidity(erro); input.setAttribute("aria-invalid", erro ? "true" : "false"); }
+                    dica(input, erro);
+                });
                 break;
             case "documento":
                 campoMascara(input, documento, 14, (d, saiu) => {
@@ -335,6 +342,9 @@
                 input.addEventListener("input", () => { input.value = input.value.replace(/[^a-z]/gi, "").toUpperCase().slice(0, 2); });
                 break;
             case "email":
+                input.setAttribute("inputmode", "email");
+                input.setAttribute("autocapitalize", "off");
+                input.spellcheck = false;
                 input.addEventListener("blur", () => { input.value = input.value.trim().toLowerCase(); });
                 break;
         }
@@ -350,6 +360,63 @@
         if (tipo === "dinheiro" || tipo === "pct" || tipo === "medida") input.value = formatarNumero(numero, Number(input.dataset.casas || 2));
         else input.value = numero;
         input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+
+    /* ------------------------------------- validação estilo app (campos) */
+    // Ao salvar: o campo com problema fica marcado em vermelho, a tela rola até
+    // ele e o motivo aparece num aviso (nada de balão do navegador nem alert()).
+    function rotuloDo(campo) {
+        const porId = campo.id && document.querySelector(`label[for="${CSS.escape(campo.id)}"]`);
+        const caixa = campo.closest(".campo, fieldset");
+        const el = porId || (caixa && $("label, legend", caixa));
+        return el ? el.textContent.replace(/\s+/g, " ").trim() : "";
+    }
+    function motivoDo(campo) {
+        const v = campo.validity;
+        if (v.customError) return campo.validationMessage;
+        if (v.valueMissing) return campo.type === "checkbox" ? "marque para continuar." : "preencha este campo.";
+        if (v.typeMismatch && campo.type === "email") return "e-mail inválido (falta o @ ou o domínio).";
+        if (v.tooShort) return `escreva pelo menos ${campo.minLength} caracteres.`;
+        if (v.patternMismatch) return campo.title || "formato inválido.";
+        return "confira este campo.";
+    }
+    function marcarErro(campo, erro) {
+        const caixa = campo.closest(".campo, fieldset, .campo-check") || campo.parentNode;
+        if (caixa) caixa.classList.toggle("com-erro", erro);
+        campo.setAttribute("aria-invalid", erro ? "true" : "false");
+    }
+    function ligarValidacao() {
+        document.addEventListener("submit", e => {
+            const form = e.target;
+            if (!(form instanceof HTMLFormElement) || (form.method || "").toLowerCase() !== "post" || !form.closest(".conteudo")) return;
+            const campos = $$("input, select, textarea", form).filter(c => !c.disabled && c.willValidate);
+            const invalidos = campos.filter(c => !c.checkValidity());
+            if (!invalidos.length) return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            invalidos.forEach(c => marcarErro(c, true));
+            const primeiro = invalidos[0];
+            const rotulo = rotuloDo(primeiro);
+            aviso((rotulo ? rotulo + ": " : "") + motivoDo(primeiro), "erro", 6500);
+            const caixa = primeiro.closest(".campo, fieldset") || primeiro;
+            caixa.scrollIntoView({ block: "center", behavior: "smooth" });
+            caixa.classList.remove("campo-tremer");
+            void caixa.offsetWidth;
+            caixa.classList.add("campo-tremer");
+            setTimeout(() => { try { primeiro.focus({ preventScroll: true }); } catch (erro) { /* */ } }, 260);
+        }, true);
+        const limpar = e => {
+            const campo = e.target;
+            if (!campo || !campo.closest || !campo.closest(".com-erro")) return;
+            if (campo.validity && !campo.validity.customError && campo.checkValidity()) {
+                marcarErro(campo, false);
+                const caixa = campo.closest(".campo");
+                const extra = caixa && $(".erro-campo", caixa);
+                if (extra) extra.hidden = true;
+            }
+        };
+        document.addEventListener("input", limpar);
+        document.addEventListener("change", limpar);
     }
 
     /* ------------------------------------------------ avisos flutuantes */
@@ -555,11 +622,12 @@
         }));
     }
 
-    window.Gestao = { lerNumero, formatarBRL, formatarNumero, definirValor, aplicar, aviso, confirmar, abrirFicha };
+    window.Gestao = { lerNumero, formatarBRL, formatarNumero, definirValor, aplicar, aviso, confirmar, abrirFicha, marcarErro };
 
     /* ------------------------- alterações não salvas e Ctrl+S salva */
     function prepararFormularios() {
         $$(".conteudo form[method=post], .conteudo form[method=POST]").forEach(form => {
+            form.noValidate = true;   // a validação é a nossa (ligarValidacao), não o balão do navegador
             if (form.dataset.semAviso !== undefined || form.dataset.vigiado) return;
             form.dataset.vigiado = "1";
             form.addEventListener("input", e => { if (e.isTrusted) form.dataset.alterado = "1"; });
@@ -667,7 +735,7 @@
             else if (e.key === "Enter") {
                 e.preventDefault();
                 // leitor de código de barras/QR manda o código e Enter de uma vez
-                if (/^(PRD|PED|ORC|PRJ)/i.test(campo.value.trim())) buscar(true);
+                if (/^(PRD|PED|ORC|PRJ|CLI)/i.test(campo.value.trim())) buscar(true);
                 else if (itens[atual]) window.location.href = itens[atual].url;
             }
         });
@@ -718,6 +786,7 @@
     /* ------------------------------------------------------- início */
     function iniciar() {
         menuLateral();
+        ligarValidacao();
         ligarConfirmacoes();
         ligarFichas();
         ligarStatus();

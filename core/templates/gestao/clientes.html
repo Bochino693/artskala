@@ -1,0 +1,75 @@
+{% extends "gestao/base_gestao.html" %}
+{% load artskala %}
+{% block titulo %}Clientes{% endblock %}
+
+{% block conteudo %}
+<div class="cabecalho-pagina">
+    <div>
+        <div class="eyebrow">Comercial</div>
+        <h1 class="titulo-pagina">Clientes</h1>
+        <div class="subtitulo-pagina">Quem recebe orçamento, proposta e contrato. Complete o cadastro (CPF/CNPJ, contato e endereço) para o contrato sair certo.</div>
+    </div>
+    <div class="acoes-linha"><a class="btn btn-primario" href="?novo=1#novo-cliente">+ Novo cliente</a></div>
+</div>
+
+<div class="grade-cartoes">
+    <div class="cartao-stat"><div class="rotulo">Clientes</div><div class="valor">{{ total }}</div><div class="apoio">Cadastrados no comercial</div></div>
+    <div class="cartao-stat azul"><div class="rotulo">Empresas</div><div class="valor">{{ total_pj }}</div><div class="apoio">Com CNPJ</div></div>
+    <a class="cartao-stat {% if incompletos %}vermelho{% else %}verde{% endif %}" href="?filtro=incompletos"><div class="rotulo">Cadastro incompleto</div><div class="valor">{{ incompletos }}</div><div class="apoio">Sem CPF/CNPJ, contato ou endereço</div></a>
+</div>
+
+<details class="ak-editor" id="novo-cliente" {% if abrir_novo %}open{% endif %}><summary>+ Novo cliente</summary>
+<form method="post" action="{% url 'gestao_clientes' %}" novalidate>
+    {% csrf_token %}
+    {% include "gestao/partes/cliente_campos.html" with form=form prefixo="novo-" %}
+    <div class="acoes-linha"><button type="submit" class="btn btn-primario">Cadastrar cliente</button></div>
+</form>
+</details>
+
+<div class="busca-linha">
+    <form method="get" role="search">
+        {% if filtro %}<input type="hidden" name="filtro" value="{{ filtro }}">{% endif %}
+        <input type="search" name="q" value="{{ busca }}" placeholder="Nome, CPF/CNPJ, telefone, e-mail ou cidade" aria-label="Buscar cliente" enterkeyhint="search" autocomplete="off">
+        <button type="submit" class="btn btn-secundario">Buscar</button>
+    </form>
+    <nav class="chips chips-rolam" aria-label="Filtrar clientes">
+        <a class="chip {% if not filtro %}ativo{% endif %}" href="?q={{ busca|urlencode }}">Todos</a>
+        <a class="chip {% if filtro == 'pj' %}ativo{% endif %}" href="?filtro=pj&q={{ busca|urlencode }}">Empresas</a>
+        <a class="chip {% if filtro == 'pf' %}ativo{% endif %}" href="?filtro=pf&q={{ busca|urlencode }}">Pessoas</a>
+        <a class="chip {% if filtro == 'incompletos' %}ativo{% endif %}" href="?filtro=incompletos&q={{ busca|urlencode }}">Completar cadastro</a>
+    </nav>
+</div>
+
+{% if clientes %}
+<div class="clientes-grade">
+    {% for c in clientes %}
+    <article class="cliente-cartao">
+        <a class="pessoa" href="{% url 'gestao_cliente' c.pk %}">
+            <span class="avatar-inicial {% if c.tipo == 'PF' %}cliente{% endif %}">{{ c.iniciais }}</span>
+            <span><strong>{{ c.nome }}</strong><small>{% if c.nome_fantasia %}{{ c.nome_fantasia }} · {% endif %}{{ c.get_tipo_display }}</small></span>
+        </a>
+        <dl class="cliente-linhas">
+            <div><dt aria-label="Documento">#</dt><dd>{{ c.documento_formatado|default:"Sem CPF/CNPJ" }}</dd></div>
+            <div><dt aria-label="Telefone">☏</dt><dd>{{ c.telefone_formatado|default:"Sem telefone" }}{% if c.email %} · {{ c.email }}{% endif %}</dd></div>
+            <div><dt aria-label="Cidade">⌂</dt><dd>{{ c.cidade|default:"Sem endereço" }}{% if c.uf %} - {{ c.uf }}{% endif %}</dd></div>
+        </dl>
+        <div class="cliente-rodape">
+            <span>{% with f=c.faltando %}{% if f %}<span class="etiqueta alerta" title="Falta: {{ f|join:', ' }}">Completar cadastro</span>{% else %}<span class="etiqueta ok">Cadastro completo</span>{% endif %}{% endwith %}
+                {{ c.n_orcamentos }} orçamento{{ c.n_orcamentos|pluralize }}</span>
+            <span class="acoes-linha">
+                {% if c.whatsapp %}<a class="btn btn-secundario btn-mini" href="https://wa.me/{{ c.whatsapp }}" target="_blank" rel="noopener" aria-label="WhatsApp de {{ c.nome }}">WhatsApp</a>{% endif %}
+                <a class="btn btn-primario btn-mini" href="{% url 'gestao_cliente' c.pk %}">Abrir</a>
+            </span>
+        </div>
+    </article>
+    {% endfor %}
+</div>
+<nav class="ak-pagination" aria-label="Páginas de clientes">
+{% if page_obj.has_previous %}<a href="?q={{ busca|urlencode }}&filtro={{ filtro|urlencode }}&page={{ page_obj.previous_page_number }}">← Anterior</a>{% endif %}
+<span>Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+{% if page_obj.has_next %}<a href="?q={{ busca|urlencode }}&filtro={{ filtro|urlencode }}&page={{ page_obj.next_page_number }}">Próxima →</a>{% endif %}
+</nav>
+{% else %}
+<div class="painel"><div class="vazio"><div class="fonte-display">Nenhum cliente encontrado</div>{% if busca or filtro %}Ajuste a busca ou os filtros.{% else %}Cadastre o primeiro cliente ou crie um orçamento: o cliente entra sozinho.{% endif %}</div></div>
+{% endif %}
+{% endblock %}

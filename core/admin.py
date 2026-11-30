@@ -717,3 +717,14 @@ class ArquivoNoBancoAdmin(admin.ModelAdmin):
     def abrir(self, obj):
         from .midia import MidiaNoBanco
         return format_html('<a href="{}" target="_blank" rel="noopener">abrir</a>', MidiaNoBanco().url(obj.nome))
+
+
+# ------------------------------------------------------------------ comercial
+from .models import Cliente  # noqa: E402
+
+
+@admin.register(Cliente)
+class ClienteAdmin(admin.ModelAdmin):
+    list_display = ("nome", "tipo", "documento", "telefone", "email", "cidade", "ativo")
+    list_filter = ("tipo", "ativo")
+    search_fields = ("nome", "nome_fantasia", "documento", "telefone", "email")
