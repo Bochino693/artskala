@@ -1397,9 +1397,18 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
                 from .clientes import ligar_orcamento
                 _cliente, situacao_cliente = ligar_orcamento(orcamento, request.user, cliente_escolhido)
         except ValidationError as exc:
+            if request.headers.get("X-Janela") == "1":
+                return JsonResponse({"ok": False, "erro": "Não foi salvo: " + "; ".join(exc.messages)}, status=400)
             messages.error(request, "Não foi salvo: " + "; ".join(exc.messages))
             return redirect(request.path + ("?novo=1" if not pk else ""))
-        messages.success(request, "Orçamento salvo com sucesso!" + (" Cliente novo cadastrado em Clientes." if situacao_cliente == "criado" else ""))
+        texto = "Orçamento salvo com sucesso!" + (" Cliente novo cadastrado em Clientes." if situacao_cliente == "criado" else "")
+        if request.headers.get("X-Janela") == "1":
+            aviso_extra = (" Este telefone/e-mail é de mais de um cliente: escolha o cliente certo no orçamento."
+                           if situacao_cliente == "ambiguo" else "")
+            return JsonResponse({"ok": True, "msg": texto + aviso_extra,
+                                 "atualizar": "#lista-orcamentos, #filtros-orcamentos, .ak-pipeline",
+                                 "ir": reverse("orcamento_detalhe", args=[orcamento.pk])})
+        messages.success(request, texto)
         if situacao_cliente == "ambiguo":
             messages.info(request, "Este telefone/e-mail é de mais de um cliente: escolha o cliente certo em “Buscar cliente cadastrado” e salve de novo.")
         return redirect("orcamento_detalhe", pk=orcamento.pk)
@@ -1478,6 +1487,39 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
 # ============================================================
 # ÁREA INTERNA — RELATÓRIOS
 # ============================================================
+
+class OrcamentoEditorView(SuperuserGestaoRequiredMixin, View):
+    """O editor do orçamento na janela grande (o mesmo pedaço da tela inteira).
+    Sem a janela (sem JavaScript), leva à tela inteira de sempre."""
+    secao_gestao = "orcamentos"
+
+    def get(self, request, pk=None):
+        orcamento = get_object_or_404(
+            Orcamento.objects.prefetch_related("itens__produto", "itens__projeto"), pk=pk, ativo=True) if pk else None
+        if request.headers.get("X-Janela") != "1":
+            return redirect("orcamento_detalhe", pk=pk) if pk else redirect(reverse("orcamentos") + "?novo=1")
+        from .clientes import dados_para_orcamento
+        cliente_inicial = None
+        if orcamento and orcamento.cliente_id and orcamento.cliente.ativo:
+            cliente_inicial = dados_para_orcamento(orcamento.cliente)
+        elif not orcamento and request.GET.get("cliente", "").isdigit():
+            from .models import Cliente
+            escolhido = Cliente.objects.filter(pk=int(request.GET["cliente"]), ativo=True).first()
+            cliente_inicial = dados_para_orcamento(escolhido) if escolhido else None
+        itens_json = [{
+            "origem": "PRODUTO" if i.produto_id else ("PROJETO" if i.projeto_id else "AVULSO"),
+            "produto_id": i.produto_id or "", "projeto_id": i.projeto_id or "",
+            "descricao": i.descricao, "data_referencia": i.data_referencia.isoformat() if i.data_referencia else "",
+            "quantidade": i.quantidade, "valor_unitario": str(i.valor_unitario), "custo_unitario": str(i.custo_unitario)
+        } for i in orcamento.itens.all()] if orcamento else []
+        return render(request, "gestao/partes/orcamento_editor.html", {
+            "orcamento": orcamento, "cliente_inicial": cliente_inicial, "itens_json": itens_json, "na_janela": True,
+            "tipo_choices": Orcamento.TIPO, "formas_pagamento": Orcamento.FORMAS_PAGAMENTO,
+            "produtos": Produto.objects.filter(ativo=True).order_by("nome_produto"),
+            "projetos": Projeto.objects.filter(ativo=True).order_by("titulo"),
+            "origem": {"endereco": settings.ENDERECO_LOJA, "lat": settings.ORIGEM_LAT, "lng": settings.ORIGEM_LNG},
+        })
+
 
 class RelatorioOrcamentosView(SuperuserGestaoRequiredMixin, View):
     secao_gestao = "relatorio"

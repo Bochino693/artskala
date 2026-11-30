@@ -58,9 +58,7 @@ JANELAS (MODAIS) E FOLHAS
   endereço acompanha: dá para recarregar e mandar o link).
 - Clientes e Assinaturas: filtros e busca sem recarregar, do mesmo jeito.
 - Confirmações (excluir, desligar acesso...) sobem de baixo no celular.
-- O editor completo do orçamento (itens, endereço, distância) continua
-  numa tela própria, aberta inteira, como editor de documento: dentro de
-  uma janela ele ficaria apertado no celular. Ver "o que ficou de fora".
+- O editor completo do orçamento abre numa janela grande: ver a parte 6.
 
 ========================================================================
 3. O SISTEMA (cadastros completos para editar): artskala.com.br/system/
@@ -142,8 +140,6 @@ POR QUE NÃO O "CompressedManifestStaticFilesStorage"
 ========================================================================
 O QUE FICOU DE FORA / PARA DEPOIS
 ========================================================================
-- O editor completo do orçamento (itens, m², endereço, distância) segue
-  numa tela inteira, e não numa janela.
 - Cadastro de produto e de projeto (com envio de fotos) continua na
   própria tela, não em janela.
 - O gráfico de Relatórios usa o Chart.js de um CDN (já era assim).
@@ -166,6 +162,24 @@ O QUE FICOU DE FORA / PARA DEPOIS
   e as páginas públicas (proposta, assinatura, verificar) e as vias para
   imprimir continuam claras. O Sistema (/system/) usa o escuro do próprio
   Django (botão no canto).
+
+========================================================================
+6. O EDITOR DO ORÇAMENTO NUMA JANELA GRANDE
+========================================================================
+- "+ Orçamento" (topo, botão + do celular, "Novo orçamento" na lista e
+  "+ Orçamento para este cliente") e o lápis de cada orçamento na lista
+  abrem o editor inteiro numa janela larga no computador e em TELA CHEIA
+  no celular: título e tipo, a busca do cliente, condições, CEP com
+  endereço e distância, deslocamento, itens com a calculadora de m² e os
+  totais.
+- "Criar orçamento" / "Salvar alterações" grava sem sair da tela: aparece o
+  aviso e a lista se atualiza. Erro (por exemplo, item sem quantidade)
+  aparece no aviso e a janela continua aberta com o que foi digitado.
+- A tela inteira continua existindo (botão "Abrir" e "Tela inteira" na
+  janela) e é a reserva sem JavaScript.
+- O editor é o mesmo nas duas (gestao/partes/orcamento_editor.html); o
+  comportamento foi para gestao/orcamento-editor.js, endereco.js e
+  cliente-escolha.js, que iniciam na tela e na janela.
 
 VERIFICAÇÃO
 python manage.py test core

@@ -89,7 +89,7 @@
                 <button type="button" class="btn-icone btn-menu--topo" data-menu-alternar aria-label="Recolher ou abrir o menu" aria-controls="menu-lateral" aria-expanded="true" title="Recolher ou abrir o menu ( [ )">{% icone "layout-sidebar" %}</button>
                 <button type="button" class="barra-busca" data-abrir-busca>{% icone "search" %}<span>Buscar produto, cliente, orçamento ou código…</span><kbd>Ctrl K</kbd></button>
                 <div class="ak-atalhos">
-                    {% if pode.orcamentos %}<a class="btn btn-primario" href="{% url 'orcamentos' %}?novo=1">{% icone "plus-lg" %}Orçamento</a>{% endif %}
+                    {% if pode.orcamentos %}<a class="btn btn-primario" href="{% url 'orcamentos' %}?novo=1" data-janela="{% url 'orcamento_editor_novo' %}" data-janela-larga data-janela-titulo="Novo orçamento">{% icone "plus-lg" %}Orçamento</a>{% endif %}
                     {% if pode.clientes %}<a class="btn btn-secundario" href="{% url 'gestao_clientes' %}?novo=1" data-janela="{% url 'gestao_cliente_novo' %}" data-janela-titulo="Novo cliente">{% icone "person-plus" %}Cliente</a>{% endif %}
                     {% if pode.produtos %}<a class="btn btn-secundario" href="{% url 'gestao_produtos' %}#form-produto">{% icone "box-seam" %}Produto</a>{% endif %}
                     {% if pode.equipe %}<details class="mais-menu"><summary class="btn btn-secundario" aria-label="Mais opções">{% icone "three-dots" %}</summary><div class="mais-lista"><a href="/system/core/promocao/">Promoções</a><a href="/system/core/cupom/">Cupons</a><a href="/system/core/videoprojeto/">Vídeos de projetos</a><a href="/system/">Sistema (cadastros completos)</a></div></details>{% endif %}
@@ -129,7 +129,7 @@
     </template>
     <template id="folha-criar">
         <div class="criar-grade">
-            {% if pode.orcamentos %}<a class="criar-item" href="{% url 'orcamentos' %}?novo=1">{% icone "file-earmark-text" %}<strong>Orçamento</strong><small>Itens, valores e cliente</small></a>{% endif %}
+            {% if pode.orcamentos %}<a class="criar-item" href="{% url 'orcamentos' %}?novo=1" data-janela="{% url 'orcamento_editor_novo' %}" data-janela-larga data-janela-titulo="Novo orçamento">{% icone "file-earmark-text" %}<strong>Orçamento</strong><small>Itens, valores e cliente</small></a>{% endif %}
             {% if pode.clientes %}<a class="criar-item" href="{% url 'gestao_clientes' %}?novo=1" data-janela="{% url 'gestao_cliente_novo' %}" data-janela-titulo="Novo cliente">{% icone "person-plus" %}<strong>Cliente</strong><small>Pessoa ou empresa</small></a>{% endif %}
             {% if pode.produtos %}<a class="criar-item" href="{% url 'gestao_produtos' %}#form-produto">{% icone "box-seam" %}<strong>Produto</strong><small>Catálogo do site</small></a>{% endif %}
             {% if pode.projetos %}<a class="criar-item" href="{% url 'gestao_projetos' %}#form-projeto">{% icone "images" %}<strong>Projeto</strong><small>Portfólio</small></a>{% endif %}

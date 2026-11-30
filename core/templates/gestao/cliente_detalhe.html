@@ -15,7 +15,7 @@
     <div class="acoes-linha">
         {% if cliente.whatsapp %}<a class="btn btn-secundario btn-whats" href="https://wa.me/{{ cliente.whatsapp }}" target="_blank" rel="noopener">{% icone "whatsapp" %}WhatsApp</a>{% endif %}
         {% if cliente.email %}<a class="btn btn-secundario" href="mailto:{{ cliente.email }}">{% icone "envelope" %}E-mail</a>{% endif %}
-        <a class="btn btn-primario" href="{% url 'orcamentos' %}?novo=1&amp;cliente={{ cliente.pk }}">{% icone "plus-lg" %}Orçamento para este cliente</a>
+        <a class="btn btn-primario" href="{% url 'orcamentos' %}?novo=1&amp;cliente={{ cliente.pk }}" data-janela="{% url 'orcamento_editor_novo' %}?cliente={{ cliente.pk }}" data-janela-larga data-janela-titulo="Novo orçamento para {{ cliente.nome }}">{% icone "plus-lg" %}Orçamento para este cliente</a>
     </div>
 </div>
 

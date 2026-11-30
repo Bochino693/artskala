@@ -4,8 +4,10 @@
    Se a rota falhar, mostra a distância em linha reta (aproximada). */
 (function () {
     "use strict";
-    const caixa = document.querySelector("[data-endereco]");
-    if (!caixa) return;
+    function iniciar(raiz) {
+    const caixa = (raiz || document).querySelector("[data-endereco]");
+    if (!caixa || caixa.dataset.iniciado) return;
+    caixa.dataset.iniciado = "1";
     const form = caixa.closest("form");
     const $ = s => caixa.querySelector(s);
     const campo = nome => form.elements[nome];
@@ -201,8 +203,9 @@
     }));
     botaoAdd.addEventListener("click", () => {
         const c = contaDeslocamento();
-        if (typeof window.adicionarItemOrcamento !== "function" || !(c.total > 0)) return;
-        window.adicionarItemOrcamento({
+        const adicionar = form._adicionarItem || window.adicionarItemOrcamento;
+        if (typeof adicionar !== "function" || !(c.total > 0)) return;
+        adicionar({
             origem: "AVULSO",
             descricao: `Deslocamento — ${km(c.rodado)} km (${c.idas}× ida e volta)`.slice(0, 200),
             quantidade: 1,
@@ -213,4 +216,8 @@
         setTimeout(() => { botaoAdd.textContent = "+ Pôr no orçamento como item"; }, 2500);
     });
     setTimeout(atualizarDeslocamento, 0);
+    }
+    window.AkEndereco = { iniciar };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => iniciar(document)); else iniciar(document);
+    document.addEventListener("janela:pronta", e => iniciar(e.target));
 })();

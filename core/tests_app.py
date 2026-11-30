@@ -146,3 +146,60 @@ class ModoEscuroTests(TestCase):
         app = (pasta / "app.css").read_text(encoding="utf-8")
         for var in ("--ak-c-sup", "--ak-c-texto", "--ak-c-borda", "--ak-c-fraco"):
             self.assertIn(f'{var}:', app.split('html[data-tema="escuro"] {', 1)[1])
+
+
+class EditorNaJanelaTests(TestCase):
+    def setUp(self):
+        from decimal import Decimal
+        from .models import ItemOrcamento, Orcamento
+        self.gestor = get_user_model().objects.create_superuser("gestor", "g@exemplo.test", "senha-forte-123")
+        self.client.force_login(self.gestor)
+        self.o = Orcamento.objects.create(usuario=self.gestor, titulo="Letreiro", cliente_nome="Fulano Teste")
+        ItemOrcamento.objects.create(orcamento=self.o, descricao="Letra caixa", quantidade=2, valor_unitario=Decimal("300"))
+        self.janela = {"HTTP_X_JANELA": "1"}
+
+    def dados(self, **extra):
+        base = {"titulo": "Totem", "tipo": "MISTO", "desconto_percentual": "0", "forma_pagamento": "PIX",
+                "item_produto[]": [""], "item_projeto[]": [""], "item_descricao[]": ["Totem"], "item_data[]": [""],
+                "item_quantidade[]": ["1"], "item_valor[]": ["2.500,00"], "item_custo[]": ["900,00"]}
+        base.update(extra)
+        return base
+
+    def test_editor_abre_na_janela(self):
+        r = self.client.get(f"/interno/orcamentos/{self.o.pk}/editor/", **self.janela)
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, "<html")
+        self.assertContains(r, "data-editor-orcamento")
+        self.assertContains(r, "Letra caixa")                       # itens vêm no JSON do pedaço
+        self.assertContains(r, 'id="template-linha-item"')
+        self.assertContains(r, "data-endereco")
+        c = Cliente.objects.create(nome="Cliente Da Janela")
+        self.assertContains(self.client.get(f"/interno/orcamentos/novo/editor/?cliente={c.pk}", **self.janela), "Cliente Da Janela")
+        # sem a janela (sem JS) leva à tela inteira de sempre
+        self.assertEqual(self.client.get(f"/interno/orcamentos/{self.o.pk}/editor/")["Location"], f"/interno/orcamentos/{self.o.pk}/")
+        self.assertEqual(self.client.get("/interno/orcamentos/novo/editor/")["Location"], "/interno/orcamentos/?novo=1")
+
+    def test_salva_pela_janela_e_atualiza_a_lista(self):
+        from .models import Orcamento
+        r = self.client.post("/interno/orcamentos/", self.dados(cliente_nome="Nova Pessoa"), **self.janela)
+        d = r.json()
+        self.assertTrue(d["ok"])
+        self.assertIn("#lista-orcamentos", d["atualizar"])
+        novo = Orcamento.objects.get(titulo="Totem")
+        self.assertEqual(novo.valor_total(), 2500)
+        r = self.client.post(f"/interno/orcamentos/{self.o.pk}/", self.dados(titulo="Letreiro editado"), **self.janela)
+        self.assertTrue(r.json()["ok"])
+        self.o.refresh_from_db()
+        self.assertEqual(self.o.titulo, "Letreiro editado")
+        r = self.client.post("/interno/orcamentos/", self.dados(**{"item_quantidade[]": ["-1"]}), **self.janela)
+        self.assertEqual(r.status_code, 400)
+        self.assertFalse(r.json()["ok"])
+
+    def test_entradas_da_janela(self):
+        html = self.client.get("/interno/orcamentos/").content.decode()
+        self.assertIn('data-janela="/interno/orcamentos/novo/editor/"', html)
+        self.assertIn(f'data-janela="/interno/orcamentos/{self.o.pk}/editor/"', html)
+        from .pacote_interno import JS
+        self.assertIn("orcamento-editor.js", JS)
+        # a tela inteira continua existindo, com o mesmo editor
+        self.assertContains(self.client.get(f"/interno/orcamentos/{self.o.pk}/"), "data-editor-orcamento")

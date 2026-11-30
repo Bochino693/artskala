@@ -7,8 +7,10 @@
  */
 (function () {
     "use strict";
-    const caixa = document.querySelector("[data-cliente-escolha]");
-    if (!caixa) return;
+    function iniciar(raiz) {
+    const caixa = (raiz || document).querySelector("[data-cliente-escolha]");
+    if (!caixa || caixa.dataset.iniciado) return;
+    caixa.dataset.iniciado = "1";
     const form = caixa.closest("form");
     const $ = sel => caixa.querySelector(sel);
     const campoId = $("[data-cliente-id]");
@@ -121,6 +123,10 @@
         busca.focus();
     });
 
-    const inicial = JSON.parse(document.getElementById("cliente-inicial").textContent || "null");
+    const inicial = JSON.parse((caixa.querySelector("#cliente-inicial") || {}).textContent || "null");
     if (inicial && inicial.id) escolher(inicial, !form.elements.cliente_nome.value.trim());
+    }
+    window.AkClienteEscolha = { iniciar };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => iniciar(document)); else iniciar(document);
+    document.addEventListener("janela:pronta", e => iniciar(e.target));
 })();

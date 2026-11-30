@@ -15,7 +15,7 @@ from pathlib import Path
 
 PASTA = Path(__file__).resolve().parent / "static" / "gestao"
 CSS = ["base.css", "modern.css", "sistema.css", "comercial.css", "app.css"]
-JS = ["sistema.js", "envio-fotos.js", "app.js"]
+JS = ["sistema.js", "envio-fotos.js", "app.js", "orcamento-editor.js", "endereco.js", "cliente-escolha.js"]
 SAIDA_CSS = PASTA / "app" / "interno.css"
 SAIDA_JS = PASTA / "app" / "interno.js"
 

@@ -376,3 +376,17 @@ html[data-tema="escuro"] .art-gestao .cartao-stat::after { opacity: .25; }
 html[data-tema="escuro"] .etq-tipo:not(.ativo) { background: #1f2839; border-color: #33405a; color: #dfe4ee; }
 html[data-tema="escuro"] .etq-lista li.marcado { background: rgba(236, 50, 55, .14); }
 html[data-tema="escuro"] .etq-previa strong, html[data-tema="escuro"] .etq-previa h2 { color: #e7eaf2; }
+
+/* o editor do orçamento na janela grande: no celular, tela cheia */
+dialog.janela.larga .janela-corpo .painel { box-shadow: none; }
+dialog.janela.larga .janela-corpo #form-orcamento > .acoes-linha { margin-bottom: 0 !important; }
+@media (max-width: 860px) {
+    dialog.janela.larga { height: 100vh; height: 100dvh; max-height: 100dvh; border-radius: 0; }
+    dialog.janela.larga .janela-alca { display: none; }
+}
+dialog.janela .painel { overflow: visible; }
+dialog.janela .tabela-responsiva { overflow-x: auto; }
+dialog.janela #tabela-itens { min-width: 920px !important; }
+dialog.janela .acoes-janela { flex-wrap: nowrap !important; }
+dialog.janela .acoes-janela .btn { width: auto !important; flex: 1 1 0; }
+@media (min-width: 861px) { dialog.janela .acoes-janela .btn { flex: 0 0 auto; } }
