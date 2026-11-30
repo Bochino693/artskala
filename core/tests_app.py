@@ -121,3 +121,28 @@ class TelasDeAppTests(TestCase):
             self.assertIn("data-trocar=", html, url)
         filtrado = self.client.get("/interno/orcamentos/?status=RECUSADO").content.decode()
         self.assertNotIn("Toldo", filtrado.split('id="lista-orcamentos"')[1])
+
+
+class ModoEscuroTests(TestCase):
+    def setUp(self):
+        self.gestor = get_user_model().objects.create_superuser("gestor", "g@exemplo.test", "senha-forte-123")
+        self.client.force_login(self.gestor)
+
+    def test_troca_no_menu_e_no_perfil(self):
+        html = self.client.get("/interno/").content.decode()
+        self.assertIn('id="folha-tema"', html)
+        self.assertIn('data-tema-escolher="escuro"', html)
+        self.assertIn('localStorage.getItem("ak-tema")', html)            # aplicado antes de desenhar
+        self.assertContains(self.client.get("/interno/perfil/"), 'id="aparencia"')
+
+    def test_cores_fixas_viraram_variaveis(self):
+        import re
+        from pathlib import Path
+        pasta = Path(__file__).resolve().parent / "static" / "gestao"
+        for nome in ("modern.css", "sistema.css", "comercial.css", "graficos.css"):
+            texto = (pasta / nome).read_text(encoding="utf-8")
+            soltas = re.findall(r"(?<![-\w])background(?:-color)?\s*:\s*#fff(?:fff)?\b", texto)
+            self.assertEqual(soltas, [], f"{nome}: fundo branco fixo (use var(--ak-c-sup, #fff))")
+        app = (pasta / "app.css").read_text(encoding="utf-8")
+        for var in ("--ak-c-sup", "--ak-c-texto", "--ak-c-borda", "--ak-c-fraco"):
+            self.assertIn(f'{var}:', app.split('html[data-tema="escuro"] {', 1)[1])

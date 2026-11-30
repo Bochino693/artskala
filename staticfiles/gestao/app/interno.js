@@ -1208,6 +1208,30 @@
     document.addEventListener("mouseover", e => { const a = alvo(e); if (a) setTimeout(() => a.matches(":hover") && preCarregar(a), 65); });
     document.addEventListener("touchstart", e => preCarregar(alvo(e)), { passive: true });
 
+    /* ------------------------------------------------------------ tema
+       "claro" (padrão), "escuro" ou "auto" (segue o aparelho). Guardado no
+       aparelho (localStorage "ak-tema"); o <head> aplica antes de desenhar. */
+    const escuroDoAparelho = window.matchMedia("(prefers-color-scheme: dark)");
+    function temaSalvo() { try { return localStorage.getItem("ak-tema") || "claro"; } catch (e) { return "claro"; } }
+    function aplicarTema(tema) {
+        const escuro = tema === "escuro" || (tema === "auto" && escuroDoAparelho.matches);
+        if (escuro) document.documentElement.setAttribute("data-tema", "escuro");
+        else document.documentElement.removeAttribute("data-tema");
+        const cor = document.querySelector('meta[name="theme-color"]');
+        if (cor) cor.setAttribute("content", escuro ? "#0f1520" : "#c9233c");
+        document.querySelectorAll("[data-tema-escolher]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.temaEscolher === tema)));
+    }
+    document.addEventListener("click", e => {
+        const b = e.target.closest("[data-tema-escolher]");
+        if (!b) return;
+        try { localStorage.setItem("ak-tema", b.dataset.temaEscolher); } catch (erro) { /* sem armazenamento */ }
+        aplicarTema(b.dataset.temaEscolher);
+        if (G().aviso) G().aviso({ claro: "Tema claro.", escuro: "Tema escuro.", auto: "O tema segue o aparelho." }[b.dataset.temaEscolher], "ok", 2200);
+    });
+    document.addEventListener("janela:pronta", () => aplicarTema(temaSalvo()));
+    if (escuroDoAparelho.addEventListener) escuroDoAparelho.addEventListener("change", () => { if (temaSalvo() === "auto") aplicarTema("auto"); });
+    aplicarTema(temaSalvo());
+
     window.Gestao = Object.assign(window.Gestao || {}, { janela: { abrir, fechar, atualizar }, icone });
     // as fichas antigas (data-ficha) abrem na mesma janela
     if (window.Gestao) window.Gestao.abrirFicha = (url, titulo) => abrir({ url: url + (url.includes("?") ? "&" : "?") + "modal=1", titulo, larga: true });

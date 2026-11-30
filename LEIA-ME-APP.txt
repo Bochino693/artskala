@@ -31,7 +31,7 @@ velocidade; modais para parecer um app interativo."
   imagem de fundo de 1,5 MB foi trocada pela de 21 KB.
 - O Sistema (cadastros completos, o Django admin) aparece no menu para a
   função Gestão. /interno/system/ leva a artskala.com.br/system/.
-- Modo escuro: NÃO entrou (ver "o que ficou de fora" no fim).
+- Modo escuro: ver a parte 5.
 
 JANELAS (MODAIS) E FOLHAS
 - No computador abrem no meio da tela; no celular sobem de baixo (dá para
@@ -142,14 +142,30 @@ POR QUE NÃO O "CompressedManifestStaticFilesStorage"
 ========================================================================
 O QUE FICOU DE FORA / PARA DEPOIS
 ========================================================================
-- Modo escuro: não entrou. As telas antigas têm muitas cores fixas
-  (#fff, #202b3e...) espalhadas pelos CSS; um escuro bem feito pede passar
-  tela por tela. O Sistema (/system/) tem o modo escuro do próprio Django.
 - O editor completo do orçamento (itens, m², endereço, distância) segue
   numa tela inteira, e não numa janela.
 - Cadastro de produto e de projeto (com envio de fotos) continua na
   própria tela, não em janela.
 - O gráfico de Relatórios usa o Chart.js de um CDN (já era assim).
+
+========================================================================
+5. MODO ESCURO
+========================================================================
+- Onde trocar: o botão da lua no topo (no celular, ao lado da busca), o
+  item "Tema claro / escuro" no fim do menu e Perfil > Aparência.
+- Três opções: Claro (o PADRÃO, o visual aprovado), Escuro e Automático
+  (segue o claro/escuro do aparelho e muda junto com ele). A escolha fica
+  guardada no aparelho (cada celular/computador tem a sua) e é aplicada
+  antes de a tela aparecer, sem "piscar" branco.
+- Como foi feito: as cores fixas dos CSS da gestão (fundos, bordas e
+  textos: ~320 trocas em modern, sistema, comercial, app e graficos.css)
+  viraram variáveis --ak-c-* com a cor clara de reserva; o escuro só
+  redefine as variáveis (gestao/app.css, bloco "MODO ESCURO"). Um teste
+  impede fundo branco fixo de voltar nesses arquivos.
+- A prévia das etiquetas continua papel branco (é o que vai ser impresso),
+  e as páginas públicas (proposta, assinatura, verificar) e as vias para
+  imprimir continuam claras. O Sistema (/system/) usa o escuro do próprio
+  Django (botão no canto).
 
 VERIFICAÇÃO
 python manage.py test core

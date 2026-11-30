@@ -17,7 +17,7 @@
     {% include "gestao/partes/estilos.html" %}
     {% include "gestao/partes/scripts.html" %}
     {% include "partials/foto_reserva.html" %}
-    <script>try { var h = document.documentElement; if (window.matchMedia("(min-width: 861px)").matches && localStorage.getItem("ak-menu") === "recolhido") h.classList.add("menu-recolhido"); } catch (e) { /* sem armazenamento */ }</script>
+    <script>try { var h = document.documentElement, t = localStorage.getItem("ak-tema") || "claro"; if (t === "escuro" || (t === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches)) h.setAttribute("data-tema", "escuro"); if (window.matchMedia("(min-width: 861px)").matches && localStorage.getItem("ak-menu") === "recolhido") h.classList.add("menu-recolhido"); } catch (e) { /* sem armazenamento */ }</script>
 </head>
 <body class="art-gestao {% block body_class %}{% endblock %}">
     <a class="pular" href="#conteudo">Pular para o conteúdo</a>
@@ -30,7 +30,7 @@
             </a>
             <div class="topo-mobile-acoes">
                 <button type="button" class="btn-icone" data-abrir-busca aria-label="Busca rápida">{% icone "search" %}</button>
-                <a class="btn-icone" href="{% url 'gestao_perfil' %}" aria-label="Perfil">{% icone "person-circle" %}</a>
+                <button type="button" class="btn-icone" data-janela-local="#folha-tema" data-janela-titulo="Aparência" aria-label="Tema claro ou escuro">{% icone "moon-stars" %}</button>
             </div>
         </div>
     </header>
@@ -74,6 +74,7 @@
 
             <div class="sidebar-rodape">
                 <div class="usuario-cartao"><span class="avatar-inicial">{{ request.user.first_name|default:request.user.username|slice:":1"|upper }}</span><span><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>{{ funcao_equipe|default:"Equipe" }}</small></span></div>
+                <a href="{% url 'gestao_perfil' %}#aparencia" title="Tema claro ou escuro" data-janela-local="#folha-tema" data-janela-titulo="Aparência"><span class="nav-icone">{% icone "moon-stars" %}</span><span class="nav-texto">Tema claro / escuro</span></a>
                 <a href="{{ loja_url }}" title="Abrir o site"><span class="nav-icone">{% icone "shop" %}</span><span class="nav-texto">Abrir o site</span></a>
                 <form method="post" action="{% url 'interno_logout' %}" class="form-sair" data-sem-aviso>
                     {% csrf_token %}
@@ -92,6 +93,7 @@
                     {% if pode.clientes %}<a class="btn btn-secundario" href="{% url 'gestao_clientes' %}?novo=1" data-janela="{% url 'gestao_cliente_novo' %}" data-janela-titulo="Novo cliente">{% icone "person-plus" %}Cliente</a>{% endif %}
                     {% if pode.produtos %}<a class="btn btn-secundario" href="{% url 'gestao_produtos' %}#form-produto">{% icone "box-seam" %}Produto</a>{% endif %}
                     {% if pode.equipe %}<details class="mais-menu"><summary class="btn btn-secundario" aria-label="Mais opções">{% icone "three-dots" %}</summary><div class="mais-lista"><a href="/system/core/promocao/">Promoções</a><a href="/system/core/cupom/">Cupons</a><a href="/system/core/videoprojeto/">Vídeos de projetos</a><a href="/system/">Sistema (cadastros completos)</a></div></details>{% endif %}
+                    <button type="button" class="btn btn-secundario btn-so-icone" data-janela-local="#folha-tema" data-janela-titulo="Aparência" title="Tema claro ou escuro" aria-label="Tema claro ou escuro">{% icone "moon-stars" %}</button>
                     <a class="btn btn-secundario btn-so-icone" href="{{ loja_url }}" title="Abrir o site" aria-label="Abrir o site">{% icone "box-arrow-up-right" %}</a>
                 </div>
             </div>
@@ -117,6 +119,14 @@
         {% else %}<a href="{% url 'gestao_etiquetas' %}">{% icone "tags" %}<span>Etiquetas</span></a>{% endif %}
         <button type="button" data-menu-alternar aria-controls="menu-lateral">{% icone "list" %}<span>Menu</span></button>
     </nav>
+    <template id="folha-tema">
+        <p class="texto-fraco" style="margin:0 0 12px">A escolha fica guardada neste aparelho.</p>
+        <div class="temas">
+            <button type="button" class="tema-opcao" data-tema-escolher="claro">{% icone "sun" %}Claro<small>padrão</small></button>
+            <button type="button" class="tema-opcao" data-tema-escolher="escuro">{% icone "moon-stars" %}Escuro<small>à noite</small></button>
+            <button type="button" class="tema-opcao" data-tema-escolher="auto">{% icone "layout-sidebar" %}Automático<small>segue o aparelho</small></button>
+        </div>
+    </template>
     <template id="folha-criar">
         <div class="criar-grade">
             {% if pode.orcamentos %}<a class="criar-item" href="{% url 'orcamentos' %}?novo=1">{% icone "file-earmark-text" %}<strong>Orçamento</strong><small>Itens, valores e cliente</small></a>{% endif %}
