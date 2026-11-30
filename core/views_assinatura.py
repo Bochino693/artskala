@@ -27,7 +27,24 @@ from .proposta import WHATSAPP_EMPRESA, cabecalhos_privados, ip_da_requisicao, t
 from .validacoes import formatar_documento, mascarar_documento
 
 
-def contexto_da_folha(documento, *, painel=False):
+def _verificacao(documento, request):
+    """O código e o QR de "Verificar documento" que vão impressos na folha."""
+    if not documento.codigo_verificacao:
+        return {}
+    from django.conf import settings
+    from .testemunhas import codigo_legivel
+    caminho = reverse("verificar_documento_codigo", args=[documento.codigo_verificacao], urlconf=settings.ROOT_URLCONF)
+    if request is None:
+        url = settings.SITE_URL + caminho
+    elif getattr(request, "is_interno", False):
+        url = settings.SITE_URL + caminho
+    else:
+        url = request.build_absolute_uri(caminho)
+    return {"verificar_codigo": codigo_legivel(documento.codigo_verificacao), "verificar_url": url,
+            "verificar_qr": svc.qr_svg(url)}
+
+
+def contexto_da_folha(documento, *, painel=False, request=None):
     """O que a folha do contrato precisa. CPF/CNPJ inteiro só no painel."""
     conteudo = documento.conteudo or {}
     contratante = conteudo.get("contratante") or {}
@@ -61,7 +78,20 @@ def contexto_da_folha(documento, *, painel=False):
         "codigo_contrato": svc.codigo_do_documento(documento),
         "prazo_do_link": svc.prazo_do_link(),
         "whatsapp_empresa": WHATSAPP_EMPRESA,
+        "testemunhas": _testemunhas_da_folha(documento, painel),
+        **_verificacao(documento, request),
     }
+
+
+def _testemunhas_da_folha(documento, painel):
+    from .testemunhas import para_a_folha
+    from .validacoes import mascarar_documento as mascarar
+    bloco = para_a_folha(documento)
+    if not painel:
+        for item in bloco["lista"]:
+            if item["t"]:
+                item["cpf"] = mascarar(item["t"].cpf)
+    return bloco
 
 
 STATUS = {"expirado": 410, "substituido": 410, "suspenso": 410, "invalido": 404}
@@ -168,6 +198,101 @@ def contrato_assinado(request, codigo):
     documento = get_object_or_404(DocumentoAssinatura.objects.select_related("orcamento"), codigo_publico=codigo)
     if not documento.assinado:
         raise Http404("Contrato ainda não assinado.")
-    ctx = contexto_da_folha(documento)
+    ctx = contexto_da_folha(documento, request=request)
     ctx.update({"estado": "assinado", "acabou_de_assinar": request.GET.get("pronto") == "1"})
     return cabecalhos_privados(render(request, "publico/assinatura.html", ctx))
+
+
+# ======================================================================
+# A TESTEMUNHA ASSINA (link próprio de 24 h; core/testemunhas.py)
+# ======================================================================
+@require_http_methods(["GET", "POST"])
+def assinar_como_testemunha(request, token):
+    from . import testemunhas as tsv
+    if request.method == "POST":
+        ip = ip_da_requisicao(request)
+        if tentativas_estouradas(ip, "testemunha"):
+            return cabecalhos_privados(JsonResponse({"ok": False, "situacao": "limite",
+                                                     "msg": "Muitas tentativas seguidas. Espere alguns minutos."}, status=429))
+        with transaction.atomic():
+            situacao, t = tsv.ler_link(token, bloquear=True)
+            if situacao == "assinado":
+                return cabecalhos_privados(JsonResponse({"ok": False, "situacao": "assinado",
+                                                         "destino": reverse("contrato_testemunha", args=[token]),
+                                                         "msg": "Esta testemunha já assinou."}, status=409))
+            if situacao != "valido":
+                return cabecalhos_privados(JsonResponse({"ok": False, "situacao": situacao,
+                                                         "msg": "Este link não vale mais. Peça um novo à ArtSkala."},
+                                                        status=410 if situacao != "invalido" else 404))
+            try:
+                nome = tsv.conferir(t, nome=request.POST.get("nome"), cpf=request.POST.get("documento"),
+                                    concordo=request.POST.get("concordo") in ("1", "on", "true"))
+                png = svc.png_da_assinatura(request.POST.get("assinatura"))
+            except (tsv.TestemunhaRecusada, svc.AssinaturaRecusada) as recusa:
+                svc.anotar(t.documento, "recusa", campo=getattr(recusa, "campo", ""), motivo=f"testemunha {t.ordem}: {recusa}"[:120])
+                return cabecalhos_privados(JsonResponse({"ok": False, "situacao": "campo", "campo": recusa.campo,
+                                                         "msg": str(recusa)}, status=400))
+            tsv.assinar(t, nome=nome, png=png, ip=ip, navegador=request.META.get("HTTP_USER_AGENT", ""))
+        return cabecalhos_privados(JsonResponse({"ok": True, "destino": reverse("contrato_testemunha", args=[token]) + "?pronto=1"}))
+
+    situacao, t = tsv.ler_link(token)
+    if situacao in ("invalido", "substituido", "falta_cliente", "expirado"):
+        estado = {"falta_cliente": "falta_cliente"}.get(situacao, situacao)
+        ctx = {"estado": estado, "prazo_do_link": svc.prazo_do_link(), "whatsapp_empresa": WHATSAPP_EMPRESA,
+               "papel": "testemunha"}
+        return cabecalhos_privados(render(request, "publico/assinatura.html", ctx,
+                                          status=404 if situacao == "invalido" else 410))
+    documento = t.documento
+    ctx = contexto_da_folha(documento, request=request)
+    if situacao == "assinado":
+        ctx.update({"estado": "testemunha_assinou", "testemunha": t, "acabou_de_assinar": request.GET.get("pronto") == "1"})
+        return cabecalhos_privados(render(request, "publico/assinatura.html", ctx))
+    tsv.registrar_abertura(t, request.META.get("HTTP_USER_AGENT", ""))
+    ate = tsv.expira_em(token)
+    ctx.update({
+        "estado": "assinar", "papel": "testemunha", "testemunha": t, "token": token,
+        "segundos_restantes": max(0, ate - int(time.time())),
+        "assinar_ate": timezone.localtime(datetime.fromtimestamp(ate, tz=dt_timezone.utc)),
+        "texto_concordo": (f"Declaro, como testemunha {t.ordem}, que tomei conhecimento deste contrato e de que ele foi "
+                           f"assinado pelas partes."),
+        "texto_botao": "Assinar como testemunha", "rotulo_documento": "Seu CPF",
+        "documento_esperado": "o CPF que a ArtSkala indicou: " + mascarar_documento(t.cpf),
+    })
+    return cabecalhos_privados(render(request, "publico/assinatura.html", ctx))
+
+
+# ======================================================================
+# VERIFICAR DOCUMENTO (página pública: código ou QR da folha impressa)
+# ======================================================================
+@require_http_methods(["GET"])
+def verificar_documento(request, codigo=""):
+    from .models import AssinaturaTestemunha
+    from . import testemunhas as tsv
+    codigo = tsv.normalizar_codigo(codigo or request.GET.get("codigo", ""))
+    ctx = {"estado": "verificar", "codigo_digitado": tsv.codigo_legivel(codigo) if codigo else ""}
+    if codigo:
+        if tentativas_estouradas(ip_da_requisicao(request), "verificar"):
+            ctx["erro"] = "Muitas consultas seguidas. Espere alguns minutos."
+            return cabecalhos_privados(render(request, "publico/verificar.html", ctx, status=429))
+        documento = DocumentoAssinatura.objects.filter(codigo_verificacao=codigo).first()
+        if documento is None:
+            t = AssinaturaTestemunha.objects.select_related("documento").filter(codigo_verificacao=codigo).first()
+            documento = t.documento if t else None
+        if documento is None or not documento.assinado:
+            ctx["nao_achou"] = True
+        else:
+            conteudo = documento.conteudo or {}
+            testemunhas = list(documento.testemunhas.all())
+            assinaturas = [{"papel": "Contratante", "nome": tsv.nome_abreviado(documento.assinante_nome),
+                            "quando": documento.assinado_em}]
+            for t in testemunhas:
+                if t.assinado:
+                    assinaturas.append({"papel": t.get_ordem_display(), "nome": tsv.nome_abreviado(t.nome), "quando": t.assinado_em})
+            ctx.update({
+                "documento": documento, "titulo": conteudo.get("titulo_curto", "Contrato"),
+                "proposta": (conteudo.get("proposta") or {}).get("codigo", ""),
+                "emitido": conteudo.get("emitido_em_texto", ""), "assinaturas": assinaturas,
+                "situacao": tsv.ROTULOS[tsv.situacao(documento, testemunhas)],
+                "integro": svc.hash_do_retrato(conteudo) == documento.hash_conteudo,
+            })
+    return cabecalhos_privados(render(request, "publico/verificar.html", ctx))

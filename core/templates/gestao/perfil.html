@@ -1,4 +1,5 @@
 {% extends "gestao/base_gestao.html" %}
+{% load artskala %}
 {% block titulo %}Perfil da gestão{% endblock %}
 
 {% block conteudo %}
@@ -126,4 +127,13 @@
         <a href="{% url 'gestao_dashboard' %}" class="btn btn-secundario">Voltar ao dashboard</a>
     </div>
 </form>
+<section class="painel" id="aparencia" style="margin-top:20px">
+    <h2 class="painel-titulo">{% icone "moon-stars" %} Aparência</h2>
+    <p class="texto-fraco" style="margin:0 0 12px">Tema da área de gestão neste aparelho.</p>
+    <div class="temas">
+        <button type="button" class="tema-opcao" data-tema-escolher="claro">{% icone "sun" %}Claro<small>padrão</small></button>
+        <button type="button" class="tema-opcao" data-tema-escolher="escuro">{% icone "moon-stars" %}Escuro<small>à noite</small></button>
+        <button type="button" class="tema-opcao" data-tema-escolher="auto">{% icone "layout-sidebar" %}Automático<small>segue o aparelho</small></button>
+    </div>
+</section>
 {% endblock %}

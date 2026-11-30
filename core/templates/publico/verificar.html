@@ -1,0 +1,43 @@
+{% load static %}<!doctype html>
+<html lang="pt-BR">
+<head>
+{% include "publico/_cabeca.html" %}
+<title>Verificar documento · ArtSkala</title>
+</head>
+{% comment %} Página pública "Verificar documento" (core/views_assinatura.py: verificar_documento). Mostra só o essencial: nada de CPF, valores ou endereço. {% endcomment %}
+<body>
+<header class="app-barra"><span class="app-marca"><img src="{% static 'images/artskala-logo.png' %}" alt="" width="38" height="38"><span><strong>Art<span>Skala</span></strong><small>Verificar documento</small></span></span></header>
+<main class="app-tela">
+  <section class="cartao entra">
+    <h1>Verificar documento</h1>
+    <p class="fraco">Digite o código de verificação impresso na via do contrato (ou leia o QR Code dela).</p>
+    <form method="get" action="{% url 'verificar_documento' %}">
+      <label class="campo"><span>Código</span><input type="text" name="codigo" value="{{ codigo_digitado }}" placeholder="AK-XXXX-XXXX" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="14"></label>
+      <button type="submit" class="botao-principal">Verificar</button>
+    </form>
+  </section>
+  {% if erro %}<div class="faixa erro" role="alert"><span class="icone" data-i="!" aria-hidden="true"></span><span>{{ erro }}</span></div>{% endif %}
+  {% if nao_achou %}
+  <div class="faixa erro entra" role="alert"><span class="icone" data-i="!" aria-hidden="true"></span><span>Nenhum documento assinado com o código {{ codigo_digitado }}. Confira as letras e os números.</span></div>
+  {% elif documento %}
+  <section class="cartao entra">
+    {% if integro %}<div class="faixa ok"><span class="icone" data-i="✓" aria-hidden="true"></span><span><b>Documento autêntico.</b> O conteúdo guardado confere com o código de integridade abaixo: não foi alterado depois de gerado.</span></div>
+    {% else %}<div class="faixa erro"><span class="icone" data-i="!" aria-hidden="true"></span><span>O conteúdo guardado não confere com o código de integridade. Fale com a ArtSkala.</span></div>{% endif %}
+    <dl class="dados">
+      <div><dt>Documento</dt><dd>{{ titulo }}</dd></div>
+      <div><dt>Proposta</dt><dd>{{ proposta }}</dd></div>
+      <div><dt>Emitido em</dt><dd>{{ emitido }}</dd></div>
+      <div><dt>Situação</dt><dd>{{ situacao }}</dd></div>
+      <div style="grid-column:1/-1"><dt>SHA-256 do documento</dt><dd style="font-family:ui-monospace,monospace;font-size:12.5px">{{ documento.hash_conteudo }}</dd></div>
+    </dl>
+    <h2 style="margin-top:14px">Assinaturas</h2>
+    <ul style="list-style:none;margin:0;padding:0;display:grid;gap:6px">
+      {% for a in assinaturas %}<li class="faixa ok" style="padding:8px 12px"><span><b>{{ a.papel }}:</b> {{ a.nome }} · {{ a.quando|date:"d/m/Y H:i" }}</span></li>{% endfor %}
+    </ul>
+    <p class="fraco" style="margin-top:10px;font-size:12.5px">Por privacidade, os nomes aparecem abreviados e nenhum documento, valor ou endereço é mostrado.</p>
+  </section>
+  {% endif %}
+  <p class="rodape-publico">ArtSkala · Comunicação visual</p>
+</main>
+</body>
+</html>

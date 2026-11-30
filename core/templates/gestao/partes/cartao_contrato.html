@@ -11,7 +11,7 @@
     {% elif cartao.situacao == "gerar" %}
         {% if cartao.pendencias %}
         <div class="aviso-faixa alerta" role="status"><strong>O contrato ainda não sai:</strong><ul>{% for p in cartao.pendencias %}<li>{{ p }}</li>{% endfor %}</ul>
-            {% if cartao.faltando_empresa %}<a class="btn btn-secundario btn-mini" style="margin-top:6px" href="{% url 'gestao_dados_contrato' %}">Preencher Dados do contrato</a>{% endif %}</div>
+            {% if cartao.faltando_empresa %}{% if pode.dados_contrato %}<a class="btn btn-secundario btn-mini" style="margin-top:6px" href="{% url 'gestao_dados_contrato' %}">Preencher Dados do contrato</a>{% else %}<p style="margin:6px 0 0">Peça a quem tem a função Gestão para preencher os Dados do contrato.</p>{% endif %}{% endif %}</div>
         {% else %}
         <p>Gera o contrato com os itens, o valor, o pagamento e o prazo desta proposta e as cláusulas padrão. O contrato fica congelado (com código de integridade): mudar o orçamento depois não muda o que o cliente assina.</p>
         <form method="post" action="{% url 'contrato_gerar' orcamento.pk %}" data-sem-aviso data-janela-normal data-confirmar="O contrato é congelado com os dados de agora. Confira itens, valor, pagamento, prazo e os dados do cliente antes." data-confirmar-titulo="Gerar o contrato?" data-confirmar-ok="Gerar contrato" data-confirmar-perigo="nao">
@@ -50,6 +50,25 @@
                 </div>
             </div>
         {% endif %}
+        {% if cartao.testemunhas.exige %}
+        <div class="testemunhas-bloco">
+            <h3>{% icone "people" %} Testemunhas <span class="etiqueta {% if cartao.testemunhas.situacao == 'completo' %}ok{% else %}alerta{% endif %}">{{ cartao.testemunhas.rotulo }}</span></h3>
+            <ul class="lista-simples">
+            {% for ordem, t in cartao.testemunhas.lista %}
+                <li><div>
+                    <span><strong>Testemunha {{ ordem }}{% if t %}: {{ t.nome }}{% endif %}</strong>
+                    <small>{% if t %}{{ t.cpf|documento_br }} · {% if t.assinado %}assinou em {{ t.assinado_em|date:"d/m/Y H:i" }}{% else %}aguardando · {{ t.links_gerados }} link{{ t.links_gerados|pluralize }}{% endif %}{% else %}não indicada{% endif %}</small></span>
+                    <span class="acoes-linha" style="flex-wrap:nowrap">
+                        {% if t and not t.assinado and d.assinado %}<button type="button" class="btn btn-primario btn-mini" data-link-testemunha="{% url 'testemunha_link' t.pk %}">{% icone "qr-code" %}Link 24 h</button>{% endif %}
+                        {% if not t or not t.assinado %}<a class="btn btn-secundario btn-mini" href="{% url 'orcamento_detalhe' orcamento.pk %}#contrato" data-janela="{% url 'contrato_testemunha_indicar' d.pk ordem %}" data-janela-titulo="Testemunha {{ ordem }}">{% if t %}{% icone "pencil-square" %}Trocar{% else %}{% icone "person-plus" %}Indicar{% endif %}</a>{% endif %}
+                    </span>
+                </div></li>
+            {% endfor %}
+            </ul>
+            {% if not d.assinado %}<p class="texto-fraco" style="font-size:12.5px;margin:6px 0 0">Indique já as testemunhas; os links delas saem depois que o cliente assinar.</p>{% endif %}
+        </div>
+        {% elif d.assinado %}<p class="texto-fraco" style="font-size:12.5px">Contrato de antes das testemunhas: assinado sem testemunhas.</p>{% endif %}
+        <p style="margin:10px 0 0"><a class="btn btn-secundario btn-mini" href="{% url 'contrato_dossie' d.pk %}">{% icone "briefcase" %}Dossiê do contrato</a></p>
         {% if cartao.diario %}
         <details class="diario"><summary>Diário de bordo</summary><ul>{% for l in cartao.diario %}<li><time>{{ l.quando|date:"d/m H:i" }}</time> {{ l.texto }}</li>{% endfor %}</ul></details>
         {% endif %}

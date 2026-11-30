@@ -1,0 +1,87 @@
+{% load static artskala %}<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Dossiê do contrato {{ doc.proposta.codigo }} · ArtSkala</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% estatico 'site/publico.css' %}">
+<link rel="stylesheet" href="{% estatico 'site/contrato.css' %}">
+<style>
+  .dossie h2 { margin: 0 0 8px; font-size: 15px; }
+  .dossie table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .dossie th, .dossie td { padding: 6px 8px; border: 1px solid #e3e7ef; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+  .dossie th { background: #f4f6fa; width: 30%; font-weight: 700; }
+  .dossie .mono { font-family: ui-monospace, "IBM Plex Mono", monospace; font-size: 11.5px; }
+  .quebra { break-before: page; }
+  @media print { .dossie .cartao { break-inside: avoid-page; } }
+</style>
+</head>
+{% comment %} O dossiê do contrato (core/views_contrato.py: DossieView): o que um advogado pediria para cobrar. Só para a equipe. {% endcomment %}
+<body>
+<header class="app-barra nao-imprime">
+  <a class="app-marca" href="{% url 'orcamento_detalhe' o.pk %}#contrato"><span><strong>← Voltar ao orçamento</strong><small>Dossiê · {{ doc.proposta.codigo }}</small></span></a>
+  <button type="button" class="botao-principal" style="width:auto;min-height:40px" data-imprimir>Imprimir / PDF</button>
+</header>
+<main class="app-tela dossie" style="width:min(940px,100%)">
+  <section class="cartao">
+    <span class="kicker">Dossiê do contrato · documento interno</span>
+    <h1>{{ doc.contratante.nome }} · {{ doc.proposta.codigo }}</h1>
+    <p class="fraco">Gerado em {{ gerado_em|date:"d/m/Y H:i:s O" }} por {{ request.user.get_full_name|default:request.user.username }}. Junta a proposta aprovada, o contrato, o registro das assinaturas, o diário de bordo e as condições de pagamento.</p>
+    <table>
+      <tr><th>Situação</th><td>{{ situacao_rotulo }}</td></tr>
+      <tr><th>Contratante</th><td>{{ doc.contratante.nome }} · {{ cliente_documento|default:"CPF/CNPJ informado na assinatura" }}{% if doc.contratante.telefone %} · {{ doc.contratante.telefone }}{% endif %}{% if doc.contratante.email %} · {{ doc.contratante.email }}{% endif %}<br>{{ doc.contratante.endereco }}</td></tr>
+      <tr><th>Contratada</th><td>{{ doc.contratada.razao_social }} · CNPJ {{ doc.contratada.cnpj }}</td></tr>
+      <tr><th>Valor e pagamento</th><td>{{ doc.valores.total }} ({{ doc.valores.total_extenso }}) · {{ doc.pagamento }}</td></tr>
+      <tr><th>Prazo</th><td>{{ doc.prazo }}</td></tr>
+      <tr><th>Local da instalação</th><td>{{ doc.local_instalacao }}</td></tr>
+    </table>
+  </section>
+
+  <section class="cartao">
+    <h2>1. A proposta aprovada</h2>
+    <table>
+      <tr><th>Proposta</th><td>{{ o|codigo }} · {{ o.titulo }} · criada em {{ o.criacao|date:"d/m/Y H:i" }}</td></tr>
+      <tr><th>Enviada ao cliente</th><td>{{ o.enviado_em|date:"d/m/Y H:i:s O"|default:"sem registro de envio pelo link" }}</td></tr>
+      {% if o.resposta == "APROVOU" %}
+      <tr><th>Aprovada pelo cliente no link</th><td>{{ o.respondido_por }}{% if o.resposta_documento %} · {{ o.resposta_documento|documento_br }}{% endif %} · {{ o.respondido_em|date:"d/m/Y H:i:s O" }}</td></tr>
+      <tr><th>IP e aparelho da aprovação</th><td>{{ o.resposta_ip|default:"não informado" }} · <span class="mono">{{ o.resposta_navegador|default:"não informado" }}</span></td></tr>
+      {% else %}
+      <tr><th>Aprovação</th><td>Status mudado para Aprovado pela equipe (sem aceite registrado pelo link da proposta).</td></tr>
+      {% endif %}
+    </table>
+  </section>
+
+  <section class="cartao">
+    <h2>2. Registro das assinaturas eletrônicas</h2>
+    <table>
+      <tr><th>Contratante</th><td>{% if documento.assinado %}{{ documento.assinante_nome }} · {{ assinante_documento }}<br>{{ documento.assinado_em|date:"d/m/Y H:i:s O" }} · IP {{ documento.assinatura_ip|default:"não informado" }}<br><span class="mono">{{ documento.assinatura_navegador }}</span><br>SHA-256 conferido: <span class="mono">{{ documento.hash_assinado }}</span><br>Código de verificação: <b>{{ codigo_cliente }}</b>{% else %}Ainda não assinou.{% endif %}</td></tr>
+      {% for t in lista_testemunhas %}
+      <tr><th>Testemunha {{ t.ordem }}</th><td>{{ t.nome }} · {{ t.cpf|documento_br }}<br>{% if t.assinado %}{{ t.assinado_em|date:"d/m/Y H:i:s O" }} · IP {{ t.assinatura_ip|default:"não informado" }}<br><span class="mono">{{ t.assinatura_navegador }}</span><br>SHA-256 conferido: <span class="mono">{{ t.hash_assinado }}</span><br>Código de verificação: <b>{% with c=codigos_testemunhas %}{% for k, v in c.items %}{% if k == t.ordem %}{{ v }}{% endif %}{% endfor %}{% endwith %}</b>{% else %}Ainda não assinou ({{ t.links_gerados }} link{{ t.links_gerados|pluralize }} gerado{{ t.links_gerados|pluralize }}).{% endif %}</td></tr>
+      {% empty %}
+      <tr><th>Testemunhas</th><td>{% if testemunhas.exige %}Nenhuma indicada ainda.{% else %}Contrato anterior às testemunhas: assinado sem testemunhas.{% endif %}</td></tr>
+      {% endfor %}
+      <tr><th>Integridade</th><td>SHA-256 do contrato: <span class="mono">{{ documento.hash_conteudo }}</span><br>{% if integro %}Recalculado agora: confere (o contrato não foi alterado).{% else %}<b>Recalculado agora: NÃO confere.</b>{% endif %}{% if verificar_url %}<br>Verificação pública: {{ verificar_url }}{% endif %}</td></tr>
+    </table>
+  </section>
+
+  <section class="cartao">
+    <h2>3. Pagamentos</h2>
+    <p>Condição contratada: <b>{{ doc.pagamento }}</b> · total {{ doc.valores.total }}.</p>
+    <p class="fraco">O sistema ainda não registra pagamentos nem parcelas dos orçamentos: junte a este dossiê os comprovantes (Pix, boletos, notas fiscais) e as conversas de cobrança.</p>
+  </section>
+
+  <section class="cartao">
+    <h2>4. Diário de bordo</h2>
+    <table>{% for l in diario %}<tr><th style="width:24%">{{ l.quando|date:"d/m/Y H:i:s" }}</th><td>{{ l.texto }}</td></tr>{% empty %}<tr><td>Sem registros.</td></tr>{% endfor %}</table>
+    {% if outros_contratos %}<p class="fraco" style="margin-top:8px">Versões anteriores deste contrato (substituídas): {% for d in outros_contratos %}#{{ d.pk }} de {{ d.criado_em|date:"d/m/Y H:i" }} ({{ d.get_situacao_display }}){% if not forloop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
+  </section>
+
+  <section class="quebra">
+    <h2 style="margin:0 0 10px">5. O contrato</h2>
+    {% include "contrato/folha.html" %}
+  </section>
+</main>
+<script src="{% estatico 'site/publico.js' %}" defer></script>
+</body>
+</html>

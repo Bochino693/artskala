@@ -10,7 +10,7 @@ FUNCOES = [
     {"codigo": "gestao", "grupo": "Equipe · Gestão", "titulo": "Gestão", "icone": "◆",
      "descricao": "Acesso total: equipe, relatórios, Instagram, preços e custos."},
     {"codigo": "vendas", "grupo": "Equipe · Vendas", "titulo": "Vendas", "icone": "▤",
-     "descricao": "Orçamentos, pedidos da loja, produtos e etiquetas."},
+     "descricao": "Orçamentos, clientes, proposta e contrato, pedidos da loja, produtos e etiquetas."},
     {"codigo": "producao", "grupo": "Equipe · Produção", "titulo": "Produção", "icone": "▧",
      "descricao": "Ordens de produção (orçamentos), projetos e etiquetas."},
 ]
@@ -30,10 +30,15 @@ ACESSO = {
     "instagram": {"gestao"},
     "equipe": {"gestao"},
     "fotos": {"gestao", "vendas", "producao"},
-    # Comercial (clientes, contrato, assinaturas): só a função Gestão (superusuário).
-    "clientes": set(),
-    "propostas": set(),
-    "assinaturas": set(),
+    # Comercial. Vendas: ver e cadastrar clientes, enviar a proposta, gerar e
+    # mandar o contrato (links do cliente e das testemunhas), ver Assinaturas e
+    # o dossiê. Só a Gestão: Dados do contrato (com a assinatura do
+    # representante e as testemunhas habituais) e excluir.
+    "clientes": {"gestao", "vendas"},
+    "propostas": {"gestao", "vendas"},
+    "assinaturas": {"gestao", "vendas"},
+    "dados_contrato": set(),
+    "excluir": set(),
 }
 
 
@@ -80,7 +85,8 @@ ROTULOS_TELAS = {
     "dashboard": "Painel", "orcamentos": "Orçamentos", "pedidos": "Pedidos do site", "produtos": "Produtos",
     "projetos": "Projetos", "etiquetas": "Etiquetas", "relatorio": "Relatórios", "instagram": "Instagram",
     "equipe": "Equipe e clientes", "perfil": "Perfil", "fotos": "Restaurar fotos", "clientes": "Clientes",
-    "assinaturas": "Assinaturas e Dados do contrato",
+    "assinaturas": "Assinaturas e contratos",
+    "dados_contrato": "Dados do contrato",
 }
 
 

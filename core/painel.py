@@ -92,8 +92,11 @@ def dados_do_painel(meses=12, hoje=None):
         campeoes[item.produto.nome_produto]["valor"] += item.subtotal()
         campeoes[item.produto.nome_produto]["qtd"] += item.quantidade
 
+    # Clientes = o cadastro do comercial (core.models.Cliente: quem recebe
+    # orçamento e contrato). As contas da loja do site aparecem à parte.
+    from .models import Cliente
     clientes_mes = [0] * meses
-    for d in User.objects.filter(is_staff=False, is_superuser=False, date_joined__date__gte=inicio).values_list("date_joined", flat=True):
+    for d in Cliente.objects.filter(ativo=True, criacao__date__gte=inicio).values_list("criacao", flat=True):
         m = _mes(timezone.localtime(d))
         if m in chave:
             clientes_mes[chave[m]] += 1
@@ -107,7 +110,8 @@ def dados_do_painel(meses=12, hoje=None):
     ganhos = sum(aprovados)
     vendas_qtd = ganhos + pedidos.count()
     receita_total = sum(receita, ZERO)
-    clientes_total = User.objects.filter(is_staff=False, is_superuser=False).count()
+    clientes_total = Cliente.objects.filter(ativo=True).count()
+    contas_site = User.objects.filter(is_staff=False, is_superuser=False).count()
 
     kpis = {
         "receita_mes": receita[i_atual], "receita_var": _variacao(receita[i_atual], receita[i_ant]),
@@ -119,7 +123,7 @@ def dados_do_painel(meses=12, hoje=None):
         "aprovacao": (ganhos / decididos * 100) if decididos else 0.0, "decididos": decididos,
         "ticket": (receita_total / vendas_qtd) if vendas_qtd else ZERO,
         "despachar": Pedido.objects.filter(status="PAGO").count(),
-        "clientes": clientes_total, "clientes_mes": clientes_mes[i_atual],
+        "clientes": clientes_total, "clientes_mes": clientes_mes[i_atual], "contas_site": contas_site,
     }
 
     # ------------------------------------------------ funil

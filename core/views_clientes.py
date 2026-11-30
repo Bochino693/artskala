@@ -90,10 +90,18 @@ class ClienteDetalheView(SuperuserGestaoRequiredMixin, View):
             "orcamentos": orcamentos,
             "total_aprovado": sum((o.valor_total() for o in aprovados), 0),
             "n_aprovados": len(aprovados),
-            "assinaturas": list(DocumentoAssinatura.objects.filter(orcamento__cliente=cliente)
-                                .exclude(situacao="substituido").select_related("orcamento").order_by("-criado_em")),
+            "assinaturas": self._assinaturas(cliente),
             "secao_ativa": "clientes",
         }
+
+    @staticmethod
+    def _assinaturas(cliente):
+        from .testemunhas import ROTULOS, situacao
+        docs = list(DocumentoAssinatura.objects.filter(orcamento__cliente=cliente).exclude(situacao="substituido")
+                    .select_related("orcamento").prefetch_related("testemunhas").order_by("-criado_em"))
+        for d in docs:
+            d.rotulo_testemunhas = ROTULOS[situacao(d, list(d.testemunhas.all()))]
+        return docs
 
     def get(self, request, pk):
         cliente = get_object_or_404(Cliente, pk=pk, ativo=True)

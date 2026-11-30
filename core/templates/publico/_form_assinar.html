@@ -1,0 +1,42 @@
+{% comment %} O formulário de assinar com o dedo (contratante e testemunhas) e a folha de confirmação. Os ids são os que site/assinatura.js usa. {% endcomment %}
+  <form class="cartao entra nao-imprime" id="formAssinatura" method="post" novalidate data-documento="{{ documento.pk }}">
+    {% csrf_token %}
+    <h2>Assinar</h2>
+    <label class="campo{% if erro_campo == 'nome' %} com-erro{% endif %}" data-campo="nome"><span>Nome completo</span>
+      <input type="text" name="nome" id="campoNome" maxlength="160" autocomplete="name" autocapitalize="words" enterkeyhint="next" placeholder="Como no seu documento" value="{{ nome_tentado|default:'' }}"></label>
+    <label class="campo{% if erro_campo == 'documento' %} com-erro{% endif %}" data-campo="documento"><span>{{ rotulo_documento|default:"CPF ou CNPJ" }} {% if documento_esperado %}<small class="fraco">({{ documento_esperado }})</small>{% elif cliente_documento %}<small class="fraco">(o do contrato: {{ cliente_documento }})</small>{% endif %}</span>
+      <input type="text" name="documento" id="campoDocumento" maxlength="18" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="000.000.000-00" value="{{ documento_tentado|default:'' }}"></label>
+    <label class="concordo{% if erro_campo == 'concordo' %} com-erro{% endif %}" data-campo="concordo"><input type="checkbox" name="concordo" id="campoConcordo" value="1"><span>{{ texto_concordo|default:"Li e concordo com todas as cláusulas deste contrato de fabricação e instalação." }}</span></label>
+    <div class="quadro{% if erro_campo == 'assinatura' %} com-erro{% endif %}" data-campo="assinatura">
+      <div class="quadro-topo"><span>Sua assinatura</span><span><button type="button" class="botao-mini" id="desfazerTraco" disabled>↶ Desfazer</button><button type="button" class="botao-mini" id="limparQuadro" disabled>Limpar</button></span></div>
+      <div class="quadro-area" id="quadroArea">
+        <canvas id="quadroAssinatura" aria-label="Quadro para assinar com o dedo ou o mouse" role="img"></canvas>
+        <span class="quadro-dica" id="quadroDica">✍ Assine aqui com o dedo</span>
+        <span class="quadro-linha" aria-hidden="true"></span>
+      </div>
+    </div>
+    <button type="submit" class="botao-principal" id="botaoAssinar">{{ texto_botao|default:"Assinar contrato" }}</button>
+    <p class="fraco" style="margin:10px 0 0;font-size:12.5px">Ficam registrados a data e a hora, o IP, o aparelho e o código de integridade do contrato.</p>
+  </form>
+
+  <div class="folha-sobe" id="folhaConfirmar" role="dialog" aria-modal="true" aria-labelledby="confirmarTitulo" hidden>
+    <div class="folha-sobe-fundo" data-fechar></div>
+    <div class="folha-sobe-caixa">
+      <span class="folha-sobe-alca" aria-hidden="true"></span>
+      <div data-passo="confirmar">
+        <h2 id="confirmarTitulo">Confirmar a assinatura?</h2>
+        <div class="confirmar-previa"><img id="confirmarImagem" alt="Sua assinatura"></div>
+        <dl class="confirmar-dados"><div><dt>Nome</dt><dd id="confirmarNome"></dd></div><div><dt>CPF/CNPJ</dt><dd id="confirmarDocumento"></dd></div></dl>
+        <button type="button" class="botao-principal" id="confirmarEnviar">Assinar agora</button>
+        <button type="button" class="botao-secundario" data-fechar>Voltar e revisar</button>
+      </div>
+      <div data-passo="enviando" hidden><span class="girando" aria-hidden="true"></span><h2>Registrando sua assinatura…</h2><p class="fraco">Não feche esta tela.</p></div>
+      <div data-passo="expirou" hidden>
+        <h2>O tempo do link acabou</h2>
+        <p class="fraco">Por segurança, cada link vale {{ prazo_do_link }}. Nada foi salvo. Peça um link novo à ArtSkala.</p>
+        <a class="botao-principal verde" href="https://wa.me/{{ whatsapp_empresa }}?text={{ 'Olá! O link para assinar o contrato da proposta '|urlencode }}{{ doc.proposta.codigo|urlencode }}{{ ' expirou. Pode me mandar outro?'|urlencode }}" target="_blank" rel="noopener noreferrer">Pedir um link novo</a>
+        <button type="button" class="botao-secundario" data-fechar>Fechar</button>
+      </div>
+    </div>
+  </div>
+

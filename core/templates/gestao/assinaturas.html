@@ -8,7 +8,7 @@
         <h1 class="titulo-pagina">Assinaturas</h1>
         <div class="subtitulo-pagina">Os contratos gerados dos orçamentos aprovados: quem já assinou, quem falta e os suspensos. O link de assinatura sai do cartão do contrato, na tela do orçamento.</div>
     </div>
-    <div class="acoes-linha"><a class="btn btn-secundario" href="{% url 'gestao_dados_contrato' %}">Dados do contrato</a></div>
+    {% if pode.dados_contrato %}<div class="acoes-linha"><a class="btn btn-secundario" href="{% url 'gestao_dados_contrato' %}">Dados do contrato</a></div>{% endif %}
 </div>
 
 <div class="busca-linha">
@@ -23,6 +23,8 @@
         <a class="chip {% if not situacao %}ativo{% endif %}" href="?cliente={{ c }}&amp;q={{ busca|urlencode }}">Todas <span class="conta">{{ contagem.todas }}</span></a>
         <a class="chip {% if situacao == 'aguardando' %}ativo{% endif %}" href="?situacao=aguardando&amp;cliente={{ c }}&amp;q={{ busca|urlencode }}">Aguardando <span class="conta">{{ contagem.aguardando }}</span></a>
         <a class="chip {% if situacao == 'assinado' %}ativo{% endif %}" href="?situacao=assinado&amp;cliente={{ c }}&amp;q={{ busca|urlencode }}">Assinadas <span class="conta">{{ contagem.assinado }}</span></a>
+        <a class="chip {% if situacao == 'completo' %}ativo{% endif %}" href="?situacao=completo&amp;cliente={{ c }}&amp;q={{ busca|urlencode }}">Completos <span class="conta">{{ contagem.completo }}</span></a>
+        <a class="chip {% if situacao == 'faltam' %}ativo{% endif %}" href="?situacao=faltam&amp;cliente={{ c }}&amp;q={{ busca|urlencode }}">Faltam testemunhas <span class="conta">{{ contagem.faltam }}</span></a>
         <a class="chip {% if situacao == 'suspenso' %}ativo{% endif %}" href="?situacao=suspenso&amp;cliente={{ c }}&amp;q={{ busca|urlencode }}">Suspensas <span class="conta">{{ contagem.suspenso }}</span></a>
         <a class="chip {% if situacao == 'substituido' %}ativo{% endif %}" href="?situacao=substituido&amp;cliente={{ c }}&amp;q={{ busca|urlencode }}">Substituídas <span class="conta">{{ contagem.substituido }}</span></a>
         {% endwith %}
@@ -36,7 +38,7 @@
     <div class="assinatura-linha">
         <span><strong>{{ d.conteudo.contratante.nome|default:o.cliente_nome|default:"Sem cliente" }}</strong><small>{{ o|codigo }} · {{ o.titulo }} · {{ d.conteudo.valores.total }}</small></span>
         <span>
-            {% if l.situacao == "assinado" %}<span class="etiqueta ok">Assinado</span> <small>{{ d.assinado_em|date:"d/m/Y H:i" }} · {{ d.assinante_nome }}</small>
+            {% if l.situacao == "assinado" %}<span class="etiqueta {% if 'Completo' in l.testemunhas %}ok{% else %}alerta{% endif %}">{{ l.testemunhas }}</span> <small>{{ d.assinado_em|date:"d/m/Y H:i" }} · {{ d.assinante_nome }}</small>
             {% elif l.situacao == "aguardando" %}<span class="etiqueta alerta">Aguardando</span> <small>gerado {{ d.criado_em|date:"d/m/Y" }} · {{ d.links_gerados }} link{{ d.links_gerados|pluralize }}{% if d.aberto_em %} · aberto {{ d.aberto_em|date:"d/m H:i" }}{% endif %}</small>
             {% elif l.situacao == "suspenso" %}<span class="etiqueta perigo">Suspenso</span> <small>a proposta não está mais aprovada</small>
             {% else %}<span class="etiqueta">Substituído</span> <small>gerado {{ d.criado_em|date:"d/m/Y" }}</small>{% endif %}
@@ -44,6 +46,7 @@
         <span class="acoes-linha" style="flex-wrap:nowrap">
             {% if o.cliente_id %}<a class="btn btn-secundario btn-mini" href="{% url 'gestao_cliente' o.cliente_id %}">Cliente</a>{% endif %}
             <a class="btn btn-secundario btn-mini" href="{% url 'orcamento_detalhe' o.pk %}#contrato">Orçamento</a>
+            <a class="btn btn-secundario btn-mini" href="{% url 'contrato_dossie' d.pk %}" title="Dossiê para cobrança">{% icone "briefcase" %}Dossiê</a>
             <a class="btn btn-primario btn-mini" href="{% url 'contrato_via' d.pk %}">{% icone "file-earmark-text" %}Contrato</a>
         </span>
     </div>

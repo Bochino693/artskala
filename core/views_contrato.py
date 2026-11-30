@@ -46,6 +46,12 @@ def cartao_do_contrato(request, orcamento) -> dict:
                       and (documento.conteudo or {}).get("origem") != svc.impressao_do_orcamento(orcamento)),
         "diario": svc.linhas_do_diario(documento)[:8] if documento else [],
     }
+    if documento:
+        from . import testemunhas as tsv
+        lista = {t.ordem: t for t in documento.testemunhas.all()}
+        ctx["testemunhas"] = {"exige": tsv.exige_testemunhas(documento), "lista": [(n, lista.get(n)) for n in (1, 2)],
+                              "situacao": tsv.situacao(documento, list(lista.values())),
+                              "rotulo": tsv.ROTULOS[tsv.situacao(documento, list(lista.values()))]}
     if documento and documento.assinado:
         copia = endereco_do_site(request, "contrato_assinado", documento.codigo_publico)
         numero = whatsapp_internacional(orcamento.cliente_telefone)
@@ -99,7 +105,7 @@ class ContratoViaView(SuperuserGestaoRequiredMixin, View):
 
     def get(self, request, pk):
         documento = get_object_or_404(DocumentoAssinatura.objects.select_related("orcamento"), pk=pk)
-        ctx = contexto_da_folha(documento, painel=True)
+        ctx = contexto_da_folha(documento, painel=True, request=request)
         ctx.update({"diario": svc.linhas_do_diario(documento),
                     "situacao": svc.situacao_do_cartao(documento.orcamento, documento)
                     if documento.situacao != "substituido" else "substituido"})
@@ -114,7 +120,11 @@ class AssinaturasView(SuperuserGestaoRequiredMixin, View):
     def get(self, request):
         situacao = request.GET.get("situacao", "")
         busca = request.GET.get("q", "").strip()[:80]
-        qs = DocumentoAssinatura.objects.select_related("orcamento", "orcamento__cliente").order_by("-criado_em", "-id")
+        from django.db.models import Count
+        from . import testemunhas as tsv
+        qs = (DocumentoAssinatura.objects.select_related("orcamento", "orcamento__cliente").prefetch_related("testemunhas")
+              .annotate(t_assinadas=Count("testemunhas", filter=Q(testemunhas__situacao="assinado")))
+              .order_by("-criado_em", "-id"))
         cliente = None
         if request.GET.get("cliente", "").isdigit():
             cliente = Cliente.objects.filter(pk=int(request.GET["cliente"])).first()
@@ -131,6 +141,11 @@ class AssinaturasView(SuperuserGestaoRequiredMixin, View):
         contagem = {"todas": qs.exclude(situacao="substituido").count(), "aguardando": qs.filter(vivos).count(),
                     "assinado": qs.filter(situacao="assinado").count(), "suspenso": qs.filter(suspensos).count(),
                     "substituido": qs.filter(situacao="substituido").count()}
+        com_testemunhas = Q(conteudo__modelo__gte=tsv.MODELO_COM_TESTEMUNHAS)
+        completos = Q(situacao="assinado") & com_testemunhas & Q(t_assinadas__gte=2)
+        faltam = Q(situacao="assinado") & com_testemunhas & Q(t_assinadas__lt=2)
+        contagem["completo"] = qs.filter(completos).count()
+        contagem["faltam"] = qs.filter(faltam).count()
         if situacao == "assinado":
             qs = qs.filter(situacao="assinado")
         elif situacao == "aguardando":
@@ -139,11 +154,16 @@ class AssinaturasView(SuperuserGestaoRequiredMixin, View):
             qs = qs.filter(suspensos)
         elif situacao == "substituido":
             qs = qs.filter(situacao="substituido")
+        elif situacao == "completo":
+            qs = qs.filter(completos)
+        elif situacao == "faltam":
+            qs = qs.filter(faltam)
         else:
             qs = qs.exclude(situacao="substituido")
         pagina = Paginator(qs, 30).get_page(request.GET.get("page"))
         linhas = [{"d": d, "situacao": "substituido" if d.situacao == "substituido"
-                   else svc.situacao_do_cartao(d.orcamento, d)} for d in pagina.object_list]
+                   else svc.situacao_do_cartao(d.orcamento, d),
+                   "testemunhas": tsv.ROTULOS[tsv.situacao(d, list(d.testemunhas.all()))]} for d in pagina.object_list]
         return render(request, "gestao/assinaturas.html", {
             "linhas": linhas, "page_obj": pagina, "situacao": situacao, "busca": busca, "cliente": cliente,
             "contagem": contagem, "secao_ativa": "assinaturas",
@@ -152,12 +172,20 @@ class AssinaturasView(SuperuserGestaoRequiredMixin, View):
 
 class DadosContratoForm(forms.ModelForm):
     cnpj = forms.CharField(max_length=24, required=False)
+    representante_cpf = forms.CharField(max_length=20, required=False)
+
+    def clean_representante_cpf(self):
+        from .validacoes import cpf_valido
+        numero = somente_digitos(self.cleaned_data.get("representante_cpf"))
+        if numero and not cpf_valido(numero):
+            raise forms.ValidationError("CPF do representante inválido.")
+        return numero
 
     class Meta:
         model = DadosContrato
         fields = ("razao_social", "nome_fantasia", "cnpj", "endereco_sede", "cidade_foro", "uf_foro",
-                  "representante_nome", "representante_rg", "representante_endereco", "garantia_meses",
-                  "multa_percentual")
+                  "representante_nome", "representante_rg", "representante_cpf", "representante_endereco",
+                  "garantia_meses", "multa_percentual")
 
     def clean_cnpj(self):
         numero = somente_digitos(self.cleaned_data.get("cnpj"))
@@ -182,14 +210,16 @@ class DadosContratoForm(forms.ModelForm):
 
 
 class DadosContratoView(SuperuserGestaoRequiredMixin, View):
-    secao_gestao = "assinaturas"
+    secao_gestao = "dados_contrato"
     template_name = "gestao/dados_contrato.html"
 
     def _ctx(self, dados, form):
+        from .models import TestemunhaHabitual
         assinatura = rep.atual()
         return {"dados": dados, "form": form, "faltando": dados.faltando_essencial(),
                 "recomendado": dados.faltando_recomendado(),
                 "assinatura": assinatura, "assinatura_img": rep.data_url(assinatura.png) if assinatura else "",
+                "habituais": TestemunhaHabitual.objects.filter(ativo=True),
                 "secao_ativa": "dados_contrato"}
 
     def get(self, request):
@@ -197,6 +227,23 @@ class DadosContratoView(SuperuserGestaoRequiredMixin, View):
         return render(request, self.template_name, self._ctx(dados, DadosContratoForm(instance=dados)))
 
     def post(self, request):
+        from .models import TestemunhaHabitual
+        from .validacoes import cpf_valido
+        acao = request.POST.get("acao", "")
+        if acao == "testemunha_nova":
+            nome = " ".join(request.POST.get("nome", "").split())[:160]
+            cpf = somente_digitos(request.POST.get("cpf"))
+            if len(nome.split()) < 2 or not cpf_valido(cpf):
+                messages.error(request, "Testemunha habitual: escreva o nome completo e um CPF válido.")
+            else:
+                TestemunhaHabitual.objects.update_or_create(cpf=cpf, defaults={
+                    "nome": nome, "telefone": somente_digitos(request.POST.get("telefone"))[:13], "ativo": True})
+                messages.success(request, f"{nome} está nas testemunhas habituais.")
+            return redirect(reverse("gestao_dados_contrato") + "#testemunhas-habituais")
+        if acao == "testemunha_remover":
+            TestemunhaHabitual.objects.filter(pk=request.POST.get("pk") or 0).update(ativo=False)
+            messages.success(request, "Testemunha tirada da lista.")
+            return redirect(reverse("gestao_dados_contrato") + "#testemunhas-habituais")
         dados = DadosContrato.atual()
         form = DadosContratoForm(request.POST, instance=dados)
         if not form.is_valid():
@@ -216,7 +263,7 @@ class DadosContratoView(SuperuserGestaoRequiredMixin, View):
 
 class AssinaturaRepresentanteView(SuperuserGestaoRequiredMixin, View):
     """POST acao=previa (trata e devolve a imagem, sem gravar), salvar ou remover (JSON)."""
-    secao_gestao = "assinaturas"
+    secao_gestao = "dados_contrato"
 
     def post(self, request):
         acao = request.POST.get("acao", "")
@@ -238,3 +285,96 @@ class AssinaturaRepresentanteView(SuperuserGestaoRequiredMixin, View):
             return JsonResponse({"ok": True, "imagem": rep.data_url(png)})
         except rep.ImagemRecusada as erro:
             return JsonResponse({"ok": False, "erro": str(erro)}, status=400)
+
+
+# ======================================================================
+# TESTEMUNHAS, DOSSIÊ
+# ======================================================================
+class TestemunhaJanelaView(SuperuserGestaoRequiredMixin, View):
+    """Indicar (ou trocar) a testemunha 1 ou 2 do contrato, na janela do app."""
+    secao_gestao = "assinaturas"
+
+    def _render(self, request, documento, ordem, erro="", dados=None, status=200):
+        from .models import TestemunhaHabitual
+        atual = documento.testemunhas.filter(ordem=ordem).first()
+        return render(request, "gestao/partes/janela_testemunha.html", {
+            "documento": documento, "ordem": ordem, "atual": atual, "erro": erro, "dados": dados or {},
+            "habituais": TestemunhaHabitual.objects.filter(ativo=True).order_by("nome"),
+        }, status=status)
+
+    def get(self, request, pk, ordem):
+        documento = get_object_or_404(DocumentoAssinatura, pk=pk)
+        return self._render(request, documento, ordem)
+
+    def post(self, request, pk, ordem):
+        from . import testemunhas as tsv
+        from .models import TestemunhaHabitual
+        documento = get_object_or_404(DocumentoAssinatura, pk=pk)
+        dados = {"nome": request.POST.get("nome", ""), "cpf": request.POST.get("cpf", ""), "telefone": request.POST.get("telefone", "")}
+        habitual = request.POST.get("habitual", "")
+        if habitual.isdigit():
+            h = TestemunhaHabitual.objects.filter(pk=int(habitual), ativo=True).first()
+            if h:
+                dados = {"nome": h.nome, "cpf": h.cpf, "telefone": h.telefone}
+        try:
+            tsv.indicar(documento, ordem, usuario=request.user, **dados)
+        except tsv.TestemunhaRecusada as erro:
+            if request.headers.get("X-Janela") == "1":
+                return self._render(request, documento, ordem, erro=str(erro), dados=dados, status=400)
+            messages.error(request, str(erro))
+            return redirect(reverse("orcamento_detalhe", args=[documento.orcamento_id]) + "#contrato")
+        from .equipe import pode
+        if request.POST.get("guardar") == "1" and not habitual and pode(request.user, "dados_contrato"):
+            TestemunhaHabitual.objects.get_or_create(cpf=somente_digitos(dados["cpf"]),
+                                                     defaults={"nome": dados["nome"], "telefone": somente_digitos(dados["telefone"])})
+        msg = f"Testemunha {ordem} indicada."
+        if request.headers.get("X-Janela") == "1":
+            return JsonResponse({"ok": True, "msg": msg, "atualizar": "#contrato"})
+        messages.success(request, msg)
+        return redirect(reverse("orcamento_detalhe", args=[documento.orcamento_id]) + "#contrato")
+
+
+class LinkTestemunhaView(SuperuserGestaoRequiredMixin, View):
+    secao_gestao = "assinaturas"
+
+    def post(self, request, pk):
+        from . import testemunhas as tsv
+        from .models import AssinaturaTestemunha
+        t = get_object_or_404(AssinaturaTestemunha.objects.select_related("documento"), pk=pk)
+        if t.assinado:
+            return JsonResponse({"ok": False, "erro": "Esta testemunha já assinou."}, status=409)
+        if not t.documento.assinado:
+            return JsonResponse({"ok": False, "erro": "O link da testemunha sai depois que o cliente assinar."}, status=409)
+        if t.documento.situacao == DocumentoAssinatura.Situacao.SUBSTITUIDO:
+            return JsonResponse({"ok": False, "erro": "Contrato substituído."}, status=409)
+        token = tsv.emitir_link(t)
+        link = endereco_do_site(request, "contrato_testemunha", token)
+        numero = whatsapp_internacional(t.telefone)
+        texto = quote("\n".join([f"Olá, {t.nome.split(' ')[0]}!", "",
+                                  f"Você foi indicado(a) como testemunha {t.ordem} do contrato da proposta "
+                                  f"{(t.documento.conteudo.get('proposta') or {}).get('codigo', '')} da ArtSkala.",
+                                  "Confira e assine pelo celular (o link vale 24 horas):", link]))
+        return JsonResponse({"ok": True, "link": link, "qr": svc.qr_svg(link), "nome": t.nome, "ordem": t.ordem,
+                             "whatsapp": f"https://wa.me/{numero}?text={texto}" if numero else f"https://wa.me/?text={texto}"})
+
+
+class DossieView(SuperuserGestaoRequiredMixin, View):
+    """Tudo o que um advogado pediria para cobrar, numa página para imprimir/PDF."""
+    secao_gestao = "assinaturas"
+
+    def get(self, request, pk):
+        from . import testemunhas as tsv
+        documento = get_object_or_404(DocumentoAssinatura.objects.select_related("orcamento", "orcamento__cliente"), pk=pk)
+        o = documento.orcamento
+        ctx = contexto_da_folha(documento, painel=True, request=request)
+        testemunhas = list(documento.testemunhas.all())
+        ctx.update({
+            "o": o, "diario": list(reversed(svc.linhas_do_diario(documento))),
+            "situacao_rotulo": tsv.ROTULOS[tsv.situacao(documento, testemunhas)],
+            "lista_testemunhas": testemunhas, "integro": svc.hash_do_retrato(documento.conteudo) == documento.hash_conteudo,
+            "gerado_em": timezone.localtime(),
+            "outros_contratos": DocumentoAssinatura.objects.filter(orcamento=o).exclude(pk=documento.pk).order_by("criado_em"),
+            "codigo_cliente": tsv.codigo_legivel(documento.codigo_verificacao),
+            "codigos_testemunhas": {t.ordem: tsv.codigo_legivel(t.codigo_verificacao) for t in testemunhas},
+        })
+        return render(request, "gestao/dossie.html", ctx)

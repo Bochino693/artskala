@@ -25,7 +25,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 TIPO = "contrato-comunicacao-visual"
-VERSAO = "2026-11"
+VERSAO = "2026-12"      # 2026-12: com as duas testemunhas (core/testemunhas.py)
 TITULO = "CONTRATO DE PRESTAÇÃO DE SERVIÇOS DE FABRICAÇÃO E INSTALAÇÃO DE COMUNICAÇÃO VISUAL"
 TITULO_CURTO = "Contrato de fabricação e instalação"
 
@@ -168,7 +168,8 @@ PREAMBULO = (
     "contrato de prestação de serviços de fabricação e instalação de comunicação visual, que se regerá pelas "
     "cláusulas seguintes."
 )
-FECHO = "E, por estarem de acordo, as partes assinam este contrato eletronicamente."
+FECHO = ("E, por estarem de acordo, as partes assinam este contrato eletronicamente, juntamente com as duas "
+         "testemunhas abaixo identificadas, que também o assinam eletronicamente.")
 
 
 # ----------------------------------------------------------------------
