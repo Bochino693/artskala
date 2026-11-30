@@ -26,6 +26,12 @@
     {% endif %}
 </div>
 
+{% if orcamento and envio %}
+<div class="acoes-orcamento" style="margin-bottom:20px">
+    {% include "gestao/partes/envio_proposta.html" %}
+</div>
+{% endif %}
+
 {% if not orcamento %}
 <div class="ak-pipeline">{% for etapa in funil %}<a class="cartao-stat" href="?status={{ etapa.chave }}"><div class="rotulo">{{ etapa.nome }}</div><div class="valor">{{ etapa.total }}</div></a>{% endfor %}</div>
 <details class="ak-editor" {% if request.GET.novo %}open{% endif %}><summary>+ Novo orçamento</summary>
@@ -186,7 +192,7 @@
                     <td><strong>{{ item.titulo }}</strong><br><code class="codigo-mini">{{ item|codigo }}</code></td>
                     <td>{% if item.cliente_id and pode.clientes %}<a href="{% url 'gestao_cliente' item.cliente_id %}">{{ item.cliente_nome|default:item.cliente.nome }}</a>{% else %}{{ item.cliente_nome|default:"—" }}{% endif %}</td>
                     <td>{{ item.get_tipo_display }}</td>
-                    <td><span class="selo {% if item.esta_expirado %}EXPIRADO{% else %}{{ item.status }}{% endif %}">{% if item.esta_expirado %}Expirado{% else %}{{ item.get_status_display }}{% endif %}</span></td>
+                    <td><span class="selo {% if item.esta_expirado %}EXPIRADO{% else %}{{ item.status }}{% endif %}">{% if item.esta_expirado %}Expirado{% else %}{{ item.get_status_display }}{% endif %}</span>{% if item.resposta == "AJUSTE" and item.status == "ENVIADO" %} <span class="etiqueta alerta">Ajuste pedido</span>{% endif %}</td>
                     <td>{{ item.data_validade|date:"d/m/Y"|default:"—" }}</td>
                     <td class="num"><strong>{{ item.valor_total|brl }}</strong></td>
                     <td class="col-num"><div class="acoes-linha"><a class="btn btn-secundario btn-mini" href="{% url 'orcamento_detalhe' item.pk %}" data-ficha="{% url 'orcamento_ficha' item.pk %}" data-ficha-titulo="Orçamento #{{ item.pk }}">Abrir</a></div></td>
@@ -441,4 +447,5 @@
 </script>
 <script src="{% static 'gestao/endereco.js' %}?v=20261107"></script>
 <script src="{% static 'gestao/cliente-escolha.js' %}?v=20261130"></script>
+<script src="{% static 'gestao/proposta-envio.js' %}?v=20261130"></script>
 {% endblock %}

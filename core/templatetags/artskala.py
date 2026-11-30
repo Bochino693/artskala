@@ -106,3 +106,17 @@ def get_item(dicionario, chave):
         return dicionario.get(chave, "")
     except AttributeError:
         return ""
+
+
+@register.filter
+def documento_br(valor):
+    """CPF/CNPJ só com números -> com pontos, barra e traço."""
+    from ..validacoes import formatar_documento
+    return formatar_documento(valor)
+
+
+@register.filter
+def documento_mascarado(valor):
+    """CPF/CNPJ com o miolo escondido (páginas abertas pelo link)."""
+    from ..validacoes import mascarar_documento
+    return mascarar_documento(valor)

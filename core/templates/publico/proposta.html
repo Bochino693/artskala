@@ -1,0 +1,116 @@
+{% load static artskala %}<!doctype html>
+<html lang="pt-BR">
+<head>
+{% include "publico/_cabeca.html" %}
+<title>Proposta {{ o|codigo }} · ArtSkala</title>
+</head>
+{% comment %}
+  A PROPOSTA PELO LINK (core/proposta.py). Só o que o cliente precisa ver:
+  itens, valores de venda, condições e a decisão. Nada de custo, margem ou
+  dado interno; o CPF/CNPJ sai mascarado.
+{% endcomment %}
+<body>
+<header class="app-barra">
+  <a class="app-marca" href="/" aria-label="ArtSkala"><img src="{% static 'images/artskala-logo.png' %}" alt="" width="38" height="38"><span><strong>Art<span>Skala</span></strong><small>Proposta {{ o|codigo }}</small></span></a>
+  {% if situacao == "aprovada" %}<span class="app-selo">✓ Aprovada</span>
+  {% elif situacao == "recusada" %}<span class="app-selo vermelho">Recusada</span>
+  {% elif situacao == "vencida" %}<span class="app-selo ambar">Vencida</span>
+  {% elif o.resposta == "AJUSTE" %}<span class="app-selo ambar">Ajuste pedido</span>
+  {% else %}<span class="app-selo ambar">Aguardando você</span>{% endif %}
+</header>
+
+<main class="app-tela">
+  {% if respondido %}
+    <div class="faixa ok entra" role="status"><span class="icone" data-i="✓" aria-hidden="true"></span><span>
+      {% if o.resposta == "APROVOU" %}Proposta aprovada. Obrigado, {{ o.respondido_por }}! A ArtSkala vai entrar em contato para os próximos passos (arte, contrato e agenda de instalação).
+      {% elif o.resposta == "RECUSOU" %}Resposta registrada. Obrigado por avisar, {{ o.respondido_por }}.
+      {% else %}Pedido de ajuste enviado. A ArtSkala vai preparar outra versão e mandar para você.{% endif %}</span></div>
+  {% endif %}
+  {% if erro %}<div class="faixa erro entra" role="alert"><span class="icone" data-i="!" aria-hidden="true"></span><span>{{ erro }}</span></div>{% endif %}
+
+  <section class="cartao entra">
+    <span class="kicker">Proposta comercial · {{ o.criacao|date:"d/m/Y" }}</span>
+    <h1>{{ o.titulo }}</h1>
+    <p class="fraco">Preparada para <strong>{{ o.cliente_nome|default:"você" }}</strong>{% if documento_mascarado %} · {{ documento_mascarado }}{% endif %}</p>
+    <dl class="dados">
+      <div><dt>Total</dt><dd>{{ o.valor_total|brl }}</dd></div>
+      <div><dt>Válida até</dt><dd>{{ o.data_validade|date:"d/m/Y"|default:"A combinar" }}</dd></div>
+      <div><dt>Pagamento</dt><dd>{{ o.get_forma_pagamento_display }}</dd></div>
+      <div><dt>Prazo</dt><dd>{{ o.prazo_execucao|default:"A combinar" }}</dd></div>
+      {% if o.data_prevista_entrega %}<div><dt>Instalação prevista</dt><dd>{{ o.data_prevista_entrega|date:"d/m/Y" }}</dd></div>{% endif %}
+      {% if o.endereco_completo %}<div style="grid-column:1/-1"><dt>Local da instalação</dt><dd>{{ o.endereco_completo }}</dd></div>{% endif %}
+    </dl>
+  </section>
+
+  <section class="cartao entra" aria-label="Itens">
+    <h2>O que está incluído</h2>
+    <table class="itens">
+      <thead><tr><th>Descrição</th><th class="num">Qtd.</th><th class="num">Unitário</th><th class="num">Total</th></tr></thead>
+      <tbody>
+      {% for i in itens %}
+        <tr><td>{{ i.nome_display }}{% if i.data_referencia %}<small>Previsão: {{ i.data_referencia|date:"d/m/Y" }}</small>{% endif %}</td>
+          <td class="num qtd">{{ i.quantidade }} × {{ i.valor_unitario|brl }}</td><td class="num unit">{{ i.valor_unitario|brl }}</td><td class="num subtotal">{{ i.subtotal|brl }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <div class="totais">
+      {% if o.desconto_percentual %}<div><span>Subtotal</span><span>{{ o.valor_bruto|brl }}</span></div>
+      <div><span>Desconto ({{ o.desconto_percentual|pct }})</span><span>−{{ o.valor_desconto|brl }}</span></div>{% endif %}
+      <div class="total"><span>Total</span><strong>{{ o.valor_total|brl }}</strong></div>
+    </div>
+  </section>
+
+  {% if o.observacoes %}
+  <section class="cartao entra"><h2>Condições e observações</h2><p>{{ o.observacoes|linebreaksbr }}</p></section>
+  {% endif %}
+
+  {% if situacao == "decidir" %}
+  <form class="cartao entra nao-imprime" method="post" id="formDecisao" novalidate>
+    {% csrf_token %}
+    <h2>Sua resposta</h2>
+    {% if o.resposta == "AJUSTE" %}<p class="fraco">Você pediu um ajuste em {{ o.respondido_em|date:"d/m/Y" }}. Se esta versão já está boa, pode aprovar.</p>{% endif %}
+    <fieldset class="escolhas{% if erro_campo == 'decisao' %} com-erro{% endif %}" aria-label="Decisão">
+      <label class="escolha aprovar"><input type="radio" name="decisao" value="aprovar" {% if decisao_tentada == "aprovar" or not decisao_tentada %}checked{% endif %}><span>✓ Aprovar<small>Seguir com a proposta</small></span></label>
+      <label class="escolha"><input type="radio" name="decisao" value="ajuste" {% if decisao_tentada == "ajuste" %}checked{% endif %}><span>✎ Pedir ajuste<small>Mudar algo antes</small></span></label>
+      <label class="escolha"><input type="radio" name="decisao" value="recusar" {% if decisao_tentada == "recusar" %}checked{% endif %}><span>✕ Recusar<small>Não seguir agora</small></span></label>
+    </fieldset>
+    <label class="campo{% if erro_campo == 'nome' %} com-erro{% endif %}" data-campo="nome"><span>Seu nome completo</span>
+      <input type="text" name="nome" maxlength="160" autocomplete="name" autocapitalize="words" enterkeyhint="next" value="{{ nome_tentado|default:'' }}" required></label>
+    <label class="campo{% if erro_campo == 'documento' %} com-erro{% endif %}" data-campo="documento" data-so="aprovar"><span>CPF ou CNPJ {% if documento_mascarado %}<small class="fraco">(o da proposta: {{ documento_mascarado }})</small>{% endif %}</span>
+      <input type="text" name="documento" maxlength="18" inputmode="numeric" autocomplete="off" enterkeyhint="next" placeholder="000.000.000-00" value="{{ documento_tentado|default:'' }}"></label>
+    <label class="campo{% if erro_campo == 'mensagem' %} com-erro{% endif %}" data-campo="mensagem" data-so="ajuste recusar"><span data-rotulo-mensagem>O que precisa mudar?</span>
+      <textarea name="mensagem" maxlength="2000" placeholder="Ex.: trocar a cor do letreiro, mudar a medida, outra forma de pagamento…">{{ mensagem_tentada|default:'' }}</textarea></label>
+    <label class="concordo{% if erro_campo == 'concordo' %} com-erro{% endif %}" data-campo="concordo" data-so="aprovar"><input type="checkbox" name="concordo" value="1"><span>Li e aprovo esta proposta: os itens, o valor de {{ o.valor_total|brl }} e as condições acima.</span></label>
+    <button type="submit" class="botao-principal" data-enviar>Enviar resposta</button>
+    <p class="fraco" style="margin:10px 0 0;font-size:12.5px">Ficam registrados seu nome, a data e a hora e o aparelho usado.</p>
+  </form>
+  {% elif situacao == "vencida" %}
+  <section class="cartao entra nao-imprime"><div class="faixa alerta"><span class="icone" data-i="!" aria-hidden="true"></span><span>Esta proposta venceu{% if o.data_validade %} em {{ o.data_validade|date:"d/m/Y" }}{% endif %}. Peça uma versão atualizada à ArtSkala.</span></div></section>
+  {% elif situacao == "aprovada" and not respondido %}
+  <section class="cartao entra"><div class="faixa ok"><span class="icone" data-i="✓" aria-hidden="true"></span><span>Proposta aprovada{% if o.respondido_por %} por {{ o.respondido_por }}{% endif %}{% if o.respondido_em %} em {{ o.respondido_em|date:"d/m/Y" }}{% endif %}. Esta página é só para consulta.</span></div></section>
+  {% elif situacao == "recusada" and not respondido %}
+  <section class="cartao entra"><div class="faixa alerta"><span class="icone" data-i="i" aria-hidden="true"></span><span>Esta proposta foi recusada. Esta página é só para consulta.</span></div></section>
+  {% endif %}
+
+  <div class="acoes nao-imprime">
+    <button type="button" class="botao-secundario" data-imprimir>Imprimir / salvar em PDF</button>
+    <a class="botao-principal verde" href="https://wa.me/{{ whatsapp_empresa }}?text={{ 'Olá! Tenho uma dúvida sobre a proposta '|urlencode }}{{ o|codigo|urlencode }}." target="_blank" rel="noopener noreferrer">Falar com a ArtSkala</a>
+  </div>
+  <p class="rodape-publico">ArtSkala · Comunicação visual · {{ email_contato }}</p>
+</main>
+
+<div class="folha-sobe" id="folhaConfirmar" role="dialog" aria-modal="true" aria-labelledby="confirmarTitulo" hidden>
+  <div class="folha-sobe-fundo" data-fechar></div>
+  <div class="folha-sobe-caixa">
+    <span class="folha-sobe-alca" aria-hidden="true"></span>
+    <h2 id="confirmarTitulo">Confirmar?</h2>
+    <p class="fraco" id="confirmarTexto"></p>
+    <button type="button" class="botao-principal" id="confirmarOk">Confirmar</button>
+    <button type="button" class="botao-secundario" data-fechar>Voltar e revisar</button>
+  </div>
+</div>
+<div class="avisos-app" id="avisosApp" aria-live="polite"></div>
+<script src="{% static 'site/publico.js' %}?v=20261130" defer></script>
+<script src="{% static 'site/proposta.js' %}?v=20261130" defer></script>
+</body>
+</html>

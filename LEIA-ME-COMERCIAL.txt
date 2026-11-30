@@ -50,5 +50,33 @@ CAMPOS ESTILO APP (todas as telas da gestão)
 - No celular, os itens do orçamento agora aparecem (antes sumiam); a
   tabela rola para o lado.
 
+========================================================================
+2. PROPOSTA PELO LINK (tela do orçamento > "Proposta para o cliente")
+========================================================================
+- Abra o orçamento. No quadro "Proposta para o cliente":
+    WhatsApp     abre a conversa com o celular do cliente e a mensagem
+                 pronta com o link (sem celular, você escolhe o contato);
+    E-mail       abre o seu e-mail com assunto e texto prontos;
+    Copiar link  copia o endereço para colar onde quiser.
+  Qualquer um dos três marca a proposta como ENVIADA (se era rascunho).
+- O cliente abre o link no celular, sem login, e vê os itens, o total, a
+  validade, o pagamento, o prazo, o local e as observações. NÃO aparece
+  custo, margem, lucro nem nada interno; o CPF/CNPJ sai mascarado. Ele pode
+  imprimir/salvar em PDF e falar com a ArtSkala pelo WhatsApp.
+- A resposta do cliente:
+    Aprovar       nome completo + CPF/CNPJ (tem de ser o da proposta, se a
+                  proposta tiver um) + "Li e aprovo": o orçamento vira
+                  APROVADO;
+    Pedir ajuste  diz o que mudar: continua Enviado, com a etiqueta
+                  "Ajuste pedido" na lista e a mensagem no orçamento;
+    Recusar       com o motivo, se quiser: vira RECUSADO.
+  Fica gravado quem respondeu, quando, o IP e o aparelho.
+- Proposta VENCIDA (passou do "Válido até") não sai: o quadro pede para
+  atualizar a validade e o link mostra "venceu", sem botões.
+- Proposta APROVADA (ou recusada) pode ser mandada de novo SÓ PARA
+  CONSULTA: o link abre sem os botões de decidir e o status não muda.
+- O link é um código aleatório de 32 letras e números: não dá para chegar
+  numa proposta chutando outra. Rascunho não abre para ninguém.
+
 VERIFICAÇÃO
 python manage.py test core

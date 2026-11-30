@@ -518,6 +518,24 @@ class Orcamento(Prime):
 
     observacoes = models.TextField(blank=True, default="")
 
+    # A PROPOSTA PELO LINK (core/proposta.py): o cliente abre sem login em
+    # /proposta/<token>/ e aprova, recusa ou pede ajuste. O token é aleatório
+    # (190 bits, só letras e números) e não tem relação com o número.
+    RESPOSTAS = (
+        ("APROVOU", "Aprovou"),
+        ("RECUSOU", "Recusou"),
+        ("AJUSTE", "Pediu ajuste"),
+    )
+    token_publico = models.CharField(max_length=40, unique=True, null=True, blank=True, editable=False)
+    enviado_em = models.DateTimeField("Proposta enviada em", null=True, blank=True)
+    resposta = models.CharField(max_length=10, choices=RESPOSTAS, blank=True, default="")
+    respondido_em = models.DateTimeField(null=True, blank=True)
+    respondido_por = models.CharField("Respondido por", max_length=160, blank=True, default="")
+    resposta_documento = models.CharField(max_length=14, blank=True, default="")
+    resposta_mensagem = models.TextField(blank=True, default="")
+    resposta_ip = models.GenericIPAddressField(null=True, blank=True)
+    resposta_navegador = models.CharField(max_length=400, blank=True, default="")
+
     class Meta:
         verbose_name = "Orçamento"
         verbose_name_plural = "Orçamentos"

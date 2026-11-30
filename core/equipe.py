@@ -32,6 +32,7 @@ ACESSO = {
     "fotos": {"gestao", "vendas", "producao"},
     # Comercial (clientes, contrato, assinaturas): só a função Gestão (superusuário).
     "clientes": set(),
+    "propostas": set(),
 }
 
 

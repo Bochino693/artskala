@@ -1323,8 +1323,16 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
             escolhido = Cliente.objects.filter(pk=int(request.GET["cliente"]), ativo=True).first()
             cliente_inicial = dados_para_orcamento(escolhido) if escolhido else None
 
+        envio = None
+        if orcamento:
+            from .equipe import pode
+            if pode(request.user, "propostas"):
+                from .proposta import links_de_envio
+                envio = links_de_envio(request, orcamento)
+
         ctx = {
             "orcamento": orcamento,
+            "envio": envio,
             "cliente_inicial": cliente_inicial,
             "orcamentos": orcamentos,
             "linhas_orcamentos": linhas_orcamentos,

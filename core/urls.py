@@ -39,6 +39,7 @@ from .views_instagram import GestaoInstagramView, sincronizar_instagram
 from .views_midia import GestaoFotosView, espelhar_midia_cron, midia_banco
 from .views_interno import LoginEquipeView, SairEquipeView
 from .views_clientes import ClienteDetalheView, ClientesBuscaView, ClientesView
+from .views_proposta import PropostaPublicaView, RegistrarEnvioView
 from .views_gestao import (
     BuscaRapidaView,
     ClienteFichaView,
@@ -90,6 +91,9 @@ urlpatterns = [
 
     path("pendings/", PendingOrdersView.as_view(), name="pendings"),
 
+    # A proposta que o cliente abre pelo link, sem login (core/proposta.py).
+    path("proposta/<str:token>/", PropostaPublicaView.as_view(), name="proposta_publica"),
+
 
 ]
 
@@ -124,6 +128,7 @@ ROTAS_INTERNAS = [
     ("orcamentos/", OrcamentoView.as_view(), "orcamentos"),
     ("orcamentos/<int:pk>/", OrcamentoView.as_view(), "orcamento_detalhe"),
     ("orcamentos/<int:pk>/imprimir/", PropostaImpressaoView.as_view(), "proposta_impressao"),
+    ("orcamentos/<int:pk>/enviar/", RegistrarEnvioView.as_view(), "proposta_enviar"),
     ("perfil/", GestaoPerfilView.as_view(), "gestao_perfil"),
     # Clientes do comercial (core/views_clientes.py)
     ("clientes/", ClientesView.as_view(), "gestao_clientes"),
