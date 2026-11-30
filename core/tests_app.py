@@ -75,8 +75,8 @@ class JanelaClienteTests(TestCase):
 
     def test_so_gestao(self):
         from .equipe import definir_funcao
-        vendas = get_user_model().objects.create_user("vendas", password="senha-forte-123")
-        definir_funcao(vendas, "vendas")
+        vendas = get_user_model().objects.create_user("producao", password="senha-forte-123")
+        definir_funcao(vendas, "producao")
         self.client.force_login(vendas)
         self.assertEqual(self.client.get("/interno/clientes/novo/", **self.janela).status_code, 302)
         self.assertEqual(self.client.post("/interno/clientes/novo/", {"nome": "X"}, **self.janela).status_code, 302)

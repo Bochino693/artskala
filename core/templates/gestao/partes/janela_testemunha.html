@@ -14,7 +14,7 @@
         <div class="campo"><label for="tt-cpf">CPF</label><input type="text" id="tt-cpf" name="cpf" data-campo="documento" maxlength="14" value="{{ dados.cpf|default:'' }}" placeholder="000.000.000-00"></div>
         <div class="campo"><label for="tt-tel">Celular / WhatsApp</label><input type="tel" id="tt-tel" name="telefone" maxlength="16" value="{{ dados.telefone|default:'' }}" placeholder="(11) 99999-9999"></div>
     </div>
-    <label class="check-linha"><input type="checkbox" name="guardar" value="1"> Guardar como testemunha habitual</label>
+    {% if pode.dados_contrato %}<label class="check-linha"><input type="checkbox" name="guardar" value="1"> Guardar como testemunha habitual</label>{% endif %}
     <p class="texto-fraco" style="font-size:12.5px">A testemunha não pode ser o cliente nem o representante da ArtSkala; as duas têm de ser pessoas diferentes. Cada uma assina pelo próprio link de 24 h, no próprio celular, depois que o cliente assinar.</p>
     <div class="acoes-janela">
         <button type="button" class="btn btn-secundario" data-janela-fechar>Cancelar</button>

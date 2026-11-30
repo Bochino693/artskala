@@ -11,7 +11,7 @@
     {% elif cartao.situacao == "gerar" %}
         {% if cartao.pendencias %}
         <div class="aviso-faixa alerta" role="status"><strong>O contrato ainda não sai:</strong><ul>{% for p in cartao.pendencias %}<li>{{ p }}</li>{% endfor %}</ul>
-            {% if cartao.faltando_empresa %}<a class="btn btn-secundario btn-mini" style="margin-top:6px" href="{% url 'gestao_dados_contrato' %}">Preencher Dados do contrato</a>{% endif %}</div>
+            {% if cartao.faltando_empresa %}{% if pode.dados_contrato %}<a class="btn btn-secundario btn-mini" style="margin-top:6px" href="{% url 'gestao_dados_contrato' %}">Preencher Dados do contrato</a>{% else %}<p style="margin:6px 0 0">Peça a quem tem a função Gestão para preencher os Dados do contrato.</p>{% endif %}{% endif %}</div>
         {% else %}
         <p>Gera o contrato com os itens, o valor, o pagamento e o prazo desta proposta e as cláusulas padrão. O contrato fica congelado (com código de integridade): mudar o orçamento depois não muda o que o cliente assina.</p>
         <form method="post" action="{% url 'contrato_gerar' orcamento.pk %}" data-sem-aviso data-janela-normal data-confirmar="O contrato é congelado com os dados de agora. Confira itens, valor, pagamento, prazo e os dados do cliente antes." data-confirmar-titulo="Gerar o contrato?" data-confirmar-ok="Gerar contrato" data-confirmar-perigo="nao">

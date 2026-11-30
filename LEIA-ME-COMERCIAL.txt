@@ -153,10 +153,19 @@ DIÁRIO DE BORDO
 - Em cada contrato: gerado/refeito, links gerados, quando o cliente abriu
   (e o aparelho), envios recusados e a assinatura.
 
-QUEM ACESSA
-- Clientes, envio da proposta, contrato, Assinaturas e Dados do contrato:
-  só a função Gestão (superusuário). Vendas e Produção continuam abrindo o
-  orçamento, sem esses quadros.
+QUEM ACESSA (decidido pelo dono em 30/11/2026)
+- Função GESTÃO (superusuário): tudo.
+- Função VENDAS: tela Clientes (ver, cadastrar, editar), enviar a
+  proposta, o cartão do contrato no orçamento (gerar, gerar de novo, links
+  do cliente e das testemunhas, indicar testemunhas, via, dossiê) e a tela
+  Assinaturas. Escolhe das testemunhas habituais, mas não mexe na lista.
+- SÓ A GESTÃO: Dados do contrato (empresa, foro, representante, números
+  das cláusulas), a assinatura do representante, a lista de testemunhas
+  habituais e EXCLUIR orçamento (a lixeira some para os outros e o
+  servidor recusa).
+- Função PRODUÇÃO: continua sem clientes, proposta e contrato.
+- O cartão "Clientes" do painel conta o cadastro de Clientes do comercial
+  (e mostra à parte quantas contas há na loja do site).
 
 ========================================================================
 4. TESTEMUNHAS, "VERIFICAR DOCUMENTO" E O DOSSIÊ PARA COBRAR

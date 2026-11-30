@@ -58,7 +58,7 @@
     <div class="cartao-stat azul">
         <div class="rotulo">Clientes</div>
         <div class="valor">{{ kpis.clientes|numero_br }}</div>
-        <div class="apoio">{{ kpis.clientes_mes }} novo{{ kpis.clientes_mes|pluralize }} este mês · <a href="{% url 'gestao_equipe' %}?aba=clientes">ver</a></div>
+        <div class="apoio">{{ kpis.clientes_mes }} novo{{ kpis.clientes_mes|pluralize }} este mês{% if pode.clientes %} · <a href="{% url 'gestao_clientes' %}">ver</a>{% endif %} · {{ kpis.contas_site }} conta{{ kpis.contas_site|pluralize }} no site</div>
     </div>
 </div>
 

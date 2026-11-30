@@ -8,7 +8,7 @@
         <h1 class="titulo-pagina">Assinaturas</h1>
         <div class="subtitulo-pagina">Os contratos gerados dos orçamentos aprovados: quem já assinou, quem falta e os suspensos. O link de assinatura sai do cartão do contrato, na tela do orçamento.</div>
     </div>
-    <div class="acoes-linha"><a class="btn btn-secundario" href="{% url 'gestao_dados_contrato' %}">Dados do contrato</a></div>
+    {% if pode.dados_contrato %}<div class="acoes-linha"><a class="btn btn-secundario" href="{% url 'gestao_dados_contrato' %}">Dados do contrato</a></div>{% endif %}
 </div>
 
 <div class="busca-linha">

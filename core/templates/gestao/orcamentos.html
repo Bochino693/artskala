@@ -20,7 +20,7 @@
         <span class="selo {% if orcamento.esta_expirado %}EXPIRADO{% else %}{{ orcamento.status }}{% endif %}" data-selo-status>{% if orcamento.esta_expirado %}Expirado{% else %}{{ orcamento.get_status_display }}{% endif %}</span>
         <button type="button" class="btn btn-secundario" data-janela-local="#folha-status" data-janela-titulo="Status do orçamento">{% icone "sliders" %}Status</button>
         <a class="btn btn-secundario" href="{% url 'proposta_impressao' orcamento.pk %}">{% icone "printer" %}Imprimir / PDF</a>
-        <button type="button" class="btn btn-perigo btn-so-icone" id="btn-excluir" aria-label="Excluir orçamento" title="Excluir">{% icone "trash3" %}</button>
+        {% if pode.excluir %}<button type="button" class="btn btn-perigo btn-so-icone" id="btn-excluir" aria-label="Excluir orçamento" title="Excluir">{% icone "trash3" %}</button>{% endif %}
     </div>
     <template id="folha-status">
         <p class="texto-fraco" style="margin:0 0 12px">Toque no novo status. O cliente que aprova ou recusa pelo link muda o status sozinho.</p>

@@ -210,7 +210,7 @@ class DadosContratoForm(forms.ModelForm):
 
 
 class DadosContratoView(SuperuserGestaoRequiredMixin, View):
-    secao_gestao = "assinaturas"
+    secao_gestao = "dados_contrato"
     template_name = "gestao/dados_contrato.html"
 
     def _ctx(self, dados, form):
@@ -263,7 +263,7 @@ class DadosContratoView(SuperuserGestaoRequiredMixin, View):
 
 class AssinaturaRepresentanteView(SuperuserGestaoRequiredMixin, View):
     """POST acao=previa (trata e devolve a imagem, sem gravar), salvar ou remover (JSON)."""
-    secao_gestao = "assinaturas"
+    secao_gestao = "dados_contrato"
 
     def post(self, request):
         acao = request.POST.get("acao", "")
@@ -323,7 +323,8 @@ class TestemunhaJanelaView(SuperuserGestaoRequiredMixin, View):
                 return self._render(request, documento, ordem, erro=str(erro), dados=dados, status=400)
             messages.error(request, str(erro))
             return redirect(reverse("orcamento_detalhe", args=[documento.orcamento_id]) + "#contrato")
-        if request.POST.get("guardar") == "1" and not habitual:
+        from .equipe import pode
+        if request.POST.get("guardar") == "1" and not habitual and pode(request.user, "dados_contrato"):
             TestemunhaHabitual.objects.get_or_create(cpf=somente_digitos(dados["cpf"]),
                                                      defaults={"nome": dados["nome"], "telefone": somente_digitos(dados["telefone"])})
         msg = f"Testemunha {ordem} indicada."

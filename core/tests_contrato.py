@@ -300,11 +300,12 @@ class TelasTests(BaseContrato):
         self.assertContains(self.client.get("/interno/assinaturas/?situacao=suspenso"), "Letreiro iluminado")
 
     def test_so_superusuario(self):
+        """Produção não abre nada do contrato; Vendas abre, mas não os Dados do contrato (ver tests_vendas)."""
         doc = self.gerar()
         from .equipe import definir_funcao
-        vendas = get_user_model().objects.create_user("vendas", password="senha-forte-123")
-        definir_funcao(vendas, "vendas")
-        self.client.force_login(vendas)
+        producao = get_user_model().objects.create_user("producao", password="senha-forte-123")
+        definir_funcao(producao, "producao")
+        self.client.force_login(producao)
         for url in ("/interno/assinaturas/", "/interno/dados-do-contrato/", f"/interno/contratos/{doc.pk}/"):
             self.assertEqual(self.client.get(url).status_code, 302, url)
         self.assertEqual(self.client.post(f"/interno/contratos/{doc.pk}/link/").status_code, 302)

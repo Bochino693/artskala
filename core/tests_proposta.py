@@ -137,8 +137,8 @@ class PropostaTests(TestCase):
 
     def test_envio_so_para_superusuario(self):
         from .equipe import definir_funcao
-        vendas = get_user_model().objects.create_user("vendas", password="senha-forte-123")
-        definir_funcao(vendas, "vendas")
+        vendas = get_user_model().objects.create_user("producao", password="senha-forte-123")
+        definir_funcao(vendas, "producao")
         self.client.force_login(vendas)
         self.assertEqual(self.client.post(f"/interno/orcamentos/{self.o.pk}/enviar/").status_code, 302)
         self.assertNotContains(self.client.get(f"/interno/orcamentos/{self.o.pk}/"), "data-enviar-canal")

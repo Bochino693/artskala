@@ -1445,6 +1445,9 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
         )
 
     def delete(self, request, pk):
+        from .equipe import pode
+        if not pode(request.user, "excluir"):        # excluir é só da função Gestão
+            return JsonResponse({"success": False, "erro": "Só a Gestão exclui orçamentos."}, status=403)
         orcamento = get_object_or_404(
             Orcamento,
             pk=pk,
