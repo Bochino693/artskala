@@ -40,9 +40,10 @@ from .views_midia import GestaoFotosView, espelhar_midia_cron, midia_banco
 from .views_interno import LoginEquipeView, SairEquipeView
 from .views_clientes import ClienteDetalheView, ClienteJanelaView, ClientesBuscaView, ClientesView
 from .views_proposta import PropostaPublicaView, RegistrarEnvioView
-from .views_assinatura import assinar_contrato, contrato_assinado
+from .views_assinatura import assinar_como_testemunha, assinar_contrato, contrato_assinado, verificar_documento
 from .views_contrato import (AssinaturaRepresentanteView, AssinaturasView, ContratoViaView, DadosContratoView,
-                             GerarContratoView, LinkAssinaturaView)
+                             DossieView, GerarContratoView, LinkAssinaturaView, LinkTestemunhaView,
+                             TestemunhaJanelaView)
 from .views_gestao import (
     BuscaRapidaView,
     ClienteFichaView,
@@ -99,6 +100,10 @@ urlpatterns = [
     # O contrato que o cliente assina no celular (link de 24 h) e a via dele.
     path("contrato/assinar/<str:token>/", assinar_contrato, name="assinar_contrato"),
     path("contrato/assinado/<uuid:codigo>/", contrato_assinado, name="contrato_assinado"),
+    path("contrato/testemunha/<str:token>/", assinar_como_testemunha, name="contrato_testemunha"),
+    # Verificar documento: o código (ou o QR) impresso na via do contrato
+    path("verificar/", verificar_documento, name="verificar_documento"),
+    path("verificar/<str:codigo>/", verificar_documento, name="verificar_documento_codigo"),
 
 
 ]
@@ -138,6 +143,9 @@ ROTAS_INTERNAS = [
     ("orcamentos/<int:pk>/contrato/", GerarContratoView.as_view(), "contrato_gerar"),
     ("contratos/<int:pk>/", ContratoViaView.as_view(), "contrato_via"),
     ("contratos/<int:pk>/link/", LinkAssinaturaView.as_view(), "contrato_link"),
+    ("contratos/<int:pk>/dossie/", DossieView.as_view(), "contrato_dossie"),
+    ("contratos/<int:pk>/testemunha/<int:ordem>/", TestemunhaJanelaView.as_view(), "contrato_testemunha_indicar"),
+    ("testemunhas/<int:pk>/link/", LinkTestemunhaView.as_view(), "testemunha_link"),
     ("assinaturas/", AssinaturasView.as_view(), "gestao_assinaturas"),
     ("dados-do-contrato/", DadosContratoView.as_view(), "gestao_dados_contrato"),
     ("dados-do-contrato/assinatura/", AssinaturaRepresentanteView.as_view(), "gestao_assinatura_representante"),

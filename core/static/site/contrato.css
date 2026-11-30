@@ -43,6 +43,9 @@
 .ct-auditoria dt { color: #667389; font-weight: 700; }
 .ct-auditoria dd { margin: 0; overflow-wrap: anywhere; }
 .ct-auditoria .hash { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 10.5px; }
+.ct-testemunhas { margin-top: 18px; }
+.ct-verificar { display: flex; gap: 12px; align-items: center; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd3e0; }
+.ct-verificar-qr svg { display: block; width: 84px; height: 84px; }
 .ct-rodape { display: flex; justify-content: space-between; gap: 10px; margin-top: 16px; padding-top: 8px; border-top: 1px solid #e3e7ef; color: #98a2b3; font-size: 10.5px; flex-wrap: wrap; }
 @media (max-width: 640px) {
     .contrato { padding: 18px 14px; font-size: 14px; border-radius: 12px; }

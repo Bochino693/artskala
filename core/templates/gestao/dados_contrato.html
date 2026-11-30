@@ -38,6 +38,7 @@
         <div class="campo" style="grid-column: span 2;"><label for="representante_nome">Nome do representante</label><input type="text" id="representante_nome" name="representante_nome" maxlength="160" autocapitalize="words" value="{{ form.representante_nome.value|default:'' }}"></div>
         <div class="campo"><label for="representante_rg">RG</label><input type="text" id="representante_rg" name="representante_rg" maxlength="30" value="{{ form.representante_rg.value|default:'' }}"></div>
     </div>
+    <div class="campo {% if form.representante_cpf.errors %}com-erro{% endif %}"><label for="representante_cpf">CPF do representante <span class="texto-fraco">(opcional; não sai no contrato, só confere que ele não vire testemunha)</span></label><input type="text" id="representante_cpf" name="representante_cpf" data-campo="documento" maxlength="14" value="{{ form.representante_cpf.value|default:'' }}"></div>
     <div class="campo"><label for="representante_endereco">Endereço do representante <span class="texto-fraco">(opcional; sai no preâmbulo)</span></label><input type="text" id="representante_endereco" name="representante_endereco" maxlength="240" value="{{ form.representante_endereco.value|default:'' }}"></div>
     <h2 class="painel-titulo" style="margin-top:8px">Números das cláusulas</h2>
     <div class="linha-campos">
@@ -68,6 +69,19 @@
         <button type="button" class="btn btn-secundario" data-cancelar>Cancelar</button>
     </div>
     {% if assinatura %}<p class="texto-fraco" style="font-size:12px;margin:8px 0 0">Enviada em {{ assinatura.criado_em|date:"d/m/Y H:i" }}.</p>{% endif %}
+</section>
+<section class="painel" id="testemunhas-habituais">
+    <h2 class="painel-titulo">{% icone "people" %} Testemunhas habituais</h2>
+    <p class="texto-fraco" style="font-size:13px;margin:0 0 10px">Quem costuma assinar como testemunha (por exemplo, alguém da equipe). Aparecem para escolher no cartão do contrato.</p>
+    {% if habituais %}<ul class="lista-simples" style="margin-bottom:10px">{% for h in habituais %}<li><div><span><strong>{{ h.nome }}</strong><small>{{ h.cpf|documento_br }}{% if h.telefone %} · {{ h.telefone }}{% endif %}</small></span>
+        <form method="post" data-sem-aviso data-confirmar="{{ h.nome }} sai da lista (os contratos já assinados não mudam)." data-confirmar-titulo="Tirar da lista?" data-confirmar-ok="Tirar">{% csrf_token %}<input type="hidden" name="acao" value="testemunha_remover"><input type="hidden" name="pk" value="{{ h.pk }}"><button type="submit" class="btn btn-secundario btn-mini btn-so-icone" aria-label="Tirar {{ h.nome }} da lista">{% icone "trash3" %}</button></form></div></li>{% endfor %}</ul>{% endif %}
+    <form method="post" data-sem-aviso>
+        {% csrf_token %}<input type="hidden" name="acao" value="testemunha_nova">
+        <div class="campo"><label for="th-nome">Nome completo</label><input type="text" id="th-nome" name="nome" maxlength="160" required autocapitalize="words"></div>
+        <div class="linha-campos"><div class="campo"><label for="th-cpf">CPF</label><input type="text" id="th-cpf" name="cpf" data-campo="documento" required></div>
+        <div class="campo"><label for="th-tel">Celular</label><input type="tel" id="th-tel" name="telefone"></div></div>
+        <button type="submit" class="btn btn-secundario">{% icone "person-plus" %}Adicionar</button>
+    </form>
 </section>
 </div>
 </div>

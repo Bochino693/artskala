@@ -830,6 +830,8 @@ class DadosContrato(models.Model):
     uf_foro = models.CharField("UF do foro", max_length=2, blank=True, default="")
     representante_nome = models.CharField("Nome do representante", max_length=160, blank=True, default="")
     representante_rg = models.CharField("RG do representante", max_length=30, blank=True, default="")
+    representante_cpf = models.CharField("CPF do representante", max_length=11, blank=True, default="",
+                                         help_text="Opcional. Só para conferir que a testemunha não é o representante.")
     representante_endereco = models.CharField("Endereço do representante", max_length=240, blank=True, default="")
     garantia_meses = models.PositiveSmallIntegerField("Garantia (meses)", default=12)
     multa_percentual = models.PositiveSmallIntegerField("Multa por desistência (%)", default=20)
@@ -917,6 +919,8 @@ class DocumentoAssinatura(models.Model):
     assinatura_ip = models.GenericIPAddressField(null=True, blank=True)
     assinatura_navegador = models.CharField(max_length=400, blank=True, default="")
     hash_assinado = models.CharField(max_length=64, blank=True, default="")
+    #: código curto para conferir a via em /verificar/ (gerado quando o cliente assina)
+    codigo_verificacao = models.CharField(max_length=16, blank=True, default="", db_index=True)
 
     class Meta:
         verbose_name = "Contrato para assinatura"
@@ -939,3 +943,65 @@ class DocumentoAssinatura(models.Model):
     @property
     def aguardando(self):
         return self.situacao == self.Situacao.AGUARDANDO
+
+
+# ======================================================================
+# TESTEMUNHAS DO CONTRATO (core/testemunhas.py)
+# ======================================================================
+
+class TestemunhaHabitual(models.Model):
+    """Quem costuma assinar como testemunha (gente da equipe, por exemplo).
+    É só um atalho para preencher a testemunha do contrato."""
+
+    nome = models.CharField(max_length=160)
+    cpf = models.CharField("CPF", max_length=11)
+    telefone = models.CharField(max_length=13, blank=True, default="")
+    ativo = models.BooleanField(default=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Testemunha habitual"
+        verbose_name_plural = "Testemunhas habituais"
+        ordering = ["nome"]
+
+    def __str__(self):
+        return self.nome
+
+
+class AssinaturaTestemunha(models.Model):
+    """Uma das duas testemunhas de um contrato e a assinatura dela (pelo
+    próprio link de 24 h, depois que o cliente assinou)."""
+
+    class Situacao(models.TextChoices):
+        AGUARDANDO = "aguardando", "Aguardando assinatura"
+        ASSINADO = "assinado", "Assinado"
+
+    documento = models.ForeignKey(DocumentoAssinatura, on_delete=models.PROTECT, related_name="testemunhas")
+    ordem = models.PositiveSmallIntegerField(choices=((1, "Testemunha 1"), (2, "Testemunha 2")))
+    nome = models.CharField(max_length=160)
+    cpf = models.CharField("CPF", max_length=11)
+    telefone = models.CharField(max_length=13, blank=True, default="")
+    situacao = models.CharField(max_length=12, choices=Situacao.choices, default=Situacao.AGUARDANDO)
+    indicada_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    criado_em = models.DateTimeField(auto_now_add=True)
+    links_gerados = models.PositiveIntegerField(default=0)
+    aberto_em = models.DateTimeField(null=True, blank=True)
+    assinado_em = models.DateTimeField(null=True, blank=True)
+    assinatura_png = models.BinaryField(null=True, blank=True)
+    assinatura_ip = models.GenericIPAddressField(null=True, blank=True)
+    assinatura_navegador = models.CharField(max_length=400, blank=True, default="")
+    hash_assinado = models.CharField(max_length=64, blank=True, default="")
+    codigo_verificacao = models.CharField(max_length=16, blank=True, default="", db_index=True)
+
+    class Meta:
+        verbose_name = "Testemunha do contrato"
+        verbose_name_plural = "Testemunhas dos contratos"
+        ordering = ["documento_id", "ordem"]
+        constraints = [models.UniqueConstraint(fields=["documento", "ordem"], name="uma_testemunha_por_posicao")]
+
+    def __str__(self):
+        return f"{self.get_ordem_display()} · {self.nome}"
+
+    @property
+    def assinado(self):
+        return self.situacao == self.Situacao.ASSINADO

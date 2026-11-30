@@ -56,7 +56,7 @@
                 {% for d in assinaturas %}
                 <li><a href="{% url 'contrato_via' d.pk %}">
                     <span><strong>Contrato {{ d.orcamento|codigo }}</strong><small>Gerado em {{ d.criado_em|date:"d/m/Y" }}{% if d.assinado_em %} · assinado em {{ d.assinado_em|date:"d/m/Y" }}{% endif %}</small></span>
-                    <span class="direita"><span class="etiqueta {% if d.situacao == 'assinado' %}ok{% else %}alerta{% endif %}">{{ d.get_situacao_display }}</span></span>
+                    <span class="direita"><span class="etiqueta {% if 'Completo' in d.rotulo_testemunhas or 'sem testemunhas' in d.rotulo_testemunhas %}ok{% else %}alerta{% endif %}">{{ d.rotulo_testemunhas }}</span></span>
                 </a></li>
                 {% endfor %}
             </ul>

@@ -93,6 +93,21 @@
         {% endif %}
       </div>
     </div>
+    {% if testemunhas.exige %}
+    <div class="ct-assinaturas ct-testemunhas">
+      {% for item in testemunhas.lista %}
+      <div class="ct-assina">
+        <span class="ct-assina-linha">{% if item.img %}<img src="{{ item.img }}" alt="Assinatura de {{ item.t.nome }}">{% endif %}</span>
+        <strong>TESTEMUNHA {{ item.ordem }}</strong>
+        {% if item.t %}<span>{{ item.t.nome }} · CPF {{ item.cpf }}</span>
+          <span class="ct-eletronica">{% if item.t.assinado %}Assinado eletronicamente em {{ item.t.assinado_em|date:"d/m/Y \à\s H:i" }}{% else %}Aguardando a assinatura{% endif %}</span>
+        {% else %}<span class="ct-campo">Nome:</span><span class="ct-campo">CPF:</span>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% elif documento.assinado %}
+    <p class="ct-eletronica" style="text-align:center;margin-top:12px">Contrato gerado antes das testemunhas: assinado sem testemunhas.</p>
+    {% endif %}
   </section>
 
   {% if documento.assinado %}
@@ -108,7 +123,16 @@
       <div><dt>Links gerados</dt><dd>{{ documento.links_gerados }} (cada um válido por {{ prazo_do_link }})</dd></div>
       <div class="largo"><dt>SHA-256 do documento</dt><dd class="hash">{{ documento.hash_conteudo }}</dd></div>
       <div class="largo"><dt>SHA-256 conferido na assinatura</dt><dd class="hash">{{ documento.hash_assinado }}</dd></div>
+      {% for item in testemunhas.lista %}{% if item.t.assinado %}
+      <div class="largo"><dt>Testemunha {{ item.ordem }}</dt><dd>{{ item.t.nome }} · CPF {{ item.cpf }} · {{ item.t.assinado_em|date:"d/m/Y H:i:s O" }} · IP {{ item.t.assinatura_ip|default:"não informado" }} · {{ item.t.assinatura_navegador|truncatechars:120 }} · SHA-256 conferido {{ item.t.hash_assinado|slice:":16" }}…</dd></div>
+      {% endif %}{% endfor %}
     </dl>
+    {% if verificar_codigo %}
+    <div class="ct-verificar">
+      <span class="ct-verificar-qr">{{ verificar_qr|safe }}</span>
+      <span><strong>Verificar este documento</strong> Código <b>{{ verificar_codigo }}</b><br><small>{{ verificar_url }}</small><br><small>Confere se esta via é autêntica e não foi alterada.</small></span>
+    </div>
+    {% endif %}
   </section>
   {% endif %}
 

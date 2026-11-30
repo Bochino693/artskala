@@ -158,5 +158,64 @@ QUEM ACESSA
   só a função Gestão (superusuário). Vendas e Produção continuam abrindo o
   orçamento, sem esses quadros.
 
+========================================================================
+4. TESTEMUNHAS, "VERIFICAR DOCUMENTO" E O DOSSIÊ PARA COBRAR
+========================================================================
+O objetivo do dono: reduzir calote e fraude e ter o que levar ao advogado
+para cobrar. A força de "título executivo extrajudicial" (CPC, art. 784,
+III) de um contrato ASSINADO ELETRONICAMENTE com testemunhas é assunto para
+o advogado confirmar: o sistema guarda as provas, não dá parecer jurídico.
+
+TESTEMUNHAS (contratos gerados de agora em diante: modelo 2026-12)
+- No cartão "Contrato e assinatura" do orçamento, bloco "Testemunhas":
+  "Indicar" a testemunha 1 e a 2 (nome completo, CPF, celular). Dá para
+  escolher das "testemunhas habituais" (cadastro em Dados do contrato, ou
+  marcando "Guardar como testemunha habitual").
+- Conferências: CPF válido; as duas pessoas diferentes; nenhuma pode ser
+  o cliente (CPF/CNPJ ou nome do contrato) nem o representante da
+  ArtSkala (nome; e o CPF, se você cadastrar o CPF do representante em
+  Dados do contrato, campo opcional que não sai no contrato).
+- Depois que o CLIENTE assina, cada testemunha recebe o PRÓPRIO link de 24
+  horas ("Link 24 h": QR + WhatsApp) e assina no próprio celular, com nome
+  e CPF conferidos com os indicados, a declaração e o traço. Fica o
+  registro de cada uma (data e hora com fuso, IP, aparelho, hash).
+  Escolhi um link por pessoa (e não as duas no aparelho do cliente) porque
+  assinaturas em aparelhos separados provam melhor que cada pessoa assinou.
+- Trocar uma testemunha que ainda não assinou faz o link antigo dela
+  parar de valer. Quem já assinou não se troca.
+- Situação do contrato: "Aguardando o cliente" -> "Assinado pelo cliente ·
+  faltam testemunhas" -> "Completo (cliente + 2 testemunhas)". A tela
+  Assinaturas tem os filtros "Completos" e "Faltam testemunhas"; a ficha
+  do cliente mostra a mesma situação.
+- O texto do contrato novo diz que ele é assinado "juntamente com as duas
+  testemunhas" e a folha tem o bloco TESTEMUNHA 1 / TESTEMUNHA 2.
+- Contratos gerados ANTES disso continuam valendo como estão e aparecem
+  como "Assinado (sem testemunhas)". Nenhuma assinatura é inventada. Para
+  ter testemunhas num deles, só gerando o contrato de novo (antes do
+  cliente assinar).
+
+VERIFICAR DOCUMENTO (público): artskala.com.br/verificar/
+- Cada assinatura ganha um código (AK-XXXX-XXXX). A via impressa traz o
+  código e um QR Code. A página confirma que o documento é autêntico e não
+  foi alterado (recalcula o SHA-256), e mostra a situação, o código de
+  integridade e as assinaturas com os nomes abreviados ("Maria E. S.") e a
+  data. Nada de CPF, valores ou endereço.
+
+DOSSIÊ DO CONTRATO (interno: botão "Dossiê do contrato" no cartão e na
+tela Assinaturas), para imprimir ou salvar em PDF:
+  resumo (partes, valor, pagamento, prazo, local); a proposta aprovada
+  (quando foi enviada, quem aprovou no link, CPF/CNPJ, data, IP e
+  aparelho; ou "aprovada pela equipe"); o registro de cada assinatura
+  (cliente e testemunhas: data com fuso, IP, aparelho, hash conferido,
+  código de verificação); a conferência de integridade feita na hora; o
+  diário de bordo completo; as versões anteriores do contrato; e o
+  contrato inteiro.
+- PAGAMENTOS: o sistema não registra pagamentos nem parcelas dos
+  orçamentos. O dossiê mostra a condição contratada e avisa para juntar
+  os comprovantes (Pix, boletos, notas) e as conversas de cobrança.
+- A via do cliente (/contrato/assinado/...) é a cópia que vai pelo
+  WhatsApp ("Enviar a via por WhatsApp"); ela mostra as testemunhas e o
+  código de verificação.
+
 VERIFICAÇÃO
 python manage.py test core

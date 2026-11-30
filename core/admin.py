@@ -1013,3 +1013,39 @@ ProjetoAdmin.inlines = list(ProjetoAdmin.inlines) + [VideoProjetoInline]
 for _modelo_admin in (CategoriaProdutosAdmin, ProdutoAdmin, ProjetoAdmin, PromocaoAdmin, CupomAdmin):
     _modelo_admin.actions = list(getattr(_modelo_admin, "actions", None) or []) + [arquivar, reativar]
     _modelo_admin.list_per_page = 50
+
+
+
+# ------------------------------------------------------------ testemunhas
+from .models import AssinaturaTestemunha, TestemunhaHabitual  # noqa: E402
+
+
+@admin.register(TestemunhaHabitual)
+class TestemunhaHabitualAdmin(admin.ModelAdmin):
+    list_display = ("nome", "cpf", "telefone", "ativo")
+    list_editable = ("ativo",)
+    search_fields = ("nome", "cpf")
+
+
+@admin.register(AssinaturaTestemunha)
+class AssinaturaTestemunhaAdmin(admin.ModelAdmin):
+    """Só leitura: a assinatura da testemunha (traço, IP, aparelho, hash) não se edita."""
+    list_display = ("documento", "ordem", "nome", "cpf", "situacao", "assinado_em")
+    list_filter = ("situacao",)
+    search_fields = ("nome", "cpf", "codigo_verificacao")
+    list_select_related = ("documento",)
+    fields = ("documento", "ordem", "nome", "cpf", "telefone", "situacao", "indicada_por", "criado_em", "links_gerados",
+              "aberto_em", "assinado_em", "assinatura_ip", "assinatura_navegador", "hash_assinado", "codigo_verificacao")
+    readonly_fields = fields
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).defer("assinatura_png")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

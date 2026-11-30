@@ -3,7 +3,7 @@
 <head>
 {% include "publico/_cabeca.html" %}
 <link rel="stylesheet" href="{% static 'site/contrato.css' %}?v=20261130">
-<title>{% if estado == "assinado" %}Contrato assinado{% elif estado == "assinar" %}Assinar o contrato{% else %}Link de assinatura{% endif %} · ArtSkala</title>
+<title>{% if papel == "testemunha" %}Assinar como testemunha{% elif estado == "assinado" %}Contrato assinado{% elif estado == "assinar" %}Assinar o contrato{% else %}Link de assinatura{% endif %} · ArtSkala</title>
 </head>
 {% comment %}
   A página do link de 24 horas (core/views_assinatura.py). SEM RELÓGIO NA
@@ -22,55 +22,30 @@
 <main class="app-tela">
 {% if estado == "assinar" %}
   <section class="cartao entra nao-imprime">
+    {% if papel == "testemunha" %}
+    <span class="kicker">Testemunha {{ testemunha.ordem }} · contrato da proposta {{ doc.proposta.codigo }}</span>
+    <h1>Olá, {{ testemunha.nome }}! Você foi indicado(a) como testemunha.</h1>
+    <p>O contrato abaixo já foi assinado pelo cliente. Confira e assine como testemunha no fim da página, com o seu nome e o seu CPF. Este link vale {{ prazo_do_link }}, até {{ assinar_ate|date:"d/m" }} às {{ assinar_ate|date:"H:i" }}.</p>
+    {% else %}
     <span class="kicker">Proposta {{ doc.proposta.codigo }} · aprovada</span>
     <h1>Olá{% if doc.contratante.nome %}, {{ doc.contratante.nome }}{% endif %}! Falta só assinar.</h1>
     <p>Leia o contrato de fabricação e instalação abaixo e assine com o dedo no fim da página. Leia com calma: este link vale {{ prazo_do_link }}, até {{ assinar_ate|date:"d/m" }} às {{ assinar_ate|date:"H:i" }}.</p>
+    {% endif %}
     <a class="botao-secundario" href="#formAssinatura" style="margin-top:6px">↓ Ir direto para a assinatura</a>
   </section>
   {% if erro %}<div class="faixa erro entra" role="alert"><span class="icone" data-i="!" aria-hidden="true"></span><span>{{ erro }}</span></div>{% endif %}
 
   <section class="entra" aria-label="Contrato">{% include "contrato/folha.html" %}</section>
 
-  <form class="cartao entra nao-imprime" id="formAssinatura" method="post" novalidate data-documento="{{ documento.pk }}">
-    {% csrf_token %}
-    <h2>Assinar</h2>
-    <label class="campo{% if erro_campo == 'nome' %} com-erro{% endif %}" data-campo="nome"><span>Nome completo</span>
-      <input type="text" name="nome" id="campoNome" maxlength="160" autocomplete="name" autocapitalize="words" enterkeyhint="next" placeholder="Como no seu documento" value="{{ nome_tentado|default:'' }}"></label>
-    <label class="campo{% if erro_campo == 'documento' %} com-erro{% endif %}" data-campo="documento"><span>CPF ou CNPJ {% if cliente_documento %}<small class="fraco">(o do contrato: {{ cliente_documento }})</small>{% endif %}</span>
-      <input type="text" name="documento" id="campoDocumento" maxlength="18" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="000.000.000-00" value="{{ documento_tentado|default:'' }}"></label>
-    <label class="concordo{% if erro_campo == 'concordo' %} com-erro{% endif %}" data-campo="concordo"><input type="checkbox" name="concordo" id="campoConcordo" value="1"><span>Li e concordo com todas as cláusulas deste contrato de fabricação e instalação.</span></label>
-    <div class="quadro{% if erro_campo == 'assinatura' %} com-erro{% endif %}" data-campo="assinatura">
-      <div class="quadro-topo"><span>Sua assinatura</span><span><button type="button" class="botao-mini" id="desfazerTraco" disabled>↶ Desfazer</button><button type="button" class="botao-mini" id="limparQuadro" disabled>Limpar</button></span></div>
-      <div class="quadro-area" id="quadroArea">
-        <canvas id="quadroAssinatura" aria-label="Quadro para assinar com o dedo ou o mouse" role="img"></canvas>
-        <span class="quadro-dica" id="quadroDica">✍ Assine aqui com o dedo</span>
-        <span class="quadro-linha" aria-hidden="true"></span>
-      </div>
-    </div>
-    <button type="submit" class="botao-principal" id="botaoAssinar">Assinar contrato</button>
-    <p class="fraco" style="margin:10px 0 0;font-size:12.5px">Ficam registrados a data e a hora, o IP, o aparelho e o código de integridade do contrato.</p>
-  </form>
+  {% include "publico/_form_assinar.html" %}
 
-  <div class="folha-sobe" id="folhaConfirmar" role="dialog" aria-modal="true" aria-labelledby="confirmarTitulo" hidden>
-    <div class="folha-sobe-fundo" data-fechar></div>
-    <div class="folha-sobe-caixa">
-      <span class="folha-sobe-alca" aria-hidden="true"></span>
-      <div data-passo="confirmar">
-        <h2 id="confirmarTitulo">Confirmar a assinatura?</h2>
-        <div class="confirmar-previa"><img id="confirmarImagem" alt="Sua assinatura"></div>
-        <dl class="confirmar-dados"><div><dt>Nome</dt><dd id="confirmarNome"></dd></div><div><dt>CPF/CNPJ</dt><dd id="confirmarDocumento"></dd></div></dl>
-        <button type="button" class="botao-principal" id="confirmarEnviar">Assinar agora</button>
-        <button type="button" class="botao-secundario" data-fechar>Voltar e revisar</button>
-      </div>
-      <div data-passo="enviando" hidden><span class="girando" aria-hidden="true"></span><h2>Registrando sua assinatura…</h2><p class="fraco">Não feche esta tela.</p></div>
-      <div data-passo="expirou" hidden>
-        <h2>O tempo do link acabou</h2>
-        <p class="fraco">Por segurança, cada link vale {{ prazo_do_link }}. Nada foi salvo. Peça um link novo à ArtSkala.</p>
-        <a class="botao-principal verde" href="https://wa.me/{{ whatsapp_empresa }}?text={{ 'Olá! O link para assinar o contrato da proposta '|urlencode }}{{ doc.proposta.codigo|urlencode }}{{ ' expirou. Pode me mandar outro?'|urlencode }}" target="_blank" rel="noopener noreferrer">Pedir um link novo</a>
-        <button type="button" class="botao-secundario" data-fechar>Fechar</button>
-      </div>
-    </div>
-  </div>
+{% elif estado == "testemunha_assinou" %}
+  <section class="cartao entra nao-imprime" style="text-align:center">
+    <span class="icone-grande">✓</span>
+    <h1>{% if acabou_de_assinar %}Pronto! Assinatura registrada.{% else %}Assinatura de testemunha já registrada{% endif %}</h1>
+    <p>{{ testemunha.nome }} assinou como testemunha {{ testemunha.ordem }} em {{ testemunha.assinado_em|date:"d/m/Y \à\s H:i" }}. Obrigado!</p>
+  </section>
+  <section class="entra" id="contrato" aria-label="Contrato">{% include "contrato/folha.html" %}</section>
 
 {% elif estado == "assinado" %}
   <section class="cartao entra nao-imprime" style="text-align:center">
@@ -87,6 +62,7 @@
     {% if estado == "expirado" %}<span class="icone-grande ambar">⌛</span><h1>Este link expirou</h1><p>Por segurança, cada link de assinatura vale {{ prazo_do_link }}. Peça um link novo à ArtSkala.</p>
     {% elif estado == "substituido" %}<span class="icone-grande ambar">↻</span><h1>Este link foi trocado</h1><p>O contrato foi refeito depois que este link saiu: ele não vale mais e nada foi assinado por ele. Peça o link novo.</p>
     {% elif estado == "suspenso" %}<span class="icone-grande ambar">Ⅱ</span><h1>Contrato suspenso</h1><p>A proposta mudou depois que o contrato saiu. Fale com a ArtSkala antes de assinar.</p>
+    {% elif estado == "falta_cliente" %}<span class="icone-grande ambar">⌛</span><h1>O cliente ainda não assinou</h1><p>Como testemunha, você assina depois do cliente. A ArtSkala avisa quando for a hora; este link volta a abrir até vencer.</p>
     {% elif estado == "limite" %}<span class="icone-grande ambar">!</span><h1>Muitas tentativas seguidas</h1><p>Espere alguns minutos e tente de novo. Nada foi salvo.</p>
     {% else %}<span class="icone-grande vermelho">✕</span><h1>Link inválido</h1><p>O endereço pode ter sido cortado ao copiar. Peça o link de novo à ArtSkala.</p>{% endif %}
     <a class="botao-principal verde" style="margin-top:12px" href="https://wa.me/{{ whatsapp_empresa }}?text={{ 'Olá! Preciso de um novo link para assinar o contrato.'|urlencode }}" target="_blank" rel="noopener noreferrer">Falar com a ArtSkala</a>

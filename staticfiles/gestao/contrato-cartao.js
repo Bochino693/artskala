@@ -18,6 +18,25 @@
             Gestao.aviso(ok ? "Link copiado. Cole na conversa com o cliente." : "Não deu para copiar: segure no link e copie.", ok ? "ok" : "erro", 3200);
             return;
         }
+        const bt = e.target.closest("[data-link-testemunha]");
+        if (bt) {
+            bt.disabled = true;
+            try {
+                const r = await fetch(bt.dataset.linkTestemunha, { method: "POST", headers: { "X-CSRFToken": csrf(), Accept: "application/json" }, credentials: "same-origin" });
+                const d = await r.json();
+                if (!d.ok) { Gestao.aviso(d.erro || "Não deu para gerar o link.", "erro"); return; }
+                const html = `<div class="qr-janela"><div class="qr-cartao"><div class="qr">${d.qr}</div><div class="qr-lado">
+                    <strong>Testemunha ${d.ordem}: aponte a câmera ou mande o link</strong><small>Vale 24 horas. Só a pessoa indicada consegue assinar (nome e CPF conferidos).</small>
+                    <div class="link-copiar"><input type="text" readonly data-qr-link aria-label="Link da testemunha"><button type="button" class="btn btn-secundario btn-mini" data-copiar-link>Copiar</button></div>
+                    <a class="btn btn-whats" target="_blank" rel="noopener" data-qr-whatsapp>Mandar por WhatsApp</a></div></div></div>`;
+                Gestao.janela.abrir({ html, titulo: "Link da testemunha " + d.ordem });
+                const j = document.querySelector("dialog.janela");
+                j.querySelector("[data-qr-link]").value = d.link;
+                j.querySelector("[data-qr-whatsapp]").href = d.whatsapp;
+            } catch (erro) { Gestao.aviso("Sem conexão: tente de novo.", "erro"); }
+            finally { bt.disabled = false; }
+            return;
+        }
         const caixa = e.target.closest("[data-contrato-link]");
         if (!caixa) return;
         if (e.target.closest("[data-copiar-link]")) {

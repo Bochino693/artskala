@@ -147,3 +147,7 @@
 .assinatura-previa img { max-height: 110px; max-width: 100%; }
 .assinatura-previa .linha-assina { width: 80%; border-bottom: 1.5px solid #202b3e; margin-top: 4px; }
 .art-gestao [hidden] { display: none !important; }
+
+/* testemunhas no cartão do contrato */
+.testemunhas-bloco { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--linha); }
+.testemunhas-bloco h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; flex-wrap: wrap; }

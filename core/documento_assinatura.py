@@ -449,6 +449,12 @@ def linhas_do_diario(documento) -> list[dict]:
             texto = f"Envio recusado: {e.get('motivo') or 'campo a corrigir'}" + (f" ({vezes}x)" if vezes > 1 else "")
         elif tipo == "assinado":
             texto = f"Assinado por {e.get('nome') or 'cliente'}"
+        elif tipo == "link_testemunha":
+            texto = f"Link de 24 h para a testemunha {e.get('ordem')} ({e.get('nome') or ''})"
+        elif tipo == "testemunha_abriu":
+            texto = f"A testemunha {e.get('ordem')} abriu o contrato ({e.get('aparelho') or 'aparelho'})"
+        elif tipo == "testemunha_assinou":
+            texto = f"Testemunha {e.get('ordem')} assinou: {e.get('nome') or ''}"
         else:
             continue
         linhas.append({"quando": quando, "tipo": tipo, "texto": texto})
@@ -567,9 +573,11 @@ def assinar(documento, *, nome, cpf_cnpj, png, ip, navegador):
     documento.assinatura_ip = ip or None
     documento.assinatura_navegador = (navegador or "")[:400]
     documento.hash_assinado = hash_do_retrato(documento.conteudo)
+    from .testemunhas import novo_codigo
+    documento.codigo_verificacao = novo_codigo()
     documento.save(update_fields=["situacao", "assinado_em", "assinante_nome", "assinante_documento",
                                   "assinatura_png", "assinatura_ip", "assinatura_navegador", "hash_assinado",
-                                  "atualizado"])
+                                  "codigo_verificacao", "atualizado"])
     anotar(documento, "assinado", nome=nome)
     return documento
 
