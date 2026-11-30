@@ -30,6 +30,10 @@ ACESSO = {
     "instagram": {"gestao"},
     "equipe": {"gestao"},
     "fotos": {"gestao", "vendas", "producao"},
+    # Comercial (clientes, contrato, assinaturas): só a função Gestão (superusuário).
+    "clientes": set(),
+    "propostas": set(),
+    "assinaturas": set(),
 }
 
 
@@ -75,7 +79,8 @@ def definir_funcao(user, codigo):
 ROTULOS_TELAS = {
     "dashboard": "Painel", "orcamentos": "Orçamentos", "pedidos": "Pedidos do site", "produtos": "Produtos",
     "projetos": "Projetos", "etiquetas": "Etiquetas", "relatorio": "Relatórios", "instagram": "Instagram",
-    "equipe": "Equipe e clientes", "perfil": "Perfil", "fotos": "Restaurar fotos",
+    "equipe": "Equipe e clientes", "perfil": "Perfil", "fotos": "Restaurar fotos", "clientes": "Clientes",
+    "assinaturas": "Assinaturas e Dados do contrato",
 }
 
 

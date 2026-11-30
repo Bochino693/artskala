@@ -71,8 +71,9 @@ PREFIXOS = {
     "Pedido": "PED",
     "Orcamento": "ORC",
     "Projeto": "PRJ",
+    "Cliente": "CLI",
 }
-_CODIGO = re.compile(r"^\s*#?\s*(PRD|PED|ORC|PRJ)\s*[-:/ ]?\s*0*(\d+)\s*$", re.IGNORECASE)
+_CODIGO = re.compile(r"^\s*#?\s*(PRD|PED|ORC|PRJ|CLI)\s*[-:/ ]?\s*0*(\d+)\s*$", re.IGNORECASE)
 
 
 def codigo(objeto):

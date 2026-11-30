@@ -867,7 +867,8 @@
     {% block extra_head %}{% endblock %}
     <link rel="stylesheet" href="{% static 'gestao/modern.css' %}">
     <link rel="stylesheet" href="{% static 'gestao/sistema.css' %}?v=20261108">
-    <script src="{% static 'gestao/sistema.js' %}?v=20261108"></script>
+    <link rel="stylesheet" href="{% static 'gestao/comercial.css' %}?v=20261130">
+    <script src="{% static 'gestao/sistema.js' %}?v=20261130"></script>
     <script src="{% static 'gestao/envio-fotos.js' %}?v=20261123"></script>
     {% include "partials/foto_reserva.html" %}
     <script>try { if (window.matchMedia("(min-width: 861px)").matches && localStorage.getItem("ak-menu") === "recolhido") document.documentElement.classList.add("menu-recolhido"); } catch (e) { /* sem armazenamento */ }</script>
@@ -925,6 +926,14 @@
             <div class="nav-secao">Comercial</div>
 
             {% if pode.orcamentos %}<a title="Orçamentos" href="{% url 'orcamentos' %}" class="nav-item {% if secao_ativa == 'orcamentos' %}ativo{% endif %}"><span class="nav-icone">▤</span><span class="nav-texto">Orçamentos</span>
+            </a>{% endif %}
+
+            {% if pode.clientes %}<a title="Clientes" href="{% url 'gestao_clientes' %}" class="nav-item {% if secao_ativa == 'clientes' %}ativo{% endif %}"><span class="nav-icone">◍</span><span class="nav-texto">Clientes</span>
+            </a>{% endif %}
+
+            {% if pode.assinaturas %}<a title="Assinaturas" href="{% url 'gestao_assinaturas' %}" class="nav-item {% if secao_ativa == 'assinaturas' %}ativo{% endif %}"><span class="nav-icone">✍</span><span class="nav-texto">Assinaturas</span>
+            </a>
+            <a title="Dados do contrato" href="{% url 'gestao_dados_contrato' %}" class="nav-item {% if secao_ativa == 'dados_contrato' %}ativo{% endif %}"><span class="nav-icone">§</span><span class="nav-texto">Dados do contrato</span>
             </a>{% endif %}
 
             {% if pode.pedidos %}<a title="Pedidos do site" href="{% url 'gestao_pedidos' %}" class="nav-item {% if secao_ativa == 'pedidos' %}ativo{% endif %}"><span class="nav-icone">▣</span><span class="nav-texto">Pedidos do site</span>

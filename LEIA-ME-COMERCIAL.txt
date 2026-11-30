@@ -1,0 +1,162 @@
+ARTSKALA — COMERCIAL: CLIENTES, PROPOSTA PELO LINK E CONTRATO ASSINADO NO CELULAR
+
+Tudo fica na gestão (artskala.com.br/interno/) e só quem tem a função
+Gestão (superusuário) abre as telas novas: Clientes, Assinaturas e Dados do
+contrato. Vendas e Produção continuam vendo só o que já viam.
+
+========================================================================
+1. CLIENTES (Gestão > Comercial > Clientes)
+========================================================================
+- Cada cliente tem: tipo (Pessoa física ou Empresa), nome ou razão social,
+  nome fantasia, pessoa de contato, CPF/CNPJ, celular/WhatsApp, e-mail,
+  endereço (o CEP preenche rua, bairro, cidade e UF) e observações.
+- CPF/CNPJ é conferido pelos dígitos (pega erro de digitação; não consulta a
+  Receita). O mesmo CPF/CNPJ não entra duas vezes.
+- A lista mostra cartões com busca (nome, CPF/CNPJ, telefone, e-mail ou
+  cidade) e filtros: Todos, Empresas, Pessoas e "Completar cadastro" (falta
+  CPF/CNPJ, contato ou endereço). Ctrl+K também acha cliente (código CLI-…).
+- Abrindo o cliente: o cadastro para completar, os orçamentos dele, o total
+  aprovado, os contratos/assinaturas e os botões WhatsApp, E-mail e
+  "+ Orçamento para este cliente".
+
+NO ORÇAMENTO
+- O quadro "Cliente" tem a busca do cadastro: escolha o cliente e os dados
+  dele vêm para o orçamento (o endereço só onde estiver em branco).
+- Cliente novo: é só preencher nome, CPF/CNPJ, celular e e-mail no
+  orçamento. Ao salvar, o cliente entra sozinho em Clientes. Se o mesmo
+  CPF/CNPJ (ou telefone, ou e-mail) já existir, o orçamento é ligado ao
+  cliente que já existe, sem duplicar.
+- Os dados do cliente dentro do orçamento continuam: são o retrato do que
+  foi proposto naquele dia (o cadastro pode mudar depois).
+
+OS ORÇAMENTOS QUE JÁ EXISTIAM (migração 0014, roda sozinha no deploy)
+- Viram clientes agrupando pelo CPF/CNPJ (só os números); sem ele, pelo
+  telefone (só os números); sem ele, pelo e-mail. NUNCA só pelo nome.
+- Orçamento sem nenhum dos três fica sem cliente: abra-o, escolha ou
+  preencha o cliente e salve.
+- Dois CPFs/CNPJs diferentes nunca viram o mesmo cliente. Se o telefone de
+  um orçamento sem CPF for de dois clientes, ele fica sem cliente (a
+  migração não adivinha). Orçamentos excluídos ficam de fora.
+- Rodar de novo não duplica nada.
+
+CAMPOS ESTILO APP (todas as telas da gestão)
+- Máscara no próprio campo: CPF/CNPJ, celular, CEP, dinheiro (como
+  maquininha), porcentagem; o teclado do celular abre certo (números,
+  telefone, e-mail).
+- Ao salvar com algo errado, o campo fica vermelho, a tela vai até ele e o
+  motivo aparece num aviso no canto (sem o balão do navegador).
+- Escolhas curtas viraram botões (chips): tipo do orçamento, forma de
+  pagamento, tipo de cliente e os filtros de status.
+- No celular, os itens do orçamento agora aparecem (antes sumiam); a
+  tabela rola para o lado.
+
+========================================================================
+2. PROPOSTA PELO LINK (tela do orçamento > "Proposta para o cliente")
+========================================================================
+- Abra o orçamento. No quadro "Proposta para o cliente":
+    WhatsApp     abre a conversa com o celular do cliente e a mensagem
+                 pronta com o link (sem celular, você escolhe o contato);
+    E-mail       abre o seu e-mail com assunto e texto prontos;
+    Copiar link  copia o endereço para colar onde quiser.
+  Qualquer um dos três marca a proposta como ENVIADA (se era rascunho).
+- O cliente abre o link no celular, sem login, e vê os itens, o total, a
+  validade, o pagamento, o prazo, o local e as observações. NÃO aparece
+  custo, margem, lucro nem nada interno; o CPF/CNPJ sai mascarado. Ele pode
+  imprimir/salvar em PDF e falar com a ArtSkala pelo WhatsApp.
+- A resposta do cliente:
+    Aprovar       nome completo + CPF/CNPJ (tem de ser o da proposta, se a
+                  proposta tiver um) + "Li e aprovo": o orçamento vira
+                  APROVADO;
+    Pedir ajuste  diz o que mudar: continua Enviado, com a etiqueta
+                  "Ajuste pedido" na lista e a mensagem no orçamento;
+    Recusar       com o motivo, se quiser: vira RECUSADO.
+  Fica gravado quem respondeu, quando, o IP e o aparelho.
+- Proposta VENCIDA (passou do "Válido até") não sai: o quadro pede para
+  atualizar a validade e o link mostra "venceu", sem botões.
+- Proposta APROVADA (ou recusada) pode ser mandada de novo SÓ PARA
+  CONSULTA: o link abre sem os botões de decidir e o status não muda.
+- O link é um código aleatório de 32 letras e números: não dá para chegar
+  numa proposta chutando outra. Rascunho não abre para ninguém.
+
+========================================================================
+3. CONTRATO E ASSINATURA NO CELULAR
+========================================================================
+PASSO A PASSO DO DONO (na primeira vez)
+  1. Gestão > Comercial > Dados do contrato: preencha a razão social, o
+     CNPJ e a cidade do foro (obrigatórios: sem eles o contrato não sai e
+     a tela diz o que falta) e, de preferência, nome fantasia, endereço da
+     sede, nome e RG de quem assina pela ArtSkala. Confira a garantia
+     (padrão 12 meses) e a multa por desistência (padrão 20%). Nada disso
+     vem preenchido: não há dado da empresa no código.
+  2. Na mesma tela, "Assinatura do representante" > Enviar a foto: a
+     assinatura com caneta escura em papel branco (JPEG, PNG ou WebP, até
+     6 MB). O sistema tira o papel e mostra só o traço; confira e toque em
+     "Salvar esta assinatura". (Trocar a foto / Remover quando quiser.)
+  3. Cadastre o cliente (Clientes) ou deixe o orçamento criar.
+  4. Mande a proposta (quadro "Proposta para o cliente"). Quando o cliente
+     aprovar no link, o orçamento vira Aprovado. (Aprovação por telefone:
+     mude o status para Aprovado na tela do orçamento.)
+  5. No orçamento aprovado, cartão "Contrato e assinatura":
+       Gerar contrato  confirma e congela o contrato (com código de
+                       integridade SHA-256);
+       Gerar link de assinatura (24 h)  mostra o QR Code (o cliente aponta
+                       a câmera), o link para copiar e "Mandar por WhatsApp"
+                       com a mensagem pronta;
+       Ver contrato    a via para conferir e imprimir/salvar em PDF.
+  6. O cliente abre o link no celular, lê o contrato (sem relógio na tela;
+     o link vale 24 horas), escreve o nome completo e o CPF/CNPJ, marca
+     "Li e concordo", assina com o dedo e confirma. Ele recebe a via na
+     hora (com "Baixar PDF").
+  7. Assinado: o cartão mostra quem e quando, e "Enviar a via por
+     WhatsApp" manda a cópia ao cliente.
+
+O CONTRATO
+- Título: CONTRATO DE PRESTAÇÃO DE SERVIÇOS DE FABRICAÇÃO E INSTALAÇÃO DE
+  COMUNICAÇÃO VISUAL. Partes (CONTRATADA e CONTRATANTE), o quadro dos
+  itens com valores, e 12 cláusulas: objeto; preço e forma de pagamento;
+  prazo de execução e instalação (contado da aprovação da arte e do
+  pagamento combinado); aprovação da arte/layout antes da produção;
+  obrigações do contratante (acesso ao local, energia e estrutura,
+  licenças e alvarás da prefeitura e do condomínio por conta dele);
+  obrigações da contratada; garantia (e o que ela não cobre: mau uso,
+  intempéries extremas, intervenção de terceiros, desgaste natural);
+  desistência e multa; inadimplência; rescisão; disposições gerais
+  (validade da assinatura eletrônica); foro.
+- O TEXTO ESTÁ EM core/contrato.py, na lista CLAUSULAS, num lugar só, para
+  revisar. Ele NÃO foi revisado por advogado: leia com calma e, se quiser,
+  leve a um. Mudar o texto vale para os contratos gerados depois; o que já
+  foi gerado ou assinado não muda.
+- O contrato gerado é um RETRATO: editar o orçamento depois não muda o que
+  o cliente assina (o cartão avisa "o orçamento mudou"; use "Gerar de
+  novo" e os links antigos param de valer).
+- O link de assinatura vale 24 horas e não dá para fabricar nem trocar por
+  outro contrato. Proposta que deixa de estar aprovada suspende o contrato.
+- Na assinatura: nome completo; o CPF/CNPJ tem de ser o do contrato (se o
+  contrato tiver um); pessoa física também confere o primeiro nome; para
+  empresa (CNPJ) assina o representante com o nome dele. Fica registrado:
+  data e hora, IP, aparelho, o traço e o SHA-256 conferido.
+- Na página do cliente o CPF/CNPJ aparece mascarado; inteiro só na via do
+  interno.
+- A assinatura do representante entra no lado da ArtSkala SÓ depois que o
+  cliente assina (inclusive nos contratos assinados antes de a foto ser
+  enviada), com a frase "Assinatura do representante aplicada pela
+  ArtSkala". O contrato gravado e o código de integridade não mudam. A
+  foto fica no banco, nunca no repositório nem num endereço público.
+
+TELA ASSINATURAS (Gestão > Comercial > Assinaturas)
+- Todos os contratos, com filtros: Aguardando, Assinadas, Suspensas,
+  Substituídas; busca por cliente, título, quem assinou ou CPF/CNPJ.
+- Na ficha do cliente, "Contratos e assinaturas" e o atalho "Ver na tela
+  Assinaturas" (filtra só os dele).
+
+DIÁRIO DE BORDO
+- Em cada contrato: gerado/refeito, links gerados, quando o cliente abriu
+  (e o aparelho), envios recusados e a assinatura.
+
+QUEM ACESSA
+- Clientes, envio da proposta, contrato, Assinaturas e Dados do contrato:
+  só a função Gestão (superusuário). Vendas e Produção continuam abrindo o
+  orçamento, sem esses quadros.
+
+VERIFICAÇÃO
+python manage.py test core

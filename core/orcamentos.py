@@ -33,6 +33,28 @@ class OrcamentoForm(forms.ModelForm):
             self.fields[campo].required = False
 
 
+    def clean_cliente_documento(self):
+        from .validacoes import documento_valido, formatar_documento, somente_digitos, tipo_documento
+        bruto = self.cleaned_data.get("cliente_documento") or ""
+        if not somente_digitos(bruto):
+            return ""
+        if not documento_valido(bruto):
+            raise ValidationError(f"{tipo_documento(bruto)} inválido: confira os números.")
+        return formatar_documento(bruto)
+
+    def clean_cliente_telefone(self):
+        from .validacoes import formatar_telefone, somente_digitos, telefone_valido
+        bruto = self.cleaned_data.get("cliente_telefone") or ""
+        if not somente_digitos(bruto):
+            return ""
+        if not telefone_valido(bruto):
+            raise ValidationError("Telefone incompleto: DDD + número.")
+        return formatar_telefone(bruto)
+
+    def clean_cliente_email(self):
+        return (self.cleaned_data.get("cliente_email") or "").strip().lower()
+
+
 class ItemForm(forms.Form):
     produto = forms.ModelChoiceField(Produto.objects.filter(ativo=True), required=False)
     projeto = forms.ModelChoiceField(Projeto.objects.filter(ativo=True), required=False)

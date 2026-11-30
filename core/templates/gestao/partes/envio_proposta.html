@@ -1,0 +1,31 @@
+{% load artskala %}
+{% comment %} Quadro "Enviar proposta ao cliente" (core/proposta.py). {% endcomment %}
+<section class="cartao-acao" id="envio-proposta" data-url-enviar="{% url 'proposta_enviar' orcamento.pk %}">
+    <h2>✉ Proposta para o cliente
+        {% if orcamento.resposta == "AJUSTE" %}<span class="etiqueta alerta">Ajuste pedido</span>
+        {% elif orcamento.resposta == "APROVOU" %}<span class="etiqueta ok">Aprovada pelo cliente</span>
+        {% elif orcamento.resposta == "RECUSOU" %}<span class="etiqueta perigo">Recusada pelo cliente</span>
+        {% elif orcamento.enviado_em %}<span class="etiqueta">Enviada {{ orcamento.enviado_em|date:"d/m H:i" }}</span>{% endif %}
+    </h2>
+    {% if orcamento.respondido_em %}
+    <div class="aviso-faixa {% if orcamento.resposta == 'APROVOU' %}ok{% elif orcamento.resposta == 'AJUSTE' %}alerta{% else %}erro{% endif %}">
+        <strong>{{ orcamento.get_resposta_display }}</strong> por {{ orcamento.respondido_por }} em {{ orcamento.respondido_em|date:"d/m/Y \à\s H:i" }}{% if orcamento.resposta_documento %} · {{ orcamento.resposta_documento|documento_br }}{% endif %}{% if orcamento.resposta_ip %} · IP {{ orcamento.resposta_ip }}{% endif %}.
+        {% if orcamento.resposta_mensagem %}<br>“{{ orcamento.resposta_mensagem }}”{% endif %}
+    </div>
+    {% endif %}
+    {% if envio.modo == "bloqueado" %}
+        <div class="aviso-faixa alerta" role="status">{{ envio.motivo }}</div>
+    {% else %}
+        {% if envio.modo == "consulta" %}
+        <p>Proposta {{ orcamento.get_status_display|lower }}: o link abre só para consulta, sem os botões de aprovar ou recusar, e o status não muda.</p>
+        {% else %}
+        <p>O cliente abre pelo link, sem login, e aprova, pede ajuste ou recusa. Enviar marca a proposta como <b>Enviada</b>. A página não mostra custo nem margem.</p>
+        {% endif %}
+        <div class="botoes-envio">
+            <a class="btn btn-whats" href="{{ envio.whatsapp }}" target="_blank" rel="noopener" data-enviar-canal="whatsapp">WhatsApp{% if not envio.whatsapp_numero %} (escolher contato){% endif %}</a>
+            <a class="btn btn-secundario" href="{{ envio.email }}" data-enviar-canal="email">E-mail{% if not orcamento.cliente_email %} (sem endereço){% endif %}</a>
+            <button type="button" class="btn btn-secundario" data-enviar-canal="copiar" data-link="{{ envio.link }}">Copiar link</button>
+        </div>
+        <div class="link-copiar"><input type="text" readonly value="{{ envio.link }}" aria-label="Link da proposta" data-link-campo><a class="btn btn-secundario btn-mini" href="{{ envio.link }}" target="_blank" rel="noopener">Abrir ↗</a></div>
+    {% endif %}
+</section>

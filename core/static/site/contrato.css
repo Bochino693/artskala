@@ -1,0 +1,61 @@
+/* A folha do contrato: papel na tela, A4 na impressão ("Salvar como PDF"). */
+.contrato { background: #fff; color: #1c2433; border: 1px solid #e3e7ef; border-radius: 14px; padding: 28px clamp(16px, 4vw, 40px);
+    box-shadow: 0 6px 24px rgba(28, 41, 69, .07); font: 14.5px/1.6 Inter, system-ui, sans-serif; }
+.ct-capa { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding-bottom: 14px; border-bottom: 2px solid #c9233c; flex-wrap: wrap; }
+.ct-marca { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.ct-marca img { width: auto; height: 40px; max-width: 90px; object-fit: contain; }
+.ct-marca strong { display: block; font-size: 16px; }
+.ct-marca span { display: block; color: #667389; font-size: 12.5px; }
+.ct-meta { display: flex; gap: 14px; margin: 0; font-size: 12.5px; }
+.ct-meta dt { color: #667389; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.ct-meta dd { margin: 0; font-weight: 700; }
+.ct-titulo { margin: 20px 0 16px; font-size: clamp(15px, 3.4vw, 18px); line-height: 1.35; text-align: center; letter-spacing: .02em; }
+.ct-partes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+.ct-parte { padding: 12px 14px; border: 1px solid #e3e7ef; border-radius: 12px; background: #fafbfd; }
+.ct-parte h2 { margin: 0 0 2px; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: #c9233c; }
+.ct-parte strong { display: block; margin-bottom: 6px; }
+.ct-parte dl { margin: 0; display: grid; gap: 2px; font-size: 13px; }
+.ct-parte dl div { display: grid; grid-template-columns: 92px 1fr; gap: 6px; }
+.ct-parte dt { color: #667389; }
+.ct-parte dd { margin: 0; overflow-wrap: anywhere; }
+.ct-vazio { color: #8a6d1d; font-style: italic; }
+.ct-preambulo, .ct-clausula p { text-align: justify; hyphens: auto; }
+.ct-secao-titulo { margin: 18px 0 6px; font-size: 13px; letter-spacing: .06em; color: #a91830; break-after: avoid; }
+.ct-clausula p { margin: 0 0 8px; }
+.ct-paragrafo { padding-left: 14px; }
+.ct-quadro { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 13.5px; }
+.ct-quadro th, .ct-quadro td { padding: 7px 8px; border: 1px solid #e3e7ef; text-align: left; vertical-align: top; }
+.ct-quadro thead th { background: #f4f6fa; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: #667389; }
+.ct-quadro .num { text-align: right; white-space: nowrap; }
+.ct-quadro tfoot th { text-align: right; font-weight: 600; }
+.ct-quadro tfoot .total th, .ct-quadro tfoot .total td { font-weight: 800; background: #fff6f7; }
+.ct-final { margin-top: 18px; break-inside: avoid; }
+.ct-local { text-align: right; font-weight: 600; }
+.ct-assinaturas { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 22px; }
+.ct-assina { display: flex; flex-direction: column; align-items: center; text-align: center; font-size: 13px; }
+.ct-assina-linha { display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 86px; border-bottom: 1.5px solid #1c2433; margin-bottom: 6px; }
+.ct-assina-linha img { max-height: 80px; max-width: 100%; object-fit: contain; }
+.ct-eletronica { color: #667389; font-size: 11.5px; }
+.ct-auditoria { margin-top: 22px; padding: 12px 14px; border: 1px dashed #cbd3e0; border-radius: 12px; font-size: 11.5px; break-inside: avoid; }
+.ct-auditoria h2 { margin: 0 0 6px; font-size: 12px; }
+.ct-auditoria dl { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; margin: 0; }
+.ct-auditoria .largo { grid-column: 1 / -1; }
+.ct-auditoria dt { color: #667389; font-weight: 700; }
+.ct-auditoria dd { margin: 0; overflow-wrap: anywhere; }
+.ct-auditoria .hash { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 10.5px; }
+.ct-rodape { display: flex; justify-content: space-between; gap: 10px; margin-top: 16px; padding-top: 8px; border-top: 1px solid #e3e7ef; color: #98a2b3; font-size: 10.5px; flex-wrap: wrap; }
+@media (max-width: 640px) {
+    .contrato { padding: 18px 14px; font-size: 14px; border-radius: 12px; }
+    .ct-partes, .ct-assinaturas, .ct-auditoria dl { grid-template-columns: 1fr; }
+    .ct-quadro thead { display: none; }
+    .ct-quadro tbody td:nth-child(3) { display: none; }
+}
+@media print {
+    @page { size: A4; margin: 15mm 15mm 16mm; }
+    .contrato { border: 0; box-shadow: none; padding: 0; border-radius: 0; font-size: 10pt; line-height: 1.45; }
+    .ct-partes, .ct-assinaturas { grid-template-columns: 1fr 1fr !important; }
+    .ct-quadro thead { display: table-header-group !important; }
+    .ct-quadro tbody td:nth-child(3) { display: table-cell !important; }
+    .ct-quadro tr, .ct-parte, .ct-clausula p { break-inside: avoid; }
+    .ct-secao-titulo { break-after: avoid; }
+}

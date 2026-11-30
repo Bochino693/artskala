@@ -1,0 +1,60 @@
+{% extends "gestao/base_gestao.html" %}
+{% load artskala %}
+{% block titulo %}Assinaturas{% endblock %}
+{% block conteudo %}
+<div class="cabecalho-pagina">
+    <div>
+        <div class="eyebrow">Comercial</div>
+        <h1 class="titulo-pagina">Assinaturas</h1>
+        <div class="subtitulo-pagina">Os contratos gerados dos orçamentos aprovados: quem já assinou, quem falta e os suspensos. O link de assinatura sai do cartão do contrato, na tela do orçamento.</div>
+    </div>
+    <div class="acoes-linha"><a class="btn btn-secundario" href="{% url 'gestao_dados_contrato' %}">Dados do contrato</a></div>
+</div>
+
+<div class="busca-linha">
+    <form method="get" role="search">
+        {% if situacao %}<input type="hidden" name="situacao" value="{{ situacao }}">{% endif %}
+        {% if cliente %}<input type="hidden" name="cliente" value="{{ cliente.pk }}">{% endif %}
+        <input type="search" name="q" value="{{ busca }}" placeholder="Cliente, título, quem assinou ou CPF/CNPJ" aria-label="Buscar contrato" enterkeyhint="search">
+        <button type="submit" class="btn btn-secundario">Buscar</button>
+    </form>
+    <nav class="chips chips-rolam" aria-label="Situação">
+        {% with c=cliente.pk|default:'' %}
+        <a class="chip {% if not situacao %}ativo{% endif %}" href="?cliente={{ c }}&amp;q={{ busca|urlencode }}">Todas <span class="conta">{{ contagem.todas }}</span></a>
+        <a class="chip {% if situacao == 'aguardando' %}ativo{% endif %}" href="?situacao=aguardando&amp;cliente={{ c }}&amp;q={{ busca|urlencode }}">Aguardando <span class="conta">{{ contagem.aguardando }}</span></a>
+        <a class="chip {% if situacao == 'assinado' %}ativo{% endif %}" href="?situacao=assinado&amp;cliente={{ c }}&amp;q={{ busca|urlencode }}">Assinadas <span class="conta">{{ contagem.assinado }}</span></a>
+        <a class="chip {% if situacao == 'suspenso' %}ativo{% endif %}" href="?situacao=suspenso&amp;cliente={{ c }}&amp;q={{ busca|urlencode }}">Suspensas <span class="conta">{{ contagem.suspenso }}</span></a>
+        <a class="chip {% if situacao == 'substituido' %}ativo{% endif %}" href="?situacao=substituido&amp;cliente={{ c }}&amp;q={{ busca|urlencode }}">Substituídas <span class="conta">{{ contagem.substituido }}</span></a>
+        {% endwith %}
+    </nav>
+</div>
+{% if cliente %}<div class="aviso-faixa info" style="display:flex;justify-content:space-between;align-items:center;gap:10px">Só os contratos de <strong>{{ cliente.nome }}</strong><a class="btn btn-secundario btn-mini" href="?situacao={{ situacao }}">Ver de todos os clientes</a></div>{% endif %}
+
+<div class="painel">
+{% for l in linhas %}{% with d=l.d o=l.d.orcamento %}
+    <div class="assinatura-linha">
+        <span><strong>{{ d.conteudo.contratante.nome|default:o.cliente_nome|default:"Sem cliente" }}</strong><small>{{ o|codigo }} · {{ o.titulo }} · {{ d.conteudo.valores.total }}</small></span>
+        <span>
+            {% if l.situacao == "assinado" %}<span class="etiqueta ok">Assinado</span> <small>{{ d.assinado_em|date:"d/m/Y H:i" }} · {{ d.assinante_nome }}</small>
+            {% elif l.situacao == "aguardando" %}<span class="etiqueta alerta">Aguardando</span> <small>gerado {{ d.criado_em|date:"d/m/Y" }} · {{ d.links_gerados }} link{{ d.links_gerados|pluralize }}{% if d.aberto_em %} · aberto {{ d.aberto_em|date:"d/m H:i" }}{% endif %}</small>
+            {% elif l.situacao == "suspenso" %}<span class="etiqueta perigo">Suspenso</span> <small>a proposta não está mais aprovada</small>
+            {% else %}<span class="etiqueta">Substituído</span> <small>gerado {{ d.criado_em|date:"d/m/Y" }}</small>{% endif %}
+        </span>
+        <span class="acoes-linha" style="flex-wrap:nowrap">
+            {% if o.cliente_id %}<a class="btn btn-secundario btn-mini" href="{% url 'gestao_cliente' o.cliente_id %}">Cliente</a>{% endif %}
+            <a class="btn btn-secundario btn-mini" href="{% url 'orcamento_detalhe' o.pk %}#contrato">Orçamento</a>
+            <a class="btn btn-primario btn-mini" href="{% url 'contrato_via' d.pk %}">Contrato</a>
+        </span>
+    </div>
+{% endwith %}{% empty %}
+    <div class="vazio"><div class="fonte-display">Nenhum contrato aqui</div>O contrato sai do orçamento aprovado: abra o orçamento e use o cartão “Contrato e assinatura”.</div>
+{% endfor %}
+</div>
+{% if page_obj.paginator.num_pages > 1 %}
+<nav class="ak-pagination">
+{% if page_obj.has_previous %}<a href="?situacao={{ situacao }}&amp;cliente={{ cliente.pk|default:'' }}&amp;q={{ busca|urlencode }}&amp;page={{ page_obj.previous_page_number }}">← Anterior</a>{% endif %}
+<span>Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+{% if page_obj.has_next %}<a href="?situacao={{ situacao }}&amp;cliente={{ cliente.pk|default:'' }}&amp;q={{ busca|urlencode }}&amp;page={{ page_obj.next_page_number }}">Próxima →</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}
