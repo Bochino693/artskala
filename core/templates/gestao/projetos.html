@@ -104,7 +104,7 @@
                                         <li><span>Margem</span><span>{{ proj.margem_lucro_percentual|pct }}</span></li>
                                         <li><span>Execução</span><span>{{ proj.data_execucao|date:"d/m/Y"|default:"—" }}</span></li>
                                     </ul></div>
-                                    <div><h5>Fotos</h5><div class="detalhe-fotos">{% for img in proj.imagens.all|slice:":6" %}{% if img.imagem %}<img src="{{ img.imagem.url|tamanho:'120x120' }}" alt="" loading="lazy">{% endif %}{% empty %}<p class="texto-fraco">Sem fotos.</p>{% endfor %}</div></div>
+                                    <div><h5>Fotos</h5><div class="detalhe-fotos">{% for img in proj.imagens.all|slice:":6" %}{% if img.imagem %}<img src="{{ img.imagem.url|tamanho:'120x120' }}" alt="" loading="lazy" decoding="async" width="60" height="60">{% endif %}{% empty %}<p class="texto-fraco">Sem fotos.</p>{% endfor %}</div></div>
                                     <div class="detalhe-acoes">
                                         <a class="btn btn-secundario btn-mini" href="{% url 'gestao_projeto_detalhe' proj.pk %}">Editar</a>
                                         <a class="btn btn-secundario btn-mini" href="{% url 'gestao_etiquetas' %}?tipo=projeto&ids={{ proj.pk }}">Etiqueta</a>
@@ -203,7 +203,7 @@
                         {% for imagem in projeto.imagens.all %}
                             {% if imagem.imagem %}
                                 <label style="cursor: pointer; text-align: center; font-size: 11px; color: var(--papel-fraco);">
-                                    <img src="{{ imagem.imagem.url }}" style="border-radius: 10px; border: 1px solid var(--linha); margin-bottom: 4px; aspect-ratio: 1; object-fit: cover;">
+                                    <img src="{{ imagem.imagem.url|tamanho:'168x168' }}" alt="" loading="lazy" decoding="async" width="84" height="84" style="border-radius: 10px; border: 1px solid var(--linha); margin-bottom: 4px; aspect-ratio: 1; object-fit: cover;">
                                     <input type="checkbox" name="apagar_imagens[]" value="{{ imagem.id }}" style="width: auto; vertical-align: middle;">
                                     apagar
                                 </label>

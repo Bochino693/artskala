@@ -67,7 +67,11 @@ class Produto(Prime):
     def preco_atual(self):
         from django.utils import timezone
         agora = timezone.now()
-        oferta = self.promocoes.filter(ativo=True, inicio__lte=agora, fim__gte=agora).order_by('-percentual').first()
+        carregadas = getattr(self, "_promocoes_vigentes", None)   # Prefetch(..., to_attr=) de quem lista muitos
+        if carregadas is not None:
+            oferta = max(carregadas, key=lambda p: p.percentual, default=None)
+        else:
+            oferta = self.promocoes.filter(ativo=True, inicio__lte=agora, fim__gte=agora).order_by('-percentual').first()
         if oferta:
             return (self.preco * (1 - oferta.percentual / Decimal('100'))).quantize(Decimal('0.01'))
         return self.preco

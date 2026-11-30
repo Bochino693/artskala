@@ -60,4 +60,5 @@ def gestao_acesso(request):
         codigos = funcoes_do_usuario(request.user)
         return ", ".join(POR_CODIGO[c]["titulo"] for c in sorted(codigos)) or ""
 
-    return {"pode": SimpleLazyObject(mapa), "funcao_equipe": SimpleLazyObject(funcao)}
+    return {"pode": SimpleLazyObject(mapa), "funcao_equipe": SimpleLazyObject(funcao),
+            "interno_pacote": getattr(settings, "INTERNO_PACOTE", False)}

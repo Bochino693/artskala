@@ -273,6 +273,17 @@ USE_TZ = True
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+# A gestão usa um CSS e um JS só (core/pacote_interno.py) fora do DEBUG.
+INTERNO_PACOTE = env_bool("INTERNO_PACOTE", not DEBUG)
+
+
+def _imutavel(caminho, url):
+    """gestao/app/ é sempre pedido com ?v=<hash> (core/estaticos.py): cache de um ano."""
+    return "/gestao/app/" in url
+
+
+WHITENOISE_IMMUTABLE_FILE_TEST = _imutavel
+
 STATICFILES_DIRS = (
     [BASE_DIR / "static"]
     if (BASE_DIR / "static").exists()

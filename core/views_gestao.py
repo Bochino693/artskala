@@ -325,13 +325,20 @@ TIPOS_ETIQUETA = [
 
 def _etiquetas_produtos(request):
     dados = []
-    for p in Produto.objects.filter(ativo=True).select_related("categoria").order_by("nome_produto")[:500]:
+    from django.db.models import Prefetch
+    from django.utils import timezone
+    from .models import Promocao
+    agora = timezone.now()
+    vigentes = Prefetch("promocoes", queryset=Promocao.objects.filter(ativo=True, inicio__lte=agora, fim__gte=agora),
+                        to_attr="_promocoes_vigentes")
+    for p in Produto.objects.filter(ativo=True).select_related("categoria").prefetch_related(vigentes).order_by("nome_produto")[:500]:
+        preco = p.preco_atual()
         dados.append({
             "id": p.pk, "codigo": codigo(p), "busca": f"{p.nome_produto} {p.categoria.nome_categoria if p.categoria_id else ''} {codigo(p)}".lower(),
             "titulo": p.nome_produto,
             "linha": p.categoria.nome_categoria if p.categoria_id else "",
-            "preco": formatar_brl(p.preco_atual()) if p.preco_atual() > 0 else "Sob consulta",
-            "preco_de": formatar_brl(p.preco) if p.preco_atual() < p.preco else "",
+            "preco": formatar_brl(preco) if preco > 0 else "Sob consulta",
+            "preco_de": formatar_brl(p.preco) if preco < p.preco else "",
             "estoque": p.estoque,
             "qr": _url_site(request, "product_detail", p.pk),
             "lista": f"{formatar_brl(p.preco) if p.preco > 0 else 'Sob consulta'} · estoque {p.estoque}",

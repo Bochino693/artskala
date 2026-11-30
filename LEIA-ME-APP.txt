@@ -86,5 +86,70 @@ da ArtSkala. Pelo app: menu > Conta > Sistema (só a função Gestão).
 - Cores, símbolo e "Voltar ao app" da ArtSkala; o botão de modo escuro do
   próprio Django continua no canto.
 
+========================================================================
+4. VELOCIDADE
+========================================================================
+Medido com o mesmo banco de teste (dados fictícios: 33 clientes, 65
+orçamentos, 18 produtos), pelo próprio Django, mediana de 5 aberturas.
+"Consultas" = idas ao banco por tela. "HTML" = o tamanho da página (o que
+vem a cada clique). "Arquivos" = CSS/JS/ícones que a tela pede.
+
+  Tela               consultas     HTML (KB)     arquivos CSS/JS
+                     antes depois  antes depois  antes depois
+  Painel               16   16     39,1  24,0      7    5
+  Orçamentos            9    9    114,6 107,3      9    7
+  Orçamento aberto     14   14     60,6  49,0      9    7
+  Clientes              8    8     61,0  71,0      5    3
+  Pedidos               8    8     33,7  18,6      5    3
+  Assinaturas          10   10     32,9  18,9      5    3
+  Etiquetas            44    9     73,6  58,5      7    5
+  Relatório             8    8    155,0 139,9      5    3
+
+- O CSS de 15 KB que ia dentro de TODA página saiu do HTML: agora vem num
+  arquivo guardado no aparelho.
+- A gestão usa um CSS e um JS só (gestao/app/interno.css 77 KB / 16 KB
+  compactado e interno.js 64 KB / 17 KB) mais os ícones (32 KB / 11 KB),
+  com cache de UM ANO no navegador e na Vercel: o endereço tem o "?v="
+  do conteúdo, então quando algo muda o aparelho baixa de novo sozinho. No
+  primeiro acesso baixa um pouco mais do que antes (os ícones e o visual
+  novo); a partir do segundo clique, quase só o HTML.
+- Etiquetas: 44 -> 9 consultas (o preço com promoção de cada produto era
+  buscado um por um).
+- Fotos da gestão no tamanho em que aparecem (miniatura, não a original),
+  com carregamento preguiçoso (loading="lazy").
+- Navegação rápida: ao passar o mouse (ou encostar o dedo) num item do
+  menu, a próxima tela já começa a ser baixada.
+- Filtros e janelas não recarregam a página inteira (parte 2).
+- Testes travam o número de consultas das telas principais e conferem que
+  ele não cresce com a quantidade de registros (core/tests_velocidade.py).
+- Os tempos (ms) no computador de teste ficaram na mesma faixa (8 a 40 ms
+  por tela, com variação de medição): o ganho que se sente é de rede e de
+  cache, no celular.
+
+QUEM MUDA CSS OU JS DA GESTÃO
+  python manage.py montar_interno        (refaz o pacote)
+  python manage.py collectstatic --noinput
+  O teste core.tests_velocidade avisa se o pacote ficou desatualizado. No
+  computador, com DEBUG, as telas usam os arquivos separados.
+
+POR QUE NÃO O "CompressedManifestStaticFilesStorage"
+  Ele troca os nomes dos arquivos por nomes com hash e faz o site dar erro
+  500 se algum arquivo faltar na lista dele; como a pasta staticfiles vai no
+  repositório e não sei se a Vercel roda o collectstatic a cada deploy, ficou
+  o mesmo efeito de outro jeito: ?v=<hash> e cache de um ano só na pasta
+  gestao/app/.
+
+========================================================================
+O QUE FICOU DE FORA / PARA DEPOIS
+========================================================================
+- Modo escuro: não entrou. As telas antigas têm muitas cores fixas
+  (#fff, #202b3e...) espalhadas pelos CSS; um escuro bem feito pede passar
+  tela por tela. O Sistema (/system/) tem o modo escuro do próprio Django.
+- O editor completo do orçamento (itens, m², endereço, distância) segue
+  numa tela inteira, e não numa janela.
+- Cadastro de produto e de projeto (com envio de fotos) continua na
+  própria tela, não em janela.
+- O gráfico de Relatórios usa o Chart.js de um CDN (já era assim).
+
 VERIFICAÇÃO
 python manage.py test core
