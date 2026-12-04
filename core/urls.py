@@ -40,7 +40,7 @@ from .views_instagram import GestaoInstagramView, sincronizar_instagram
 from .views_midia import GestaoFotosView, espelhar_midia_cron, midia_banco
 from .views_interno import LoginEquipeView, SairEquipeView
 from .views_clientes import ClienteDetalheView, ClienteJanelaView, ClientesBuscaView, ClientesView
-from .views_proposta import PropostaPublicaView, RegistrarEnvioView
+from .views_proposta import AssinarPelaPropostaView, PropostaPublicaView, RegistrarEnvioView
 from .views_assinatura import assinar_como_testemunha, assinar_contrato, contrato_assinado, verificar_documento
 from .views_contrato import (AssinaturaRepresentanteView, AssinaturasView, ContratoViaView, DadosContratoView,
                              DossieView, GerarContratoView, LinkAssinaturaView, LinkTestemunhaView,
@@ -98,6 +98,7 @@ urlpatterns = [
 
     # A proposta que o cliente abre pelo link, sem login (core/proposta.py).
     path("proposta/<str:token>/", PropostaPublicaView.as_view(), name="proposta_publica"),
+    path("proposta/<str:token>/assinar/", AssinarPelaPropostaView.as_view(), name="proposta_assinar"),
     # O contrato que o cliente assina no celular (link de 24 h) e a via dele.
     path("contrato/assinar/<str:token>/", assinar_contrato, name="assinar_contrato"),
     path("contrato/assinado/<uuid:codigo>/", contrato_assinado, name="contrato_assinado"),

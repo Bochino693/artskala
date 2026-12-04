@@ -2,8 +2,10 @@
 from django.db import transaction
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views import View
 
+from . import documento_assinatura as contratos
 from . import proposta as svc
 from .models import Orcamento
 from .validacoes import mascarar_documento
@@ -12,10 +14,13 @@ from .views import SuperuserGestaoRequiredMixin
 
 def _contexto(orcamento, **extra):
     itens = list(orcamento.itens.all())
+    situacao = svc.situacao_publica(orcamento)
+    documento = contratos.documento_atual(orcamento) if situacao == "aprovada" else None
     ctx = {
         "o": orcamento,
         "itens": itens,
-        "situacao": svc.situacao_publica(orcamento),
+        "situacao": situacao,
+        "contrato": documento,
         "documento_mascarado": mascarar_documento(orcamento.cliente_documento),
         "whatsapp_empresa": svc.WHATSAPP_EMPRESA,
     }
@@ -30,7 +35,8 @@ class PropostaPublicaView(View):
         orcamento = svc.achar_pelo_token(token)
         if orcamento is None:
             raise Http404("Proposta não encontrada.")
-        resposta = render(request, self.template_name, _contexto(orcamento, respondido=request.GET.get("ok") == "1"))
+        resposta = render(request, self.template_name, _contexto(
+            orcamento, respondido=request.GET.get("ok") == "1", aviso_contrato=request.GET.get("contrato", "")))
         return svc.cabecalhos_privados(resposta)
 
     def post(self, request, token):
@@ -65,7 +71,44 @@ class PropostaPublicaView(View):
                                 documento_tentado=request.POST.get("documento", "")[:20],
                                 mensagem_tentada=request.POST.get("mensagem", "")[:2000])
                 return svc.cabecalhos_privados(render(request, self.template_name, ctx, status=400))
+        if orcamento.status == "APROVADO":
+            # Como na Lazer & Sport: aprovou, o contrato sai na hora e o cliente
+            # já cai na assinatura (link de 24 h). Se algo falhar, a aprovação
+            # está gravada e a página mostra o botão "Assinar o contrato".
+            destino = _ir_para_assinatura(orcamento)
+            if destino:
+                return redirect(destino)
         return redirect(request.path + "?ok=1")
+
+
+def _ir_para_assinatura(orcamento) -> str:
+    """O endereço para o cliente assinar agora: a via (se já assinou) ou um link novo de 24 h."""
+    documento, _ = contratos.preparar(orcamento, None, por="o cliente, ao aprovar a proposta")
+    if documento is None or documento.situacao == "substituido":
+        return ""
+    if documento.assinado:
+        return reverse("contrato_assinado", args=[documento.codigo_publico])
+    token, _ate = contratos.emitir_link(documento, canal="proposta")
+    return reverse("assinar_contrato", args=[token])
+
+
+class AssinarPelaPropostaView(View):
+    """POST /proposta/<token>/assinar/: o botão "Assinar o contrato" da proposta aprovada.
+
+    O link da proposta não vence depois de aprovada; o de assinatura vence em
+    24 h. Este botão emite um link novo sempre que o cliente volta.
+    """
+
+    def post(self, request, token):
+        if svc.tentativas_estouradas(svc.ip_da_requisicao(request), prefixo="proposta-assinar"):
+            return redirect(reverse("proposta_publica", args=[token]) + "?contrato=espera")
+        orcamento = svc.achar_pelo_token(token)
+        if orcamento is None:
+            raise Http404
+        if orcamento.status != "APROVADO":
+            return redirect("proposta_publica", token=token)
+        destino = _ir_para_assinatura(orcamento)
+        return redirect(destino or reverse("proposta_publica", args=[token]) + "?contrato=erro")
 
 
 class RegistrarEnvioView(SuperuserGestaoRequiredMixin, View):

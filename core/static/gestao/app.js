@@ -239,23 +239,40 @@
         trocar(url.href, form.dataset.trocar);
     });
 
-    /* --------------------------- mudar o status do orçamento (folha de chips) */
-    document.addEventListener("click", async e => {
-        const b = e.target.closest("[data-mudar-status]");
-        if (!b) return;
+    /* --------------------------- mudar o status do orçamento (folha de chips e o
+       "Marcar como aprovado" do faseamento, que pede confirmação antes) */
+    async function mudarStatus(b) {
         b.disabled = true;
         try {
             const r = await fetch(b.dataset.url, { method: "PUT", credentials: "same-origin",
                 headers: { "Content-Type": "application/json", "X-CSRFToken": csrf() }, body: JSON.stringify({ status: b.dataset.mudarStatus }) });
             const d = await r.json();
-            if (!d.success) throw new Error(d.erro || "erro");
+            if (!d.success) throw new Error(d.erro || "");
             fechar();
-            if (G().aviso) G().aviso("Status: " + d.status_display, "ok", 2800);
-            atualizar(".conteudo > .cabecalho-pagina, .acoes-orcamento");
+            if (G().aviso) G().aviso(d.mensagem || ("Status: " + d.status_display), "ok", d.mensagem ? 5000 : 2800);
+            atualizar(".conteudo > .cabecalho-pagina, .fases-orcamento, .acoes-orcamento");
         } catch (erro) {
-            if (G().aviso) G().aviso("Não foi possível mudar o status. Tente de novo.", "erro");
+            if (G().aviso) G().aviso(erro.message || "Não foi possível mudar o status. Tente de novo.", "erro");
             b.disabled = false;
         }
+    }
+    document.addEventListener("click", e => {
+        const b = e.target.closest("[data-mudar-status]");
+        if (b && b.dataset.confirmar === undefined) mudarStatus(b);
+    });
+    document.addEventListener("confirmado", e => {
+        const b = e.target.closest("[data-mudar-status]");
+        if (b) mudarStatus(b);
+    });
+
+    /* --------------------------- atalho: <button data-atalho="[data-gerar-link]"> aperta o botão do cartão */
+    document.addEventListener("click", e => {
+        const a = e.target.closest("[data-atalho]");
+        if (!a) return;
+        const alvo = document.querySelector(a.dataset.atalho);
+        if (!alvo) return;
+        alvo.scrollIntoView({ block: "center", behavior: "smooth" });
+        alvo.click();
     });
 
     /* ------------------------------------------------ navegação rápida

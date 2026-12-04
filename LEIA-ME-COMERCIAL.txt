@@ -5,6 +5,34 @@ Gestão (superusuário) abre as telas novas: Clientes, Assinaturas e Dados do
 contrato. Vendas e Produção continuam vendo só o que já viam.
 
 ========================================================================
+0. O CICLO COMPLETO (dezembro/2026), como na Lazer & Sport
+========================================================================
+  Orçamento -> Enviada -> Aprovada -> Contrato -> Assinado -> Testemunhas
+
+- A tela do orçamento mostra essa régua no topo e UM "Próximo passo" com o
+  botão que resolve (o código ORC-000123 é o nome do orçamento em todo lugar).
+- VALORES: itens + mão de obra/instalação + frete/deslocamento - desconto =
+  total do cliente (é o valor da proposta e do contrato). "Outros custos
+  internos" só entram no custo/lucro e não aparecem para o cliente. O botão
+  "Usar no frete" do endereço põe o deslocamento calculado no frete.
+- APROVAÇÃO TEM DUAS PORTAS: o cliente aprova no link da proposta, ou a
+  equipe toca "Marcar como aprovado" (aprovou por telefone/WhatsApp). Nas
+  duas o contrato sai na hora, sozinho.
+- ASSINATURA EM 24 H: quem aprova pelo link cai direto no contrato para
+  assinar com o dedo. Se o link de 24 h vencer, o cliente abre a proposta de
+  novo e toca "Assinar o contrato" (sai outro link). A equipe também gera o
+  link (QR Code, WhatsApp ou copiar) no próximo passo.
+- NADA DO CADASTRO DA EMPRESA TRAVA O CONTRATO: em branco, ele sai com o nome
+  ArtSkala Comunicação Visual, a sede e o foro de São Paulo/SP. Razão social,
+  CNPJ e representante em Dados do contrato são recomendados (aviso, não trava).
+- MUDOU O ORÇAMENTO APROVADO? Ao salvar, o contrato que espera assinatura é
+  refeito sozinho e os links antigos param de valer. ASSINADO, o orçamento
+  trava: não edita e não sai de Aprovado.
+- DATAS: ano digitado com 2 dígitos ("10/12/26" virava 0026 e a proposta
+  nascia vencida) agora vira 2026 na hora; os que já estavam no banco foram
+  consertados na atualização (migração 0018).
+
+========================================================================
 1. CLIENTES (Gestão > Comercial > Clientes)
 ========================================================================
 - Cada cliente tem: tipo (Pessoa física ou Empresa), nome ou razão social,

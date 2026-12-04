@@ -7,13 +7,13 @@
         {% elif cartao.situacao == "suspenso" %}<span class="etiqueta perigo">Suspenso</span>{% endif %}
     </h2>
     {% if cartao.situacao == "bloqueado" %}
-        <p>O contrato de fabricação e instalação sai quando a proposta estiver <b>aprovada</b> (pelo cliente no link ou mudando o status).</p>
+        <p>O contrato sai sozinho quando a proposta é <b>aprovada</b>: pelo cliente no link ou pela equipe (“Marcar como aprovado”).</p>
     {% elif cartao.situacao == "gerar" %}
         {% if cartao.pendencias %}
-        <div class="aviso-faixa alerta" role="status"><strong>O contrato ainda não sai:</strong><ul>{% for p in cartao.pendencias %}<li>{{ p }}</li>{% endfor %}</ul>
-            {% if cartao.faltando_empresa %}{% if pode.dados_contrato %}<a class="btn btn-secundario btn-mini" style="margin-top:6px" href="{% url 'gestao_dados_contrato' %}">Preencher Dados do contrato</a>{% else %}<p style="margin:6px 0 0">Peça a quem tem a função Gestão para preencher os Dados do contrato.</p>{% endif %}{% endif %}</div>
+        <div class="aviso-faixa alerta" role="status"><strong>O contrato ainda não sai:</strong><ul>{% for p in cartao.pendencias %}<li>{{ p }}</li>{% endfor %}</ul></div>
         {% else %}
-        <p>Gera o contrato com os itens, o valor, o pagamento e o prazo desta proposta e as cláusulas padrão. O contrato fica congelado (com código de integridade): mudar o orçamento depois não muda o que o cliente assina.</p>
+        <p>Gera o contrato com os itens, a mão de obra, o frete, o valor, o pagamento e o prazo desta proposta. Ele fica congelado (com código de integridade) até a assinatura.</p>
+        {% if cartao.observacoes %}<ul class="cartao-contrato-obs">{% for o in cartao.observacoes %}<li>{{ o }}</li>{% endfor %}</ul>{% endif %}
         <form method="post" action="{% url 'contrato_gerar' orcamento.pk %}" data-sem-aviso data-janela-normal data-confirmar="O contrato é congelado com os dados de agora. Confira itens, valor, pagamento, prazo e os dados do cliente antes." data-confirmar-titulo="Gerar o contrato?" data-confirmar-ok="Gerar contrato" data-confirmar-perigo="nao">
             {% csrf_token %}<button type="submit" class="btn btn-primario">{% icone "file-earmark-check" %}Gerar contrato</button>
         </form>
@@ -31,8 +31,9 @@
             <div class="aviso-faixa erro">A proposta não está mais aprovada: o contrato está suspenso e os links não valem. Aprove de novo para gerar outro contrato.</div>
             <a class="btn btn-secundario btn-mini" href="{% url 'contrato_via' d.pk %}">Ver contrato</a>
         {% else %}
-            {% if cartao.mudou %}<div class="aviso-faixa alerta">O orçamento mudou depois que o contrato foi gerado. Se mudou algo do contrato, use “Gerar de novo” (os links antigos param de valer).</div>{% endif %}
-            <p>Gerado em {{ d.criado_em|date:"d/m/Y H:i" }} · integridade <code class="codigo-mini">{{ d.hash_conteudo|slice:":12" }}…</code> · {{ d.links_gerados }} link{{ d.links_gerados|pluralize }} gerado{{ d.links_gerados|pluralize }}.</p>
+            {% if cartao.mudou %}<div class="aviso-faixa alerta">O orçamento mudou depois que o contrato foi gerado. Use “Gerar de novo” (os links antigos param de valer).</div>{% endif %}
+            <p>Gerado em {{ d.criado_em|date:"d/m/Y H:i" }} · integridade <code class="codigo-mini">{{ d.hash_conteudo|slice:":12" }}…</code> · {{ d.links_gerados }} link{{ d.links_gerados|pluralize }} gerado{{ d.links_gerados|pluralize }}. Cada link vale 24 horas; o cliente também assina pela página da proposta.</p>
+            {% if cartao.observacoes %}<ul class="cartao-contrato-obs">{% for o in cartao.observacoes %}<li>{{ o }}</li>{% endfor %}</ul>{% endif %}
             <div class="contrato-link" data-contrato-link data-url="{% url 'contrato_link' d.pk %}">
                 <div class="acoes-linha">
                     <button type="button" class="btn btn-primario" data-gerar-link>{% icone "qr-code" %}Gerar link de assinatura (24 h)</button>

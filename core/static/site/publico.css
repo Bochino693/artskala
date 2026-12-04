@@ -169,3 +169,18 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .confirmar-dados div { display: flex; justify-content: space-between; gap: 10px; }
 .confirmar-dados dt { color: var(--fraco); }
 .confirmar-dados dd { margin: 0; font-weight: 700; }
+
+/* Proposta aprovada -> assinar o contrato (3 passos, um botão) */
+.proposta-contrato { border-color: #bfe3d2; }
+.proposta-contrato form { margin: 6px 0 0; }
+.proposta-contrato .botao-principal { width: 100%; }
+.passos-cliente { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 14px; padding: 0; counter-reset: passo; }
+.passos-cliente li { position: relative; display: grid; justify-items: center; gap: 6px; text-align: center; font-size: 12.5px; font-weight: 600; color: var(--fraco); }
+.passos-cliente li::before { content: ""; position: absolute; top: 13px; left: calc(-50% + 18px); right: calc(50% + 18px); height: 2px; background: var(--linha); }
+.passos-cliente li:first-child::before { display: none; }
+.passos-cliente li span { position: relative; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--linha); background: var(--papel); font-size: 13px; font-weight: 800; }
+.passos-cliente li.feito { color: var(--verde); }
+.passos-cliente li.feito span { border-color: var(--verde); background: var(--verde); color: #fff; }
+.passos-cliente li.feito::before, .passos-cliente li.atual::before { background: var(--verde); }
+.passos-cliente li.atual { color: var(--tinta); }
+.passos-cliente li.atual span { border-color: var(--vermelho); color: var(--vermelho); box-shadow: 0 0 0 4px #fdeef0; }

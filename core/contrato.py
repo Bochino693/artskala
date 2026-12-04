@@ -12,12 +12,14 @@ assinou nunca muda.
 As marcas entre chaves são preenchidas com os dados de cada contrato:
   {total} {total_extenso} {forma_pagamento} {prazo} {data_prevista}
   {garantia_meses} {garantia_extenso} {multa} {multa_extenso}
-  {foro} {codigo} {local_instalacao}
+  {foro} {codigo} {titulo_proposta} {local_instalacao}
 Os números de garantia (meses) e multa (%) e a cidade do foro vêm de
 Gestão > Dados do contrato.
 
-Este módulo também escreve números e datas por extenso e diz o que falta
-para o contrato sair (`pendencias`). A regra do documento (gerar, link,
+COMO NA LAZER & SPORT, NADA DE CADASTRO TRAVA O CONTRATO: só a proposta
+aprovada e com itens (`pendencias`). O que convém completar (razão social,
+CNPJ, representante, pagamento "a combinar") vira aviso no cartão
+(`observacoes`), sem segurar o botão. A regra do documento (gerar, link,
 assinar) mora em core/documento_assinatura.py.
 """
 from __future__ import annotations
@@ -38,8 +40,8 @@ TITULO_CURTO = "Contrato de fabricação e instalação"
 CLAUSULAS = [
     {"titulo": "DO OBJETO", "clausulas": [
         {"texto": "O objeto deste contrato é a fabricação e a instalação, pela CONTRATADA, das peças de comunicação "
-                  "visual descritas no quadro abaixo, conforme a proposta {codigo} aprovada pelo CONTRATANTE, no "
-                  "seguinte local: {local_instalacao}.",
+                  "visual descritas no quadro abaixo, conforme a proposta {codigo} ({titulo_proposta}) aprovada pelo "
+                  "CONTRATANTE, no seguinte local: {local_instalacao}.",
          "itens": True,
          "paragrafos": [
              "Serviços, materiais ou alterações que não estejam no quadro acima não fazem parte deste contrato "
@@ -50,7 +52,8 @@ CLAUSULAS = [
         {"texto": "Pelo objeto deste contrato, o CONTRATANTE pagará à CONTRATADA o valor total de {total} "
                   "({total_extenso}), da seguinte forma: {forma_pagamento}.",
          "paragrafos": [
-             "O valor inclui os materiais, a fabricação e a instalação descritos no quadro da Cláusula 1ª. Taxas "
+             "O valor inclui os materiais, a fabricação, a mão de obra, a instalação e o frete/deslocamento "
+             "descritos no quadro da Cláusula 1ª. Taxas "
              "de licenças e alvarás, serviços de terceiros (eletricista, serralheria, andaime ou plataforma "
              "especial) e obras no imóvel não estão incluídos, salvo se constarem do quadro.",
          ]},
@@ -253,7 +256,7 @@ def _limpo(texto):
 
 
 def qualificacao_contratada(c: dict) -> str:
-    nome = c.get("razao_social") or "a CONTRATADA"
+    nome = c.get("razao_social") or c.get("nome_fantasia") or "a CONTRATADA"
     partes = [nome]
     if c.get("nome_fantasia") and c["nome_fantasia"] != nome:
         partes.append(f"nome fantasia {c['nome_fantasia']}")
@@ -307,14 +310,25 @@ def secoes(valores: dict) -> list[dict]:
     return saida
 
 
-def pendencias(orcamento, dados) -> list[str]:
-    """O que IMPEDE o contrato de sair (frases curtas)."""
+def pendencias(orcamento, dados=None) -> list[str]:
+    """O que IMPEDE o contrato de sair: só a proposta não aprovada ou sem itens."""
     falta = []
     if orcamento.status != "APROVADO":
         falta.append(f"o orçamento precisa estar aprovado (hoje: {orcamento.get_status_display()})")
     if not orcamento.itens.exists():
         falta.append("o orçamento não tem itens")
-    essenciais = dados.faltando_essencial()
-    if essenciais:
-        falta.append("faltam dados da empresa em Dados do contrato: " + ", ".join(essenciais))
     return falta
+
+
+def observacoes(orcamento, dados) -> list[str]:
+    """O que convém saber antes de mandar (nada disso trava o contrato)."""
+    saida = []
+    recomendado = dados.faltando_recomendado()
+    if recomendado:
+        saida.append("Dados do contrato em branco (" + ", ".join(recomendado) + "): o contrato sai com o nome "
+                     "fantasia e “seu representante legal”.")
+    if orcamento.forma_pagamento == "A_COMBINAR":
+        saida.append("Forma de pagamento “A combinar”: a Cláusula 2ª sai “conforme combinado entre as partes”.")
+    if not (orcamento.prazo_execucao or "").strip():
+        saida.append("Sem prazo de execução: a Cláusula 3ª sai “a ser combinado entre as partes”.")
+    return saida

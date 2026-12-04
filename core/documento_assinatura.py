@@ -41,8 +41,8 @@ from . import contrato
 from .dinheiro import codigo, formatar_brl
 from .models import DadosContrato, DocumentoAssinatura, Orcamento
 from .validacoes import (
-    documento_valido, formatar_cep, formatar_documento, formatar_telefone, mascarar_documento, somente_digitos,
-    tipo_documento,
+    cnpj_valido, documento_valido, formatar_cep, formatar_documento, formatar_telefone, mascarar_documento,
+    somente_digitos, tipo_documento,
 )
 
 VALIDADE_DO_LINK = 24 * 60 * 60
@@ -78,16 +78,20 @@ def _endereco(obj) -> str:
 
 
 def _contratada(dados) -> dict:
+    """A CONTRATADA no retrato: o que está em Dados do contrato e, em branco, os
+    dados públicos da ArtSkala (DadosContrato.PADRAO). Nunca trava."""
+    nome_fantasia = dados.valor("nome_fantasia")
+    cidade = dados.valor("cidade_foro")
     return {
-        "razao_social": _limpo(dados.razao_social),
-        "nome_fantasia": _limpo(dados.nome_fantasia),
-        "cnpj": formatar_documento(dados.cnpj),
-        "endereco_sede": _limpo(dados.endereco_sede),
+        "razao_social": _limpo(dados.razao_social) or nome_fantasia,
+        "nome_fantasia": nome_fantasia,
+        "cnpj": formatar_documento(dados.cnpj) if cnpj_valido(somente_digitos(dados.cnpj)) else "",
+        "endereco_sede": dados.valor("endereco_sede"),
         "representante_nome": _limpo(dados.representante_nome),
         "representante_rg": _limpo(dados.representante_rg),
         "representante_endereco": _limpo(dados.representante_endereco),
-        "foro": "/".join(p for p in (_limpo(dados.cidade_foro), _limpo(dados.uf_foro).upper()) if p),
-        "cidade": _limpo(dados.cidade_foro),
+        "foro": "/".join(p for p in (cidade, dados.valor("uf_foro").upper()) if p),
+        "cidade": cidade,
     }
 
 
@@ -110,7 +114,8 @@ def impressao_do_orcamento(orcamento) -> str:
     itens = [(i.nome_display(), i.quantidade, str(i.valor_unitario)) for i in orcamento.itens.all()]
     chave = [itens, str(orcamento.valor_total()), orcamento.forma_pagamento, orcamento.prazo_execucao,
              str(orcamento.data_prevista_entrega or ""), orcamento.cliente_nome, orcamento.cliente_documento,
-             _endereco(orcamento)]
+             _endereco(orcamento), orcamento.titulo, str(orcamento.mao_de_obra), str(orcamento.frete),
+             str(orcamento.desconto_percentual), orcamento.cliente_telefone, orcamento.cliente_email]
     return hashlib.sha256(json.dumps(chave, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:20]
 
 
@@ -134,7 +139,7 @@ def retrato(orcamento, dados=None) -> dict:
     forma_texto = "conforme combinado entre as partes, por escrito" if orcamento.forma_pagamento == "A_COMBINAR" else forma
     local = _endereco(orcamento) or "a ser combinado entre as partes"
     valores = {
-        "codigo": codigo(orcamento), "local_instalacao": local,
+        "codigo": codigo(orcamento), "titulo_proposta": _limpo(orcamento.titulo), "local_instalacao": local,
         "total": formatar_brl(total), "total_extenso": contrato.reais_por_extenso(total),
         "forma_pagamento": forma_texto, "prazo": prazo, "data_prevista": data_prevista,
         "garantia_meses": f"{dados.garantia_meses:02d}", "garantia_extenso": contrato.numero_por_extenso(dados.garantia_meses),
@@ -161,8 +166,13 @@ def retrato(orcamento, dados=None) -> dict:
         "local_instalacao": local,
         "itens": itens,
         "valores": {
+            "itens": formatar_brl(orcamento.valor_itens()),
+            "mao_de_obra": formatar_brl(orcamento.mao_de_obra) if orcamento.mao_de_obra else "",
+            "frete": formatar_brl(orcamento.frete) if orcamento.frete else "",
             "bruto": formatar_brl(orcamento.valor_bruto()),
-            "desconto": formatar_brl(orcamento.valor_desconto()) if orcamento.desconto_percentual else "",
+            "desconto": formatar_brl(orcamento.valor_desconto()) if orcamento.valor_desconto() else "",
+            "desconto_percentual": f"{orcamento.desconto_percentual.normalize():f}".replace(".", ",")
+            if orcamento.desconto_percentual else "",
             "total": formatar_brl(total),
             "total_extenso": contrato.reais_por_extenso(total),
         },
@@ -215,7 +225,7 @@ def situacao_do_cartao(orcamento, documento) -> str:
     return documento.situacao
 
 
-def gerar(orcamento, usuario):
+def gerar(orcamento, usuario, *, por=""):
     with transaction.atomic():
         orcamento = Orcamento.objects.select_for_update().get(pk=orcamento.pk)
         dados = DadosContrato.atual()
@@ -234,9 +244,41 @@ def gerar(orcamento, usuario):
             orcamento=orcamento, conteudo=conteudo, hash_conteudo=hash_do_retrato(conteudo),
             criado_por=usuario if getattr(usuario, "is_authenticated", False) else None,
         )
-    por = (usuario.get_full_name() or usuario.username) if getattr(usuario, "is_authenticated", False) else "equipe"
+    if not por:
+        por = (usuario.get_full_name() or usuario.username) if getattr(usuario, "is_authenticated", False) else "equipe"
     anotar(documento, "gerado", por=por, refeito=bool(anteriores))
     return documento
+
+
+def desatualizado(documento, orcamento) -> bool:
+    """O orçamento mudou depois que este contrato (ainda não assinado) saiu?"""
+    return bool(documento and not documento.assinado
+                and (documento.conteudo or {}).get("origem") != impressao_do_orcamento(orcamento))
+
+
+def preparar(orcamento, usuario=None, *, por=""):
+    """O contrato pronto para o link de 24 h, sem ninguém clicar em "Gerar".
+
+    Chamado quando a proposta é APROVADA (pelo cliente no link ou pela equipe)
+    e quando a equipe salva o orçamento aprovado: gera o contrato que falta, ou
+    REFAZ o que espera assinatura se o orçamento mudou (os links velhos morrem
+    na hora). Assinado não muda. Devolve (documento, "gerado"|"refeito"|""),
+    e nunca derruba quem chama: a aprovação e o orçamento ficam gravados.
+    """
+    import logging
+    documento = documento_atual(orcamento)
+    if documento is not None and documento.assinado:
+        return documento, ""
+    if contrato.pendencias(orcamento):
+        return documento, ""
+    if documento is not None and not desatualizado(documento, orcamento):
+        return documento, ""
+    try:
+        novo = gerar(orcamento, usuario, por=por)
+    except Exception:  # noqa: BLE001 -- a aprovação/edição já está gravada; o cartão oferece "Gerar contrato"
+        logging.getLogger(__name__).exception("Contrato do orçamento %s não foi preparado", orcamento.pk)
+        return documento, ""
+    return novo, ("refeito" if documento is not None else "gerado")
 
 
 # ======================================================================
@@ -266,7 +308,7 @@ def _nasceu_em(token) -> int:
         return 0
 
 
-CANAIS = {"painel": "QR / link do painel", "whatsapp": "WhatsApp"}
+CANAIS = {"painel": "QR / link do painel", "whatsapp": "WhatsApp", "proposta": "pela proposta (o cliente)"}
 
 
 def emitir_link(documento, canal="painel"):

@@ -61,7 +61,7 @@ class PropostaTests(TestCase):
         self.assertNotContains(r, CPF)
         self.assertContains(r, f"{CPF[:3]}.***.***-{CPF[-2:]}")
         self.assertEqual(r["Cache-Control"], "no-store")
-        self.assertEqual(r["Referrer-Policy"], "no-referrer")
+        self.assertEqual(r["Referrer-Policy"], "same-origin")   # no-referrer = Origin null = CSRF 403
         self.assertIn("noindex", r["X-Robots-Tag"])
         # token chutado ou de outro formato
         self.assertEqual(self.client.get("/proposta/" + "A" * 32 + "/").status_code, 404)
@@ -125,7 +125,7 @@ class PropostaTests(TestCase):
         self.o.status = "APROVADO"
         self.o.save()
         pagina = self.client.get(f"/interno/orcamentos/{self.o.pk}/")
-        self.assertContains(pagina, "só para consulta")
+        self.assertContains(pagina, "pelo mesmo link o cliente assina o contrato")
         r = self.client.post(f"/interno/orcamentos/{self.o.pk}/enviar/")
         self.assertEqual(r.json()["mudou"], False)
         self.o.refresh_from_db()

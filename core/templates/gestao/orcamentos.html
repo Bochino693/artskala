@@ -1,17 +1,17 @@
 {% extends "gestao/base_gestao.html" %}
 {% load static artskala %}
 {% load l10n %}
-{% block titulo %}{% if orcamento %}{{ orcamento.titulo }}{% else %}Orçamentos{% endif %}{% endblock %}
+{% block titulo %}{% if orcamento %}{{ orcamento|codigo }} · {{ orcamento.titulo }}{% else %}Orçamentos{% endif %}{% endblock %}
 
 {% block conteudo %}
 <div class="cabecalho-pagina">
     <div>
         <div class="eyebrow">
-            {% if orcamento %}<a href="{% url 'orcamentos' %}">← Orçamentos</a> · #{{ orcamento.id }}{% else %}Comercial{% endif %}
+            {% if orcamento %}<a href="{% url 'orcamentos' %}">← Orçamentos</a> · {{ orcamento|codigo }}{% else %}Comercial{% endif %}
         </div>
         <h1 class="titulo-pagina">{% if orcamento %}{{ orcamento.titulo }}{% else %}Orçamentos{% endif %}</h1>
         <div class="subtitulo-pagina">
-            {% if orcamento %}Criado em {{ orcamento.criacao|date:"d/m/Y" }}{% else %}Registre orçamentos de produtos, projetos ou itens avulsos com custo, venda e lucro estimado.{% endif %}
+            {% if orcamento %}{{ orcamento.cliente_nome|default:"Sem cliente" }} · criado em {{ orcamento.criacao|date:"d/m/Y" }}{% if orcamento.data_validade %} · válido até {{ orcamento.data_validade|date:"d/m/Y" }}{% endif %} · <strong>{{ orcamento.valor_total|brl }}</strong>{% else %}Registre orçamentos de produtos, projetos ou itens avulsos com custo, venda e lucro estimado.{% endif %}
         </div>
     </div>
 
@@ -31,6 +31,9 @@
     </template>
     {% endif %}
 </div>
+
+{% if orcamento and fases %}{% include "gestao/partes/fases_orcamento.html" %}{% endif %}
+{% if orcamento and travado %}<div class="aviso-faixa ok" role="status">{% icone "shield-check" %} {{ travado }}</div>{% endif %}
 
 {% if orcamento and envio or orcamento and cartao %}
 <div class="acoes-orcamento" style="margin-bottom:20px">
@@ -76,11 +79,15 @@
                     <td><span class="selo {% if item.esta_expirado %}EXPIRADO{% else %}{{ item.status }}{% endif %}">{% if item.esta_expirado %}Expirado{% else %}{{ item.get_status_display }}{% endif %}</span>{% if item.resposta == "AJUSTE" and item.status == "ENVIADO" %} <span class="etiqueta alerta">Ajuste pedido</span>{% endif %}</td>
                     <td>{{ item.data_validade|date:"d/m/Y"|default:"—" }}</td>
                     <td class="num"><strong>{{ item.valor_total|brl }}</strong></td>
-                    <td class="col-num"><div class="acoes-linha"><a class="btn btn-secundario btn-mini btn-so-icone" href="{% url 'orcamento_detalhe' item.pk %}" data-ficha="{% url 'orcamento_ficha' item.pk %}" data-ficha-titulo="Orçamento #{{ item.pk }}" aria-label="Resumo" title="Resumo rápido">{% icone "eye" %}</a><a class="btn btn-secundario btn-mini btn-so-icone" href="{% url 'orcamento_detalhe' item.pk %}" data-janela="{% url 'orcamento_editor' item.pk %}" data-janela-larga data-janela-titulo="Editar: {{ item.titulo }}" aria-label="Editar na janela" title="Editar">{% icone "pencil-square" %}</a><a class="btn btn-primario btn-mini" href="{% url 'orcamento_detalhe' item.pk %}" data-pre>Abrir{% icone "chevron-right" %}</a></div></td>
+                    <td class="col-num"><div class="acoes-linha"><a class="btn btn-secundario btn-mini btn-so-icone" href="{% url 'orcamento_detalhe' item.pk %}" data-ficha="{% url 'orcamento_ficha' item.pk %}" data-ficha-titulo="{{ item|codigo }}" aria-label="Resumo" title="Resumo rápido">{% icone "eye" %}</a><a class="btn btn-secundario btn-mini btn-so-icone" href="{% url 'orcamento_detalhe' item.pk %}" data-janela="{% url 'orcamento_editor' item.pk %}" data-janela-larga data-janela-titulo="Editar {{ item|codigo }}: {{ item.titulo }}" aria-label="Editar na janela" title="Editar">{% icone "pencil-square" %}</a><a class="btn btn-primario btn-mini" href="{% url 'orcamento_detalhe' item.pk %}" data-pre>Abrir{% icone "chevron-right" %}</a></div></td>
                 </tr>
                 <tr class="linha-detalhe" hidden><td colspan="9"><div class="detalhe">
                     <div><h5>Itens</h5><ul>{% for i in item.itens.all %}<li><span>{{ i.quantidade }}× {{ i.nome_display }}</span><span>{{ i.subtotal|brl }}</span></li>{% empty %}<li><span>Sem itens</span><span>—</span></li>{% endfor %}</ul></div>
                     <div><h5>Valores</h5><ul>
+                        <li><span>Itens</span><span>{{ item.valor_itens|brl }}</span></li>
+                        {% if item.mao_de_obra %}<li><span>Mão de obra / instalação</span><span>{{ item.mao_de_obra|brl }}</span></li>{% endif %}
+                        {% if item.frete %}<li><span>Frete / deslocamento</span><span>{{ item.frete|brl }}</span></li>{% endif %}
+                        {% if item.desconto_percentual %}<li><span>Desconto {{ item.desconto_percentual|pct }}</span><span>−{{ item.valor_desconto|brl }}</span></li>{% endif %}
                         <li><span>Total</span><span>{{ item.valor_total|brl }}</span></li>
                         <li><span>Custo</span><span>{{ item.custo_total|brl }}</span></li>
                         <li><span>Lucro</span><span>{{ item.lucro_estimado|brl }}</span></li>
@@ -144,6 +151,6 @@
     }
 })();
 </script>
-<script src="{% static 'gestao/proposta-envio.js' %}?v=20261130"></script>
-<script src="{% static 'gestao/contrato-cartao.js' %}?v=20261130"></script>
+<script src="{% static 'gestao/proposta-envio.js' %}?v=20261204"></script>
+<script src="{% static 'gestao/contrato-cartao.js' %}?v=20261204"></script>
 {% endblock %}

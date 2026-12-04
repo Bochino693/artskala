@@ -151,3 +151,36 @@
 /* testemunhas no cartão do contrato */
 .testemunhas-bloco { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--linha); }
 .testemunhas-bloco h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; flex-wrap: wrap; }
+
+/* ------------------------------------------------ faseamento do orçamento (core/fases.py) */
+.fases-orcamento { border: 1px solid var(--linha); border-radius: 14px; background: var(--ak-c-sup, #fff); padding: 14px 16px; margin-bottom: 16px; box-shadow: var(--sombra); }
+.fases-trilho { display: flex; gap: 0; margin: 0 0 12px; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
+.fases-trilho::-webkit-scrollbar { display: none; }
+.fase { position: relative; display: flex; align-items: center; gap: 8px; flex: 1 0 auto; min-width: 118px; padding-right: 18px; }
+.fase:not(:last-child)::after { content: ""; position: absolute; right: 6px; top: 50%; width: 8px; height: 2px; border-radius: 2px; background: var(--ak-c-borda, #cbd3e0); }
+.fase-bola { display: grid; place-items: center; flex: 0 0 28px; width: 28px; height: 28px; border-radius: 50%; font-size: 12.5px; font-weight: 800;
+    border: 2px solid var(--ak-c-borda, #cbd3e0); color: var(--ak-c-texto, #6b778c); background: transparent; }
+.fase-texto { display: flex; flex-direction: column; line-height: 1.2; }
+.fase-texto strong { font-size: 13px; }
+.fase-texto small { font-size: 11.5px; color: var(--ak-c-texto, #6b778c); opacity: .85; white-space: nowrap; }
+.fase.depois { opacity: .55; }
+.fase.feito .fase-bola { background: #16a06c; border-color: #16a06c; color: #fff; }
+.fase.atual .fase-bola { border-color: #c9233c; color: #c9233c; box-shadow: 0 0 0 4px rgba(201, 35, 60, .14); }
+.fase.desvio .fase-bola { background: #d99a17; border-color: #d99a17; color: #fff; }
+.fase-passo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px;
+    background: var(--ak-c-azul-claro, #ebf3fc); color: var(--ak-c-azul-texto, #1f4f80); }
+.fase-passo p { margin: 0; flex: 1 1 260px; font-size: 13.5px; }
+.fase-passo.desvio { background: var(--ak-c-ambar-claro, #fff8e6); color: var(--ak-c-ambar-texto, #6f5714); }
+.fase-passo.ok { background: var(--ak-c-verde-claro, #eaf7f1); color: var(--ak-c-verde-texto, #12634a); }
+.fase-passo .acoes-linha { gap: 8px; margin: 0; }
+.fase-passo form { margin: 0; }
+.cartao-contrato-obs { margin: 0 0 10px; padding-left: 18px; font-size: 12.5px; color: var(--ak-c-texto, #6b778c); }
+
+/* ------------------------------------------------ valores do orçamento (editor) */
+.valores-resumo { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 4px 0 0; }
+.valores-resumo > div { padding: 10px 12px; border: 1px solid var(--linha); border-radius: 12px; }
+.valores-resumo dt { font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ak-c-texto, #6b778c); }
+.valores-resumo dd { margin: 2px 0 0; font-family: var(--fonte-dados); font-size: 15px; font-weight: 600; white-space: nowrap; }
+.valores-resumo .total { border-color: #16a06c; background: var(--ak-c-verde-claro, #eaf7f1); color: var(--ak-c-verde-texto, #12634a); }
+.valores-resumo .total dd { font-size: 17px; font-weight: 800; }
+@media (max-width: 900px) { .valores-resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); } .valores-resumo .total { grid-column: 1 / -1; } }

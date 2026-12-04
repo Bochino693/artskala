@@ -15,7 +15,11 @@
     const template = q("#template-linha-item");
     const btnAdd = q("#btn-add-item");
     const descontoInput = q("[name=desconto_percentual]");
+    const maoInput = q("[name=mao_de_obra]");
+    const freteInput = q("[name=frete]");
+    const custoExtraInput = q("[name=custo_extra]");
     const totalEl = q("#total-estimado");
+    const escrever = (sel, texto) => { const el = q(sel); if (el) el.textContent = texto; };
     const totalBrutoEl = q("#total-bruto");
     const totalCustoEl = q("#total-custo");
     const totalLucroEl = q("#total-lucro");
@@ -37,11 +41,22 @@
             bruto += subtotal;
             custoTotal += custoLinha;
         });
-        const desconto = numero(descontoInput.value);
-        const final = bruto - (bruto * desconto / 100);
-        totalBrutoEl.textContent = formatarMoeda(bruto);
-        totalCustoEl.textContent = formatarMoeda(custoTotal);
-        totalLucroEl.textContent = formatarMoeda(final - custoTotal);
+        // A mesma conta de Orcamento.valor_total: itens + mão de obra + frete − desconto.
+        const itens = bruto;
+        const mao = maoInput ? numero(maoInput.value) : 0;
+        const frete = freteInput ? numero(freteInput.value) : 0;
+        const antes = itens + mao + frete;
+        const pct = Math.min(Math.max(numero(descontoInput.value), 0), 100);
+        const desconto = Math.round(antes * pct) / 100;
+        const final = Math.max(antes - desconto, 0);
+        const custo = custoTotal + (custoExtraInput ? numero(custoExtraInput.value) : 0);
+        escrever("#total-itens", formatarMoeda(itens));
+        escrever("#total-mao", formatarMoeda(mao));
+        escrever("#total-frete", formatarMoeda(frete));
+        escrever("#total-desconto", (desconto ? "− " : "") + formatarMoeda(desconto) + (pct ? ` (${String(pct).replace(".", ",")}%)` : ""));
+        totalBrutoEl.textContent = formatarMoeda(antes);
+        totalCustoEl.textContent = formatarMoeda(custo);
+        totalLucroEl.textContent = formatarMoeda(final - custo);
         totalEl.textContent = formatarMoeda(final);
     }
 
@@ -72,7 +87,13 @@
             if (opcao && opcao.dataset.custo) definir(custoInput, opcao.dataset.custo);
             recalcularTotais();
         });
-        projetoSelect.addEventListener("change", () => { projetoHidden.value = projetoSelect.value; });
+        projetoSelect.addEventListener("change", () => {
+            projetoHidden.value = projetoSelect.value;
+            const opcao = projetoSelect.selectedOptions[0];
+            if (opcao && Number(opcao.dataset.preco) > 0 && !numero(valorInput.value)) definir(valorInput, opcao.dataset.preco);
+            if (opcao && Number(opcao.dataset.custo) > 0 && !numero(custoInput.value)) definir(custoInput, opcao.dataset.custo);
+            recalcularTotais();
+        });
         linha.querySelectorAll("input, select").forEach((el) => el.addEventListener("input", recalcularTotais));
         linha.querySelector(".btn-remover-item").addEventListener("click", () => { linha.remove(); recalcularTotais(); });
         linha.querySelector(".btn-m2").addEventListener("click", (e) => abrirM2(linha, e.currentTarget));
@@ -142,7 +163,17 @@
         });
         setTimeout(() => pop && pop.querySelector("input").focus(), 0);
     }
-    descontoInput.addEventListener("input", recalcularTotais);
+    [descontoInput, maoInput, freteInput, custoExtraInput].forEach(el => el && el.addEventListener("input", recalcularTotais));
+    form._recalcular = recalcularTotais;
+
+    // Data com ano de 2 dígitos ("10/12/26" vira 0026 no campo de data): vira 2026
+    // na hora, para a proposta não nascer vencida. O servidor faz o mesmo.
+    form.addEventListener("change", (e) => {
+        const el = e.target;
+        if (!(el instanceof HTMLInputElement) || el.type !== "date" || !el.value) return;
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(el.value);
+        if (m && Number(m[1]) < 100) el.value = `${2000 + Number(m[1])}-${m[2]}-${m[3]}`;
+    });
 
     const itensExistentes = JSON.parse((q("#itens-orcamento") || {}).textContent || "[]");
 

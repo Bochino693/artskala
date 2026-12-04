@@ -41,9 +41,9 @@ def cartao_do_contrato(request, orcamento) -> dict:
         "documento": documento,
         "situacao": situacao,
         "pendencias": contrato.pendencias(orcamento, dados) if situacao in ("gerar", "bloqueado") else [],
-        "faltando_empresa": dados.faltando_essencial(),
-        "mudou": bool(documento and not documento.assinado
-                      and (documento.conteudo or {}).get("origem") != svc.impressao_do_orcamento(orcamento)),
+        # avisos que NÃO travam (como na Lazer & Sport): o contrato sai assim mesmo
+        "observacoes": contrato.observacoes(orcamento, dados) if situacao in ("gerar", "aguardando") else [],
+        "mudou": svc.desatualizado(documento, orcamento),
         "diario": svc.linhas_do_diario(documento)[:8] if documento else [],
     }
     if documento:
@@ -216,8 +216,8 @@ class DadosContratoView(SuperuserGestaoRequiredMixin, View):
     def _ctx(self, dados, form):
         from .models import TestemunhaHabitual
         assinatura = rep.atual()
-        return {"dados": dados, "form": form, "faltando": dados.faltando_essencial(),
-                "recomendado": dados.faltando_recomendado(),
+        return {"dados": dados, "form": form, "faltando": [],
+                "recomendado": dados.faltando_recomendado(), "padrao": DadosContrato.PADRAO,
                 "assinatura": assinatura, "assinatura_img": rep.data_url(assinatura.png) if assinatura else "",
                 "habituais": TestemunhaHabitual.objects.filter(ativo=True),
                 "secao_ativa": "dados_contrato"}
@@ -253,11 +253,7 @@ class DadosContratoView(SuperuserGestaoRequiredMixin, View):
         dados = form.save(commit=False)
         dados.atualizado_por = request.user
         dados.save()
-        falta = dados.faltando_essencial()
-        if falta:
-            messages.info(request, "Salvo. Ainda falta para o contrato sair: " + ", ".join(falta) + ".")
-        else:
-            messages.success(request, "Dados do contrato salvos. Valem para os contratos gerados daqui em diante.")
+        messages.success(request, "Dados do contrato salvos. Valem para os contratos gerados daqui em diante.")
         return redirect("gestao_dados_contrato")
 
 

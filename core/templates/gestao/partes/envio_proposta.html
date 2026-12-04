@@ -17,7 +17,8 @@
         <div class="aviso-faixa alerta" role="status">{{ envio.motivo }}</div>
     {% else %}
         {% if envio.modo == "consulta" %}
-        <p>Proposta {{ orcamento.get_status_display|lower }}: o link abre só para consulta, sem os botões de aprovar ou recusar, e o status não muda.</p>
+        {% if orcamento.status == "APROVADO" %}<p>Proposta aprovada: pelo mesmo link o cliente assina o contrato (cada link de assinatura vale 24 h e ele pode pedir outro ali).</p>
+        {% else %}<p>Proposta {{ orcamento.get_status_display|lower }}: o link abre só para consulta, sem os botões de aprovar ou recusar, e o status não muda.</p>{% endif %}
         {% else %}
         <p>O cliente abre pelo link, sem login, e aprova, pede ajuste ou recusa. Enviar marca a proposta como <b>Enviada</b>. A página não mostra custo nem margem.</p>
         {% endif %}

@@ -86,14 +86,19 @@ class BaseContrato(TestCase):
 
 
 class GerarContratoTests(BaseContrato):
-    def test_sem_dados_da_empresa_nao_sai_e_a_tela_diz_o_que_falta(self):
-        self.assertEqual(DadosContrato.atual().razao_social, "")          # nada inventado
+    def test_sem_dados_da_empresa_o_contrato_sai_com_os_dados_publicos(self):
+        """Como na Lazer & Sport: nada do cadastro da empresa trava o contrato."""
+        self.assertEqual(DadosContrato.atual().razao_social, "")
         pagina = self.client.get(f"/interno/orcamentos/{self.o.pk}/")
-        self.assertContains(pagina, "razão social, CNPJ, cidade do foro")
+        self.assertNotContains(pagina, "O contrato ainda não sai")
+        self.assertContains(pagina, "Dados do contrato em branco")         # aviso, não trava
         self.client.post(f"/interno/orcamentos/{self.o.pk}/contrato/")
-        self.assertFalse(DocumentoAssinatura.objects.exists())
+        doc = DocumentoAssinatura.objects.get(orcamento=self.o)
+        self.assertIn("ArtSkala", str(doc.conteudo["contratada"]))
+        self.assertIn("Comarca de São Paulo/SP", str(doc.conteudo))
         tela = self.client.get("/interno/dados-do-contrato/")
-        self.assertContains(tela, "O contrato ainda não sai")
+        self.assertNotContains(tela, "O contrato ainda não sai")
+        self.assertContains(tela, "nada aqui trava o contrato")
         r = self.client.post("/interno/dados-do-contrato/", {"razao_social": "X Ltda", "cnpj": "11.111.111/1111-11",
                                                               "cidade_foro": "Y", "garantia_meses": "12", "multa_percentual": "20"})
         self.assertContains(r, "CNPJ inválido", status_code=400)
@@ -109,7 +114,7 @@ class GerarContratoTests(BaseContrato):
         self.o.save()
         self.client.post(f"/interno/orcamentos/{self.o.pk}/contrato/")
         self.assertFalse(DocumentoAssinatura.objects.exists())
-        self.assertContains(self.client.get(f"/interno/orcamentos/{self.o.pk}/"), "estiver <b>aprovada</b>")
+        self.assertContains(self.client.get(f"/interno/orcamentos/{self.o.pk}/"), "sai sozinho quando a proposta é <b>aprovada</b>")
 
     def test_retrato_congelado_com_clausulas(self):
         doc = self.gerar()

@@ -1,4 +1,4 @@
-{% load artskala %}<span hidden data-ficha-titulo="Orçamento #{{ o.pk }} · {{ o.titulo }}"></span>
+{% load artskala %}<span hidden data-ficha-titulo="{{ o|codigo }} · {{ o.titulo }}"></span>
 <div class="ficha-cabeca">
     <div style="flex:1">
         <h3>{{ o.titulo }} <code class="codigo-mini">{{ o|codigo }}</code></h3>
@@ -24,7 +24,9 @@
         {% endfor %}
     </ul>
     <div class="ficha-totais">
-        <div><span>Subtotal</span><span>{{ o.valor_bruto|brl }}</span></div>
+        <div><span>Itens</span><span>{{ o.valor_itens|brl }}</span></div>
+        {% if o.mao_de_obra %}<div><span>Mão de obra / instalação</span><span>{{ o.mao_de_obra|brl }}</span></div>{% endif %}
+        {% if o.frete %}<div><span>Frete / deslocamento</span><span>{{ o.frete|brl }}</span></div>{% endif %}
         {% if o.desconto_percentual %}<div><span>Desconto {{ o.desconto_percentual|pct }}</span><span>− {{ o.valor_desconto|brl }}</span></div>{% endif %}
         <div class="total"><span>Total</span><span>{{ o.valor_total|brl }}</span></div>
     </div>

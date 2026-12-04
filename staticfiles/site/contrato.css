@@ -9,6 +9,7 @@
 .ct-meta { display: flex; gap: 14px; margin: 0; font-size: 12.5px; }
 .ct-meta dt { color: #667389; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 .ct-meta dd { margin: 0; font-weight: 700; }
+.ct-meta dd small { display: block; font-weight: 500; color: #667389; max-width: 220px; }
 .ct-titulo { margin: 20px 0 16px; font-size: clamp(15px, 3.4vw, 18px); line-height: 1.35; text-align: center; letter-spacing: .02em; }
 .ct-partes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
 .ct-parte { padding: 12px 14px; border: 1px solid #e3e7ef; border-radius: 12px; background: #fafbfd; }

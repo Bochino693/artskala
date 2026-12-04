@@ -11,26 +11,22 @@
     <div class="acoes-linha"><a class="btn btn-secundario" href="{% url 'gestao_assinaturas' %}">Assinaturas</a></div>
 </div>
 
-{% if faltando %}
-<div class="aviso-faixa erro" role="status"><strong>O contrato ainda não sai.</strong> Falta: {{ faltando|join:", " }}.</div>
-{% else %}
-<div class="aviso-faixa ok" role="status"><strong>Pronto:</strong> os contratos já podem ser gerados.{% if recomendado %} Recomendado completar: {{ recomendado|join:", " }}.{% endif %}</div>
-{% endif %}
+<div class="aviso-faixa ok" role="status"><strong>Pronto:</strong> os contratos já saem com os dados abaixo — nada aqui trava o contrato.{% if recomendado %} Recomendado completar: {{ recomendado|join:", " }}.{% endif %}</div>
 
 <div class="duas-colunas-largas">
 <form method="post" class="painel" novalidate>
     {% csrf_token %}
     <h2 class="painel-titulo">Empresa</h2>
     <div class="linha-campos">
-        <div class="campo {% if form.razao_social.errors %}com-erro{% endif %}" style="grid-column: span 2;"><label for="razao_social">Razão social <span class="texto-fraco">(obrigatório)</span></label><input type="text" id="razao_social" name="razao_social" maxlength="160" required value="{{ form.razao_social.value|default:'' }}" placeholder="Como no cartão do CNPJ"></div>
-        <div class="campo {% if form.cnpj.errors %}com-erro{% endif %}"><label for="cnpj">CNPJ <span class="texto-fraco">(obrigatório)</span></label><input type="text" id="cnpj" name="cnpj" data-campo="documento" maxlength="18" required value="{{ form.cnpj.value|default:'' }}" placeholder="00.000.000/0000-00">{% for e in form.cnpj.errors %}<small class="erro-campo">{{ e }}</small>{% endfor %}</div>
+        <div class="campo {% if form.razao_social.errors %}com-erro{% endif %}" style="grid-column: span 2;"><label for="razao_social">Razão social <span class="texto-fraco">(recomendado)</span></label><input type="text" id="razao_social" name="razao_social" maxlength="160" value="{{ form.razao_social.value|default:'' }}" placeholder="Como no cartão do CNPJ"></div>
+        <div class="campo {% if form.cnpj.errors %}com-erro{% endif %}"><label for="cnpj">CNPJ <span class="texto-fraco">(recomendado)</span></label><input type="text" id="cnpj" name="cnpj" data-campo="documento" maxlength="18" value="{{ form.cnpj.value|default:'' }}" placeholder="00.000.000/0000-00">{% for e in form.cnpj.errors %}<small class="erro-campo">{{ e }}</small>{% endfor %}</div>
     </div>
     <div class="linha-campos">
         <div class="campo"><label for="nome_fantasia">Nome fantasia</label><input type="text" id="nome_fantasia" name="nome_fantasia" maxlength="120" value="{{ form.nome_fantasia.value|default:'' }}"></div>
         <div class="campo" style="grid-column: span 2;"><label for="endereco_sede">Endereço da sede</label><input type="text" id="endereco_sede" name="endereco_sede" maxlength="240" value="{{ form.endereco_sede.value|default:'' }}" placeholder="Rua, número, bairro, cidade/UF, CEP"></div>
     </div>
     <div class="linha-campos">
-        <div class="campo {% if form.cidade_foro.errors %}com-erro{% endif %}" style="grid-column: span 2;"><label for="cidade_foro">Cidade do foro <span class="texto-fraco">(obrigatório)</span></label><input type="text" id="cidade_foro" name="cidade_foro" maxlength="80" required value="{{ form.cidade_foro.value|default:'' }}" placeholder="Cidade da comarca que resolve o contrato"></div>
+        <div class="campo {% if form.cidade_foro.errors %}com-erro{% endif %}" style="grid-column: span 2;"><label for="cidade_foro">Cidade do foro</label><input type="text" id="cidade_foro" name="cidade_foro" maxlength="80" value="{{ form.cidade_foro.value|default:'' }}" placeholder="Cidade da comarca que resolve o contrato"></div>
         <div class="campo"><label for="uf_foro">UF do foro</label><input type="text" id="uf_foro" name="uf_foro" data-campo="uf" maxlength="2" value="{{ form.uf_foro.value|default:'' }}"></div>
     </div>
     <h2 class="painel-titulo" style="margin-top:8px">Quem assina pela empresa</h2>
