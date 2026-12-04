@@ -233,5 +233,8 @@ def cabecalhos_privados(resposta):
     """Página de link pessoal: fora do cache e do Google, sem vazar o link no Referer."""
     resposta["Cache-Control"] = "no-store"
     resposta["X-Robots-Tag"] = "noindex, nofollow"
-    resposta["Referrer-Policy"] = "no-referrer"
+    # "same-origin", NÃO "no-referrer": com no-referrer o navegador manda
+    # "Origin: null" em todo POST e o CSRF do Django recusa (403) a aprovação
+    # e a assinatura. same-origin não vaza o link para fora do site.
+    resposta["Referrer-Policy"] = "same-origin"
     return resposta

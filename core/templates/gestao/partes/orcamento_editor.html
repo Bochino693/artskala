@@ -38,15 +38,11 @@
     <div class="painel" style="margin-bottom:20px;">
         <h2 class="painel-titulo">Condições</h2>
         <div class="linha-campos">
-            <div class="campo"><label for="data_validade">Válido até</label><input type="date" id="data_validade" name="data_validade" value="{{ orcamento.data_validade|date:'Y-m-d'|default:'' }}"></div>
-            <div class="campo"><label for="data_prevista_entrega">Entrega / instalação prevista</label><input type="date" id="data_prevista_entrega" name="data_prevista_entrega" value="{{ orcamento.data_prevista_entrega|date:'Y-m-d'|default:'' }}"></div>
+            <div class="campo"><label for="data_validade">Válido até</label><input type="date" id="data_validade" name="data_validade" max="2100-12-31" value="{{ orcamento.data_validade|date:'Y-m-d'|default:'' }}"></div>
+            <div class="campo"><label for="data_prevista_entrega">Entrega / instalação prevista</label><input type="date" id="data_prevista_entrega" name="data_prevista_entrega" max="2100-12-31" value="{{ orcamento.data_prevista_entrega|date:'Y-m-d'|default:'' }}"></div>
             <div class="campo"><label for="prazo_execucao">Prazo de execução</label><input type="text" id="prazo_execucao" name="prazo_execucao" maxlength="120" value="{{ orcamento.prazo_execucao|default:'' }}" placeholder="Ex: 10 dias úteis"></div>
         </div>
         <fieldset class="chips campo" style="margin-bottom:12px"><legend>Forma de pagamento</legend>{% for chave, rotulo in formas_pagamento %}<label class="chip"><input type="radio" name="forma_pagamento" value="{{ chave }}" {% if orcamento.forma_pagamento == chave or not orcamento and chave == 'A_COMBINAR' %}checked{% endif %}><span>{{ rotulo }}</span></label>{% endfor %}</fieldset>
-        <div class="linha-campos">
-            <div class="campo"><label for="desconto_percentual">Desconto</label><input type="text" id="desconto_percentual" name="desconto_percentual" data-campo="pct" value="{{ orcamento.desconto_percentual|default:'0'|unlocalize }}"></div>
-            <div class="campo"><label for="custo_extra">Custo extra (frete, material, terceiros)</label><input type="text" id="custo_extra" name="custo_extra" value="{{ orcamento.custo_extra|default:'0'|unlocalize }}"></div>
-        </div>
         <div class="campo"><label for="observacoes">Observações</label><textarea id="observacoes" name="observacoes" rows="3" placeholder="Prazo, garantia, forma de pagamento, condições comerciais...">{{ orcamento.observacoes|default:'' }}</textarea></div>
     </div>
 
@@ -82,7 +78,7 @@
             <div class="campo"><label for="valor_km">Valor por km rodado</label><input type="text" id="valor_km" data-campo="dinheiro" data-valor-km value="2.50"></div>
             <div class="campo"><label for="viagens">Viagens (ida e volta)</label><input type="text" id="viagens" data-campo="inteiro" min="1" value="1" data-viagens></div>
             <div class="deslocamento-total"><small>Deslocamento</small><strong data-total-deslocamento>R$ 0,00</strong></div>
-            <button type="button" class="btn btn-secundario btn-mini" data-add-deslocamento disabled>+ Pôr no orçamento como item</button>
+            <button type="button" class="btn btn-secundario btn-mini" data-add-deslocamento disabled>Usar no frete</button>
         </div>
         <input type="hidden" name="latitude" value="{{ orcamento.latitude|default:''|unlocalize }}" data-lat>
         <input type="hidden" name="longitude" value="{{ orcamento.longitude|default:''|unlocalize }}" data-lng>
@@ -115,16 +111,34 @@
             </table>
         </div>
 
-        <div class="tres-colunas" style="margin-top:18px;">
-            <div class="cartao-stat"><div class="rotulo">Total bruto</div><div class="valor" id="total-bruto">R$ 0,00</div></div>
+    </div>
+
+    <div class="painel valores-orcamento" style="margin-bottom:20px;">
+        <h2 class="painel-titulo" style="margin-bottom:4px;">Valores</h2>
+        <div class="subtitulo-pagina" style="margin:0 0 12px;">Itens + mão de obra + frete − desconto = total do cliente (é o valor da proposta e do contrato). Os custos internos não aparecem para o cliente.</div>
+        <div class="linha-campos">
+            <div class="campo"><label for="mao_de_obra">Mão de obra / instalação</label><input type="text" id="mao_de_obra" name="mao_de_obra" data-campo="dinheiro" value="{{ orcamento.mao_de_obra|default:'0'|unlocalize }}"></div>
+            <div class="campo"><label for="frete">Frete / deslocamento</label><input type="text" id="frete" name="frete" data-campo="dinheiro" value="{{ orcamento.frete|default:'0'|unlocalize }}"></div>
+            <div class="campo"><label for="desconto_percentual">Desconto</label><input type="text" id="desconto_percentual" name="desconto_percentual" data-campo="pct" value="{{ orcamento.desconto_percentual|default:'0'|unlocalize }}"></div>
+            <div class="campo"><label for="custo_extra">Outros custos internos <span class="texto-fraco">(não cobra do cliente)</span></label><input type="text" id="custo_extra" name="custo_extra" data-campo="dinheiro" value="{{ orcamento.custo_extra|default:'0'|unlocalize }}"></div>
+        </div>
+        <dl class="valores-resumo" aria-live="polite">
+            <div><dt>Itens</dt><dd id="total-itens">R$ 0,00</dd></div>
+            <div><dt>Mão de obra</dt><dd id="total-mao">R$ 0,00</dd></div>
+            <div><dt>Frete</dt><dd id="total-frete">R$ 0,00</dd></div>
+            <div><dt>Desconto</dt><dd id="total-desconto">− R$ 0,00</dd></div>
+            <div class="total"><dt>Total do cliente</dt><dd id="total-estimado">R$ 0,00</dd></div>
+        </dl>
+        <div class="tres-colunas" style="margin-top:14px;">
+            <div class="cartao-stat"><div class="rotulo">Antes do desconto</div><div class="valor" id="total-bruto">R$ 0,00</div></div>
             <div class="cartao-stat vermelho"><div class="rotulo">Custo estimado</div><div class="valor" id="total-custo">R$ 0,00</div></div>
             <div class="cartao-stat verde"><div class="rotulo">Lucro estimado</div><div class="valor" id="total-lucro">R$ 0,00</div></div>
         </div>
-        <div style="text-align:right; margin-top:14px; font-family:var(--fonte-dados); font-size:16px;">Total final com desconto: <strong id="total-estimado">R$ 0,00</strong></div>
     </div>
 
+    {% if travado %}<div class="aviso-faixa alerta" role="status" style="margin-bottom:12px">{% icone "shield-check" %} {{ travado }}</div>{% endif %}
     <div class="acoes-linha{% if na_janela %} acoes-janela{% endif %}" style="margin-bottom:34px;">
-        <button type="submit" class="btn btn-primario">{% if orcamento %}Salvar alterações{% else %}Criar orçamento{% endif %}</button>
+        <button type="submit" class="btn btn-primario"{% if travado %} disabled{% endif %}>{% if orcamento %}Salvar alterações{% else %}Criar orçamento{% endif %}</button>
         {% if na_janela %}<button type="button" class="btn btn-secundario" data-janela-fechar>Cancelar</button>{% if orcamento %}<a class="btn btn-secundario" href="{% url 'orcamento_detalhe' orcamento.pk %}">{% icone "box-arrow-up-right" %}Tela inteira</a>{% endif %}{% elif not orcamento %}<button type="button" class="btn btn-secundario" onclick="this.form.reset();">Limpar</button>{% endif %}
     </div>
     {{ itens_json|json_script:"itens-orcamento" }}
@@ -144,14 +158,14 @@
             </select>
             <select class="campo-projeto" style="display:none;">
                 <option value="">Selecione um projeto</option>
-                {% for projeto in projetos %}<option value="{{ projeto.id }}">{{ projeto.titulo }}</option>{% endfor %}
+                {% for projeto in projetos %}<option value="{{ projeto.id }}" data-preco="{{ projeto.valor_estimado|default:0|unlocalize }}" data-custo="{{ projeto.custo_estimado|default:0|unlocalize }}">{{ projeto.titulo }}</option>{% endfor %}
             </select>
             <input type="text" class="campo-descricao" name="item_descricao[]" placeholder="Descreva o item">
             <button type="button" class="btn btn-secundario btn-m2" title="Calcular pelo tamanho (m²)">Calcular m²</button>
             <input type="hidden" name="item_produto[]" class="campo-produto-hidden">
             <input type="hidden" name="item_projeto[]" class="campo-projeto-hidden">
         </td>
-        <td><input type="date" name="item_data[]" class="campo-data"></td>
+        <td><input type="date" name="item_data[]" class="campo-data" max="2100-12-31"></td>
         <td><input type="number" min="1" value="1" name="item_quantidade[]" class="campo-quantidade"></td>
         <td><input type="number" step="0.01" min="0" value="0" name="item_custo[]" class="campo-custo"></td>
         <td><input type="number" step="0.01" min="0" value="0" name="item_valor[]" class="campo-valor"></td>

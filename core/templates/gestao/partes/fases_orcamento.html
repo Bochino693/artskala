@@ -1,0 +1,33 @@
+{% load artskala %}
+{% comment %} O faseamento do orçamento (core/fases.py): a régua e o próximo passo com o botão que resolve. {% endcomment %}
+<section class="fases-orcamento" id="fases" aria-label="Fases do orçamento">
+    <ol class="fases-trilho">
+        {% for e in fases.etapas %}
+        <li class="fase {{ e.estado }}"{% if e.estado == "atual" or e.estado == "desvio" %} aria-current="step"{% endif %}>
+            <span class="fase-bola" aria-hidden="true">{% if e.estado == "feito" %}✓{% elif e.estado == "desvio" %}!{% else %}{{ forloop.counter }}{% endif %}</span>
+            <span class="fase-texto"><strong>{{ e.rotulo }}</strong>{% if e.estado == "desvio" %}<small>{% if fases.desvio == "vencida" %}vencida{% else %}recusada{% endif %}</small>{% elif e.detalhe %}<small>{{ e.detalhe }}</small>{% endif %}</span>
+        </li>
+        {% endfor %}
+    </ol>
+    <div class="fase-passo{% if fases.desvio %} desvio{% elif fases.concluido %} ok{% endif %}">
+        <p><strong>{% if fases.concluido %}Concluído.{% else %}Próximo passo:{% endif %}</strong> {{ fases.passo.texto }}</p>
+        <div class="acoes-linha">
+            {% if fases.passo.acao == "aprovar" %}
+                {% if fases.atual == "enviada" and envio and envio.modo == "envio" %}<a class="btn btn-secundario" href="#envio-proposta">{% icone "send" %}Enviar proposta</a>{% endif %}
+                <button type="button" class="btn btn-primario" data-mudar-status="APROVADO" data-url="{% url 'orcamento_detalhe' orcamento.pk %}"
+                        data-confirmar="Use quando o cliente aprovou por telefone ou WhatsApp. O contrato sai na hora, pronto para o link de assinatura (24 h)."
+                        data-confirmar-titulo="Marcar como aprovado?" data-confirmar-ok="Marcar como aprovado" data-confirmar-perigo="nao">{% icone "check2" %}Marcar como aprovado</button>
+            {% elif fases.passo.acao == "gerar" and cartao %}
+                <form method="post" action="{% url 'contrato_gerar' orcamento.pk %}" data-sem-aviso data-janela-normal>{% csrf_token %}<button type="submit" class="btn btn-primario">{% icone "file-earmark-check" %}Gerar contrato</button></form>
+            {% elif fases.passo.acao == "link" and cartao %}
+                <button type="button" class="btn btn-primario" data-atalho="[data-gerar-link]">{% icone "qr-code" %}Link de assinatura (24 h)</button>
+                {% if cartao.documento %}<a class="btn btn-secundario" href="{% url 'contrato_via' cartao.documento.pk %}">Ver contrato</a>{% endif %}
+            {% elif fases.passo.acao == "testemunhas" and cartao %}
+                <a class="btn btn-primario" href="#contrato">{% icone "people" %}Testemunhas</a>
+            {% elif fases.passo.acao == "dossie" and cartao and cartao.documento %}
+                <a class="btn btn-secundario" href="{% url 'contrato_dossie' cartao.documento.pk %}">{% icone "briefcase" %}Dossiê do contrato</a>
+                <a class="btn btn-secundario" href="{% url 'contrato_via' cartao.documento.pk %}">{% icone "printer" %}Ver contrato</a>
+            {% endif %}
+        </div>
+    </div>
+</section>

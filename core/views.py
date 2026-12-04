@@ -1265,6 +1265,29 @@ def _stats_projetos(qs_todos):
 # ÁREA INTERNA — ORÇAMENTOS
 # ============================================================
 
+def trava_do_orcamento(orcamento):
+    """Por que o orçamento NÃO muda mais (ou ""): contrato assinado é o que vale.
+
+    A regra da Lazer & Sport: muda no lugar até a assinatura (o contrato que
+    espera assinatura é refeito sozinho); assinado, não muda mais."""
+    if orcamento is None or not orcamento.pk:
+        return ""
+    from .models import DocumentoAssinatura
+    if DocumentoAssinatura.objects.filter(orcamento=orcamento, situacao="assinado").exists():
+        return ("Contrato assinado: este orçamento não muda mais. Para outro serviço ou valor, "
+                "crie um orçamento novo.")
+    return ""
+
+
+def _itens_do_editor(orcamento):
+    return [{
+        "origem": "PRODUTO" if i.produto_id else ("PROJETO" if i.projeto_id else "AVULSO"),
+        "produto_id": i.produto_id or "", "projeto_id": i.projeto_id or "",
+        "descricao": i.descricao, "data_referencia": i.data_referencia.isoformat() if i.data_referencia else "",
+        "quantidade": i.quantidade, "valor_unitario": str(i.valor_unitario), "custo_unitario": str(i.custo_unitario)
+    } for i in orcamento.itens.all()] if orcamento else []
+
+
 class OrcamentoView(SuperuserGestaoRequiredMixin, View):
     secao_gestao = "orcamentos"
     login_url = "login"
@@ -1307,12 +1330,7 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
         page_obj = Paginator(orcamentos, 20).get_page(request.GET.get("page"))
         orcamentos = page_obj.object_list
         linhas_orcamentos = [_montar_linha_orcamento(item) for item in orcamentos]
-        itens_json = [{
-            "origem": "PRODUTO" if i.produto_id else ("PROJETO" if i.projeto_id else "AVULSO"),
-            "produto_id": i.produto_id or "", "projeto_id": i.projeto_id or "",
-            "descricao": i.descricao, "data_referencia": i.data_referencia.isoformat() if i.data_referencia else "",
-            "quantidade": i.quantidade, "valor_unitario": str(i.valor_unitario), "custo_unitario": str(i.custo_unitario)
-        } for i in orcamento.itens.all()] if orcamento else []
+        itens_json = _itens_do_editor(orcamento)
 
         from .clientes import dados_para_orcamento
         cliente_inicial = None
@@ -1323,7 +1341,7 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
             escolhido = Cliente.objects.filter(pk=int(request.GET["cliente"]), ativo=True).first()
             cliente_inicial = dados_para_orcamento(escolhido) if escolhido else None
 
-        envio = cartao = None
+        envio = cartao = fases = None
         if orcamento:
             from .equipe import pode
             if pode(request.user, "propostas"):
@@ -1332,11 +1350,15 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
             if pode(request.user, "assinaturas"):
                 from .views_contrato import cartao_do_contrato
                 cartao = cartao_do_contrato(request, orcamento)
+            from .fases import fases_do_orcamento
+            fases = fases_do_orcamento(orcamento)
 
         ctx = {
             "orcamento": orcamento,
             "envio": envio,
             "cartao": cartao,
+            "fases": fases,
+            "travado": trava_do_orcamento(orcamento),
             "cliente_inicial": cliente_inicial,
             "orcamentos": orcamentos,
             "linhas_orcamentos": linhas_orcamentos,
@@ -1370,9 +1392,13 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
                     Orcamento.objects.select_for_update(), pk=pk,
                     ativo=True
                 ) if pk else Orcamento(usuario=request.user)
+                travado = trava_do_orcamento(orcamento)
+                if travado:
+                    raise ValidationError([travado])
                 # Não silencie erros nem apague itens antes de validar a proposta.
                 dados = request.POST.copy()
-                for field in ("custo_extra", "forma_pagamento", "prazo_execucao", "data_prevista_entrega",
+                for field in ("mao_de_obra", "frete", "custo_extra", "forma_pagamento", "prazo_execucao",
+                              "data_prevista_entrega",
                               "cliente_documento", "cep", "endereco", "numero", "complemento", "bairro",
                               "cidade", "uf", "latitude", "longitude", "distancia_km", "tempo_deslocamento_min"):
                     if field not in dados:
@@ -1396,12 +1422,20 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
                     item.save()
                 from .clientes import ligar_orcamento
                 _cliente, situacao_cliente = ligar_orcamento(orcamento, request.user, cliente_escolhido)
+            # Aprovado e ainda não assinado: o contrato anda junto com o orçamento
+            # (refeito com os dados novos; os links velhos param de valer).
+            from . import documento_assinatura as contratos
+            _doc, contrato_mudou = contratos.preparar(orcamento, request.user)
         except ValidationError as exc:
             if request.headers.get("X-Janela") == "1":
                 return JsonResponse({"ok": False, "erro": "Não foi salvo: " + "; ".join(exc.messages)}, status=400)
             messages.error(request, "Não foi salvo: " + "; ".join(exc.messages))
             return redirect(request.path + ("?novo=1" if not pk else ""))
         texto = "Orçamento salvo com sucesso!" + (" Cliente novo cadastrado em Clientes." if situacao_cliente == "criado" else "")
+        if contrato_mudou == "refeito":
+            texto += " Contrato refeito com os dados novos: os links anteriores deixaram de valer — mande o link de novo."
+        elif contrato_mudou == "gerado":
+            texto += " Contrato pronto: gere o link de assinatura (24 h)."
         if request.headers.get("X-Janela") == "1":
             aviso_extra = (" Este telefone/e-mail é de mais de um cliente: escolha o cliente certo no orçamento."
                            if situacao_cliente == "ambiguo" else "")
@@ -1442,14 +1476,32 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
                 status=400,
             )
 
+        if novo_status != orcamento.status and novo_status != "APROVADO" and trava_do_orcamento(orcamento):
+            return JsonResponse({"success": False, "erro": "Contrato assinado: o orçamento fica Aprovado."}, status=409)
+        if novo_status == "APROVADO" and not orcamento.itens.exists():
+            return JsonResponse({"success": False, "erro": "Sem itens não dá para aprovar: monte a proposta antes."},
+                                status=409)
+
         orcamento.status = novo_status
         orcamento.save(update_fields=["status", "modificado"])
+
+        # APROVADO PELA EQUIPE (o cliente aprovou por telefone ou WhatsApp): o
+        # contrato sai na hora, pronto para o link de 24 h -- o mesmo esquema
+        # da aprovação pelo link da proposta.
+        mensagem = ""
+        if novo_status == "APROVADO":
+            from . import documento_assinatura as contratos
+            documento, mudou = contratos.preparar(orcamento, request.user)
+            if documento is not None and not documento.assinado:
+                mensagem = "Aprovado. Contrato pronto: gere o link de assinatura (24 h)." if mudou or documento.links_gerados == 0 \
+                    else "Aprovado. O contrato continua valendo: mande o link de 24 h."
 
         return JsonResponse(
             {
                 "success": True,
                 "status": orcamento.status,
                 "status_display": orcamento.get_status_display(),
+                "mensagem": mensagem,
             }
         )
 
@@ -1506,14 +1558,10 @@ class OrcamentoEditorView(SuperuserGestaoRequiredMixin, View):
             from .models import Cliente
             escolhido = Cliente.objects.filter(pk=int(request.GET["cliente"]), ativo=True).first()
             cliente_inicial = dados_para_orcamento(escolhido) if escolhido else None
-        itens_json = [{
-            "origem": "PRODUTO" if i.produto_id else ("PROJETO" if i.projeto_id else "AVULSO"),
-            "produto_id": i.produto_id or "", "projeto_id": i.projeto_id or "",
-            "descricao": i.descricao, "data_referencia": i.data_referencia.isoformat() if i.data_referencia else "",
-            "quantidade": i.quantidade, "valor_unitario": str(i.valor_unitario), "custo_unitario": str(i.custo_unitario)
-        } for i in orcamento.itens.all()] if orcamento else []
+        itens_json = _itens_do_editor(orcamento)
         return render(request, "gestao/partes/orcamento_editor.html", {
             "orcamento": orcamento, "cliente_inicial": cliente_inicial, "itens_json": itens_json, "na_janela": True,
+            "travado": trava_do_orcamento(orcamento),
             "tipo_choices": Orcamento.TIPO, "formas_pagamento": Orcamento.FORMAS_PAGAMENTO,
             "produtos": Produto.objects.filter(ativo=True).order_by("nome_produto"),
             "projetos": Projeto.objects.filter(ativo=True).order_by("titulo"),

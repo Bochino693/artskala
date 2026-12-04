@@ -1171,23 +1171,40 @@
         trocar(url.href, form.dataset.trocar);
     });
 
-    /* --------------------------- mudar o status do orçamento (folha de chips) */
-    document.addEventListener("click", async e => {
-        const b = e.target.closest("[data-mudar-status]");
-        if (!b) return;
+    /* --------------------------- mudar o status do orçamento (folha de chips e o
+       "Marcar como aprovado" do faseamento, que pede confirmação antes) */
+    async function mudarStatus(b) {
         b.disabled = true;
         try {
             const r = await fetch(b.dataset.url, { method: "PUT", credentials: "same-origin",
                 headers: { "Content-Type": "application/json", "X-CSRFToken": csrf() }, body: JSON.stringify({ status: b.dataset.mudarStatus }) });
             const d = await r.json();
-            if (!d.success) throw new Error(d.erro || "erro");
+            if (!d.success) throw new Error(d.erro || "");
             fechar();
-            if (G().aviso) G().aviso("Status: " + d.status_display, "ok", 2800);
-            atualizar(".conteudo > .cabecalho-pagina, .acoes-orcamento");
+            if (G().aviso) G().aviso(d.mensagem || ("Status: " + d.status_display), "ok", d.mensagem ? 5000 : 2800);
+            atualizar(".conteudo > .cabecalho-pagina, .fases-orcamento, .acoes-orcamento");
         } catch (erro) {
-            if (G().aviso) G().aviso("Não foi possível mudar o status. Tente de novo.", "erro");
+            if (G().aviso) G().aviso(erro.message || "Não foi possível mudar o status. Tente de novo.", "erro");
             b.disabled = false;
         }
+    }
+    document.addEventListener("click", e => {
+        const b = e.target.closest("[data-mudar-status]");
+        if (b && b.dataset.confirmar === undefined) mudarStatus(b);
+    });
+    document.addEventListener("confirmado", e => {
+        const b = e.target.closest("[data-mudar-status]");
+        if (b) mudarStatus(b);
+    });
+
+    /* --------------------------- atalho: <button data-atalho="[data-gerar-link]"> aperta o botão do cartão */
+    document.addEventListener("click", e => {
+        const a = e.target.closest("[data-atalho]");
+        if (!a) return;
+        const alvo = document.querySelector(a.dataset.atalho);
+        if (!alvo) return;
+        alvo.scrollIntoView({ block: "center", behavior: "smooth" });
+        alvo.click();
     });
 
     /* ------------------------------------------------ navegação rápida
@@ -1255,7 +1272,11 @@
     const template = q("#template-linha-item");
     const btnAdd = q("#btn-add-item");
     const descontoInput = q("[name=desconto_percentual]");
+    const maoInput = q("[name=mao_de_obra]");
+    const freteInput = q("[name=frete]");
+    const custoExtraInput = q("[name=custo_extra]");
     const totalEl = q("#total-estimado");
+    const escrever = (sel, texto) => { const el = q(sel); if (el) el.textContent = texto; };
     const totalBrutoEl = q("#total-bruto");
     const totalCustoEl = q("#total-custo");
     const totalLucroEl = q("#total-lucro");
@@ -1277,11 +1298,22 @@
             bruto += subtotal;
             custoTotal += custoLinha;
         });
-        const desconto = numero(descontoInput.value);
-        const final = bruto - (bruto * desconto / 100);
-        totalBrutoEl.textContent = formatarMoeda(bruto);
-        totalCustoEl.textContent = formatarMoeda(custoTotal);
-        totalLucroEl.textContent = formatarMoeda(final - custoTotal);
+        // A mesma conta de Orcamento.valor_total: itens + mão de obra + frete − desconto.
+        const itens = bruto;
+        const mao = maoInput ? numero(maoInput.value) : 0;
+        const frete = freteInput ? numero(freteInput.value) : 0;
+        const antes = itens + mao + frete;
+        const pct = Math.min(Math.max(numero(descontoInput.value), 0), 100);
+        const desconto = Math.round(antes * pct) / 100;
+        const final = Math.max(antes - desconto, 0);
+        const custo = custoTotal + (custoExtraInput ? numero(custoExtraInput.value) : 0);
+        escrever("#total-itens", formatarMoeda(itens));
+        escrever("#total-mao", formatarMoeda(mao));
+        escrever("#total-frete", formatarMoeda(frete));
+        escrever("#total-desconto", (desconto ? "− " : "") + formatarMoeda(desconto) + (pct ? ` (${String(pct).replace(".", ",")}%)` : ""));
+        totalBrutoEl.textContent = formatarMoeda(antes);
+        totalCustoEl.textContent = formatarMoeda(custo);
+        totalLucroEl.textContent = formatarMoeda(final - custo);
         totalEl.textContent = formatarMoeda(final);
     }
 
@@ -1312,7 +1344,13 @@
             if (opcao && opcao.dataset.custo) definir(custoInput, opcao.dataset.custo);
             recalcularTotais();
         });
-        projetoSelect.addEventListener("change", () => { projetoHidden.value = projetoSelect.value; });
+        projetoSelect.addEventListener("change", () => {
+            projetoHidden.value = projetoSelect.value;
+            const opcao = projetoSelect.selectedOptions[0];
+            if (opcao && Number(opcao.dataset.preco) > 0 && !numero(valorInput.value)) definir(valorInput, opcao.dataset.preco);
+            if (opcao && Number(opcao.dataset.custo) > 0 && !numero(custoInput.value)) definir(custoInput, opcao.dataset.custo);
+            recalcularTotais();
+        });
         linha.querySelectorAll("input, select").forEach((el) => el.addEventListener("input", recalcularTotais));
         linha.querySelector(".btn-remover-item").addEventListener("click", () => { linha.remove(); recalcularTotais(); });
         linha.querySelector(".btn-m2").addEventListener("click", (e) => abrirM2(linha, e.currentTarget));
@@ -1382,7 +1420,17 @@
         });
         setTimeout(() => pop && pop.querySelector("input").focus(), 0);
     }
-    descontoInput.addEventListener("input", recalcularTotais);
+    [descontoInput, maoInput, freteInput, custoExtraInput].forEach(el => el && el.addEventListener("input", recalcularTotais));
+    form._recalcular = recalcularTotais;
+
+    // Data com ano de 2 dígitos ("10/12/26" vira 0026 no campo de data): vira 2026
+    // na hora, para a proposta não nascer vencida. O servidor faz o mesmo.
+    form.addEventListener("change", (e) => {
+        const el = e.target;
+        if (!(el instanceof HTMLInputElement) || el.type !== "date" || !el.value) return;
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(el.value);
+        if (m && Number(m[1]) < 100) el.value = `${2000 + Number(m[1])}-${m[2]}-${m[3]}`;
+    });
 
     const itensExistentes = JSON.parse((q("#itens-orcamento") || {}).textContent || "[]");
 
@@ -1600,17 +1648,23 @@
     }));
     botaoAdd.addEventListener("click", () => {
         const c = contaDeslocamento();
-        const adicionar = form._adicionarItem || window.adicionarItemOrcamento;
-        if (typeof adicionar !== "function" || !(c.total > 0)) return;
-        adicionar({
-            origem: "AVULSO",
-            descricao: `Deslocamento — ${km(c.rodado)} km (${c.idas}× ida e volta)`.slice(0, 200),
-            quantidade: 1,
-            valor_unitario: Math.round(c.total * 100) / 100,
-            custo_unitario: 0,
-        });
-        botaoAdd.textContent = "✓ Colocado nos itens";
-        setTimeout(() => { botaoAdd.textContent = "+ Pôr no orçamento como item"; }, 2500);
+        if (!(c.total > 0)) return;
+        const valor = Math.round(c.total * 100) / 100;
+        const frete = form.querySelector("[name=frete]");
+        if (frete) {
+            // Vai para o campo "Frete / deslocamento" (cobrado no total), não vira item.
+            if (G && frete.dataset.mascara === "ok") G.definirValor(frete, valor); else frete.value = valor.toFixed(2);
+            frete.dispatchEvent(new Event("input", { bubbles: true }));
+            frete.title = `${km(c.rodado)} km rodados (${c.idas}× ida e volta)`;
+            botaoAdd.textContent = "✓ No frete";
+        } else {
+            const adicionar = form._adicionarItem || window.adicionarItemOrcamento;
+            if (typeof adicionar !== "function") return;
+            adicionar({ origem: "AVULSO", descricao: `Deslocamento — ${km(c.rodado)} km (${c.idas}× ida e volta)`.slice(0, 200),
+                        quantidade: 1, valor_unitario: valor, custo_unitario: 0 });
+            botaoAdd.textContent = "✓ Colocado nos itens";
+        }
+        setTimeout(() => { botaoAdd.textContent = "Usar no frete"; }, 2500);
     });
     setTimeout(atualizarDeslocamento, 0);
     }

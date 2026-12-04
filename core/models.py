@@ -499,12 +499,34 @@ class Orcamento(Prime):
         ],
     )
 
-    custo_extra = models.DecimalField(
+    # O QUE O CLIENTE PAGA, ALÉM DOS ITENS. Mão de obra/instalação e frete/
+    # deslocamento entram no total da proposta, do contrato e da via (antes
+    # só existia o "custo extra", que é custo interno e nunca era cobrado).
+    mao_de_obra = models.DecimalField(
+        "Mão de obra / instalação",
         max_digits=12,
         decimal_places=2,
         default=Decimal("0.00"),
         validators=[MinValueValidator(Decimal("0.00"))],
-        help_text="Custos adicionais do orçamento, como frete, instalação, mão de obra ou deslocamento.",
+        help_text="Cobrado do cliente: entra no total.",
+    )
+    frete = models.DecimalField(
+        "Frete / deslocamento",
+        max_digits=12,
+        decimal_places=2,
+        default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0.00"))],
+        help_text="Cobrado do cliente: entra no total.",
+    )
+
+    # CUSTO INTERNO: só entra no custo e no lucro, nunca no que o cliente vê.
+    custo_extra = models.DecimalField(
+        "Outros custos internos",
+        max_digits=12,
+        decimal_places=2,
+        default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0.00"))],
+        help_text="Custo interno (terceiros, material avulso, equipe): não aparece para o cliente.",
     )
 
     forma_pagamento = models.CharField(
@@ -545,14 +567,26 @@ class Orcamento(Prime):
         verbose_name_plural = "Orçamentos"
         ordering = ["-criacao"]
 
-    def valor_bruto(self):
+    # A CONTA DO ORÇAMENTO (a mesma na tela, na proposta, no contrato e na via):
+    #   itens + mão de obra/instalação + frete/deslocamento = subtotal
+    #   subtotal - desconto (%)                              = total
+    # O custo (itens + custos internos) só serve para o lucro.
+    def valor_itens(self):
         return sum((item.subtotal() for item in self.itens.all()), Decimal("0.00"))
 
+    def valor_servicos(self):
+        """Mão de obra/instalação + frete/deslocamento (cobrados do cliente)."""
+        return (self.mao_de_obra or Decimal("0.00")) + (self.frete or Decimal("0.00"))
+
+    def valor_bruto(self):
+        return self.valor_itens() + self.valor_servicos()
+
     def valor_desconto(self):
-        return (self.valor_bruto() * self.desconto_percentual) / Decimal("100")
+        desconto = (self.valor_bruto() * (self.desconto_percentual or Decimal("0"))) / Decimal("100")
+        return desconto.quantize(Decimal("0.01"))
 
     def valor_total(self):
-        return self.valor_bruto() - self.valor_desconto()
+        return max(self.valor_bruto() - self.valor_desconto(), Decimal("0.00")).quantize(Decimal("0.01"))
 
     def custo_total(self):
         custo_itens = sum((item.subtotal_custo() for item in self.itens.all()), Decimal("0.00"))
@@ -585,8 +619,14 @@ class Orcamento(Prime):
             return False
         return self.data_validade < timezone.now().date()
 
+    @property
+    def referencia(self):
+        """O nome do orçamento em todo lugar: ORC-000012 (igual etiqueta, busca e contrato)."""
+        from .dinheiro import codigo
+        return codigo(self) if self.pk else "ORC-novo"
+
     def __str__(self):
-        return f"Orçamento #{self.id} - {self.titulo}"
+        return f"{self.referencia} · {self.titulo}"
 
 
 class ItemOrcamento(Prime):
@@ -655,11 +695,15 @@ class ItemOrcamento(Prime):
         return (self.lucro_total() / subtotal) * Decimal("100")
 
     def nome_display(self):
+        # A descrição é gravada mesmo com produto/projeto (ver `save`): se o
+        # cadastro mudar de nome depois, a proposta enviada continua igual.
+        if self.descricao:
+            return self.descricao
         if self.produto_id:
             return self.produto.nome_produto
         if self.projeto_id:
             return self.projeto.titulo
-        return self.descricao or "Item personalizado"
+        return "Item personalizado"
 
     def origem_display(self):
         if self.produto_id:
@@ -681,8 +725,17 @@ class ItemOrcamento(Prime):
             if self.custo_unitario == Decimal("0.00"):
                 self.custo_unitario = self.projeto.custo_estimado
 
+    def fixar_nome(self):
+        """Grava o nome do produto/projeto na descrição (o retrato da proposta)."""
+        if self.produto_id:
+            self.descricao = self.produto.nome_produto[:200]
+        elif self.projeto_id:
+            self.descricao = self.projeto.titulo[:200]
+
     def save(self, *args, **kwargs):
         self.preencher_valores_por_origem()
+        if not self.descricao:
+            self.fixar_nome()
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -816,18 +869,30 @@ class ArquivoNoBanco(models.Model):
 class DadosContrato(models.Model):
     """Os dados da ArtSkala (a CONTRATADA) que saem no contrato. Uma linha só.
 
-    Nascem EM BRANCO de propósito: nada da empresa fica no código. O dono
-    preenche em Gestão > Dados do contrato. Sem razão social, CNPJ e cidade
-    do foro o contrato não sai (`faltando_essencial`). O contrato gerado
-    COPIA estes dados: trocar aqui depois não muda um contrato já gerado.
+    COMO NA LAZER & SPORT, NADA DAQUI TRAVA O CONTRATO. Os dados PÚBLICOS da
+    empresa (nome, sede e cidade do foro, os mesmos do rodapé do site) nascem
+    preenchidos; razão social, CNPJ e os dados do representante ficam para o
+    dono completar em Gestão > Dados do contrato. Enquanto faltarem, o
+    contrato sai com o nome fantasia e "seu representante legal", e o cartão
+    do orçamento só avisa (`faltando_recomendado`). O contrato gerado COPIA
+    estes dados: trocar aqui depois não muda um contrato já gerado.
     """
 
+    PADRAO = {
+        "nome_fantasia": "ArtSkala Comunicação Visual",
+        "endereco_sede": "Rua Eduardo Zumkeller, 170, Galpão 01, São Paulo/SP",
+        "cidade_foro": "São Paulo",
+        "uf_foro": "SP",
+    }
+
     razao_social = models.CharField("Razão social", max_length=160, blank=True, default="")
-    nome_fantasia = models.CharField("Nome fantasia", max_length=120, blank=True, default="")
+    nome_fantasia = models.CharField("Nome fantasia", max_length=120, blank=True,
+                                     default="ArtSkala Comunicação Visual")
     cnpj = models.CharField("CNPJ", max_length=14, blank=True, default="")
-    endereco_sede = models.CharField("Endereço da sede", max_length=240, blank=True, default="")
-    cidade_foro = models.CharField("Cidade do foro", max_length=80, blank=True, default="")
-    uf_foro = models.CharField("UF do foro", max_length=2, blank=True, default="")
+    endereco_sede = models.CharField("Endereço da sede", max_length=240, blank=True,
+                                     default="Rua Eduardo Zumkeller, 170, Galpão 01, São Paulo/SP")
+    cidade_foro = models.CharField("Cidade do foro", max_length=80, blank=True, default="São Paulo")
+    uf_foro = models.CharField("UF do foro", max_length=2, blank=True, default="SP")
     representante_nome = models.CharField("Nome do representante", max_length=160, blank=True, default="")
     representante_rg = models.CharField("RG do representante", max_length=30, blank=True, default="")
     representante_cpf = models.CharField("CPF do representante", max_length=11, blank=True, default="",
@@ -838,7 +903,6 @@ class DadosContrato(models.Model):
     atualizado_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
     modificado = models.DateTimeField(auto_now=True)
 
-    ESSENCIAIS = (("razao_social", "razão social"), ("cnpj", "CNPJ"), ("cidade_foro", "cidade do foro"))
 
     class Meta:
         verbose_name = "Dados do contrato"
@@ -852,17 +916,23 @@ class DadosContrato(models.Model):
         dados = cls.objects.order_by("id").first()
         return dados or cls.objects.create()
 
+    def valor(self, campo) -> str:
+        """O valor que vale no contrato: o preenchido ou, em branco, o padrão público."""
+        return " ".join(str(getattr(self, campo, "") or "").split()) or self.PADRAO.get(campo, "")
+
     def faltando_essencial(self):
-        from .validacoes import cnpj_valido
-        falta = [rotulo for campo, rotulo in self.ESSENCIAIS if not (getattr(self, campo) or "").strip()]
-        if self.cnpj and not cnpj_valido(self.cnpj) and "CNPJ" not in falta:
-            falta.append("CNPJ válido")
-        return falta
+        """Nada trava o contrato (a regra da Lazer & Sport). Fica por compatibilidade."""
+        return []
 
     def faltando_recomendado(self):
-        campos = (("nome_fantasia", "nome fantasia"), ("endereco_sede", "endereço da sede"),
+        """O que convém completar (só aviso: o contrato sai assim mesmo)."""
+        from .validacoes import cnpj_valido
+        campos = (("razao_social", "razão social"), ("cnpj", "CNPJ"),
                   ("representante_nome", "nome do representante"), ("representante_rg", "RG do representante"))
-        return [rotulo for campo, rotulo in campos if not (getattr(self, campo) or "").strip()]
+        falta = [rotulo for campo, rotulo in campos if not (getattr(self, campo) or "").strip()]
+        if self.cnpj and not cnpj_valido(self.cnpj):
+            falta.append("CNPJ válido")
+        return falta
 
 
 class AssinaturaRepresentante(models.Model):

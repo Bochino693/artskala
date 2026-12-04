@@ -22,10 +22,12 @@
 <main class="app-tela">
   {% if respondido %}
     <div class="faixa ok entra" role="status"><span class="icone" data-i="✓" aria-hidden="true"></span><span>
-      {% if o.resposta == "APROVOU" %}Proposta aprovada. Obrigado, {{ o.respondido_por }}! A ArtSkala vai entrar em contato para os próximos passos (arte, contrato e agenda de instalação).
+      {% if o.resposta == "APROVOU" %}Proposta aprovada. Obrigado, {{ o.respondido_por }}! Falta só assinar o contrato: é no botão abaixo, leva um minuto.
       {% elif o.resposta == "RECUSOU" %}Resposta registrada. Obrigado por avisar, {{ o.respondido_por }}.
       {% else %}Pedido de ajuste enviado. A ArtSkala vai preparar outra versão e mandar para você.{% endif %}</span></div>
   {% endif %}
+  {% if aviso_contrato == "espera" %}<div class="faixa alerta entra" role="status"><span class="icone" data-i="!" aria-hidden="true"></span><span>Muitas tentativas seguidas. Espere alguns minutos e toque em “Assinar o contrato” de novo.</span></div>
+  {% elif aviso_contrato == "erro" %}<div class="faixa alerta entra" role="status"><span class="icone" data-i="!" aria-hidden="true"></span><span>O contrato ainda não ficou pronto. A ArtSkala vai mandar o link de assinatura — ou fale com a gente pelo WhatsApp.</span></div>{% endif %}
   {% if erro %}<div class="faixa erro entra" role="alert"><span class="icone" data-i="!" aria-hidden="true"></span><span>{{ erro }}</span></div>{% endif %}
 
   <section class="cartao entra">
@@ -54,6 +56,9 @@
       </tbody>
     </table>
     <div class="totais">
+      {% if o.mao_de_obra or o.frete %}<div><span>Itens</span><span>{{ o.valor_itens|brl }}</span></div>{% endif %}
+      {% if o.mao_de_obra %}<div><span>Mão de obra / instalação</span><span>{{ o.mao_de_obra|brl }}</span></div>{% endif %}
+      {% if o.frete %}<div><span>Frete / deslocamento</span><span>{{ o.frete|brl }}</span></div>{% endif %}
       {% if o.desconto_percentual %}<div><span>Subtotal</span><span>{{ o.valor_bruto|brl }}</span></div>
       <div><span>Desconto ({{ o.desconto_percentual|pct }})</span><span>−{{ o.valor_desconto|brl }}</span></div>{% endif %}
       <div class="total"><span>Total</span><strong>{{ o.valor_total|brl }}</strong></div>
@@ -86,8 +91,25 @@
   </form>
   {% elif situacao == "vencida" %}
   <section class="cartao entra nao-imprime"><div class="faixa alerta"><span class="icone" data-i="!" aria-hidden="true"></span><span>Esta proposta venceu{% if o.data_validade %} em {{ o.data_validade|date:"d/m/Y" }}{% endif %}. Peça uma versão atualizada à ArtSkala.</span></div></section>
-  {% elif situacao == "aprovada" and not respondido %}
-  <section class="cartao entra"><div class="faixa ok"><span class="icone" data-i="✓" aria-hidden="true"></span><span>Proposta aprovada{% if o.respondido_por %} por {{ o.respondido_por }}{% endif %}{% if o.respondido_em %} em {{ o.respondido_em|date:"d/m/Y" }}{% endif %}. Esta página é só para consulta.</span></div></section>
+  {% elif situacao == "aprovada" %}
+  <section class="cartao entra nao-imprime proposta-contrato" aria-labelledby="tituloContrato">
+    <ol class="passos-cliente" aria-label="Etapas">
+      <li class="feito"><span aria-hidden="true">✓</span>Proposta aprovada</li>
+      <li class="{% if contrato and contrato.assinado %}feito{% else %}atual{% endif %}"><span aria-hidden="true">{% if contrato and contrato.assinado %}✓{% else %}2{% endif %}</span>Contrato assinado</li>
+      <li class="{% if contrato and contrato.assinado %}atual{% endif %}"><span aria-hidden="true">3</span>Produção e instalação</li>
+    </ol>
+    {% if contrato and contrato.assinado %}
+      <h2 id="tituloContrato">Contrato assinado</h2>
+      <p class="fraco">Assinado{% if contrato.assinante_nome %} por {{ contrato.assinante_nome }}{% endif %} em {{ contrato.assinado_em|date:"d/m/Y \à\s H:i" }}. A ArtSkala segue com a produção e combina a instalação com você.</p>
+      <a class="botao-principal" href="{% url 'contrato_assinado' contrato.codigo_publico %}">Ver minha via do contrato</a>
+    {% else %}
+      <h2 id="tituloContrato">Assine o contrato</h2>
+      <p class="fraco">{% if not respondido %}Proposta aprovada{% if o.respondido_por %} por {{ o.respondido_por }}{% endif %}{% if o.respondido_em %} em {{ o.respondido_em|date:"d/m/Y" }}{% endif %}. {% endif %}O contrato traz os itens, o valor de {{ o.valor_total|brl }}, o pagamento e o prazo desta proposta. Você assina no próprio celular, com o dedo; o link vale 24 horas e pode ser pedido de novo aqui.</p>
+      <form method="post" action="{% url 'proposta_assinar' o.token_publico %}">{% csrf_token %}
+        <button type="submit" class="botao-principal">Assinar o contrato</button>
+      </form>
+    {% endif %}
+  </section>
   {% elif situacao == "recusada" and not respondido %}
   <section class="cartao entra"><div class="faixa alerta"><span class="icone" data-i="i" aria-hidden="true"></span><span>Esta proposta foi recusada. Esta página é só para consulta.</span></div></section>
   {% endif %}
@@ -110,7 +132,7 @@
   </div>
 </div>
 <div class="avisos-app" id="avisosApp" aria-live="polite"></div>
-<script src="{% static 'site/publico.js' %}?v=20261130" defer></script>
-<script src="{% static 'site/proposta.js' %}?v=20261130" defer></script>
+<script src="{% static 'site/publico.js' %}?v=20261204" defer></script>
+<script src="{% static 'site/proposta.js' %}?v=20261204" defer></script>
 </body>
 </html>

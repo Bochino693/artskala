@@ -12,11 +12,11 @@
       <img src="{% static 'images/artskala-logo.png' %}" alt="" width="70" height="40">
       <div>
         <strong>{{ doc.contratada.nome_fantasia|default:doc.contratada.razao_social }}</strong>
-        <span>{{ doc.contratada.razao_social }}{% if doc.contratada.cnpj %} · CNPJ {{ doc.contratada.cnpj }}{% endif %}</span>
+        <span>{% if doc.contratada.razao_social != doc.contratada.nome_fantasia %}{{ doc.contratada.razao_social }}{% else %}{{ doc.contratada.endereco_sede }}{% endif %}{% if doc.contratada.cnpj %} · CNPJ {{ doc.contratada.cnpj }}{% endif %}</span>
       </div>
     </div>
     <dl class="ct-meta">
-      <div><dt>Proposta</dt><dd>{{ doc.proposta.codigo }}</dd></div>
+      <div><dt>Proposta</dt><dd>{{ doc.proposta.codigo }}{% if doc.proposta.titulo %}<small>{{ doc.proposta.titulo }}</small>{% endif %}</dd></div>
       <div><dt>Emitido em</dt><dd>{{ doc.emitido_em_texto }}</dd></div>
     </dl>
   </header>
@@ -26,10 +26,10 @@
   <section class="ct-partes" aria-label="Partes">
     <div class="ct-parte">
       <h2>Contratada</h2>
-      <strong>{{ doc.contratada.razao_social }}</strong>
+      <strong>{{ doc.contratada.razao_social|default:doc.contratada.nome_fantasia }}</strong>
       <dl>
-        {% if doc.contratada.nome_fantasia %}<div><dt>Nome fantasia</dt><dd>{{ doc.contratada.nome_fantasia }}</dd></div>{% endif %}
-        <div><dt>CNPJ</dt><dd>{{ doc.contratada.cnpj|default:"—" }}</dd></div>
+        {% if doc.contratada.nome_fantasia and doc.contratada.nome_fantasia != doc.contratada.razao_social %}<div><dt>Nome fantasia</dt><dd>{{ doc.contratada.nome_fantasia }}</dd></div>{% endif %}
+        {% if doc.contratada.cnpj %}<div><dt>CNPJ</dt><dd>{{ doc.contratada.cnpj }}</dd></div>{% endif %}
         {% if doc.contratada.endereco_sede %}<div><dt>Sede</dt><dd>{{ doc.contratada.endereco_sede }}</dd></div>{% endif %}
         <div><dt>Representante</dt><dd>{{ doc.contratada.representante_nome|default:"Representante legal" }}{% if doc.contratada.representante_rg %} · RG {{ doc.contratada.representante_rg }}{% endif %}</dd></div>
       </dl>
@@ -59,7 +59,10 @@
         <thead><tr><th>Qtd.</th><th>Descrição</th><th class="num">Unitário</th><th class="num">Total</th></tr></thead>
         <tbody>{% for i in doc.itens %}<tr><td class="num">{{ i.quantidade }}</td><td>{{ i.descricao }}</td><td class="num">{{ i.unitario }}</td><td class="num">{{ i.subtotal }}</td></tr>{% endfor %}</tbody>
         <tfoot>
-          {% if doc.valores.desconto %}<tr><th colspan="3">Subtotal</th><td class="num">{{ doc.valores.bruto }}</td></tr><tr><th colspan="3">Desconto</th><td class="num">−{{ doc.valores.desconto }}</td></tr>{% endif %}
+          {% if doc.valores.mao_de_obra or doc.valores.frete or doc.valores.desconto %}<tr><th colspan="3">Itens</th><td class="num">{{ doc.valores.itens|default:doc.valores.bruto }}</td></tr>{% endif %}
+          {% if doc.valores.mao_de_obra %}<tr><th colspan="3">Mão de obra / instalação</th><td class="num">{{ doc.valores.mao_de_obra }}</td></tr>{% endif %}
+          {% if doc.valores.frete %}<tr><th colspan="3">Frete / deslocamento</th><td class="num">{{ doc.valores.frete }}</td></tr>{% endif %}
+          {% if doc.valores.desconto %}<tr><th colspan="3">Desconto{% if doc.valores.desconto_percentual %} ({{ doc.valores.desconto_percentual }}%){% endif %}</th><td class="num">−{{ doc.valores.desconto }}</td></tr>{% endif %}
           <tr class="total"><th colspan="3">Valor total</th><td class="num">{{ doc.valores.total }}</td></tr>
         </tfoot>
       </table>
@@ -78,7 +81,7 @@
         <span class="ct-assina-linha">{% if representante_img %}<img src="{{ representante_img }}" alt="Assinatura de {{ representante_nome }}">{% endif %}</span>
         <strong>CONTRATADA</strong>
         <span>{{ doc.contratada.representante_nome|default:representante_nome|default:"Representante legal" }}</span>
-        <span>{{ doc.contratada.razao_social|default:representante_empresa }}</span>
+        <span>{{ doc.contratada.razao_social|default:doc.contratada.nome_fantasia|default:representante_empresa }}</span>
         {% if representante_nota %}<span class="ct-eletronica">{{ representante_nota }}</span>{% endif %}
       </div>
       <div class="ct-assina">

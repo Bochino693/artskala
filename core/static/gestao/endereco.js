@@ -203,17 +203,23 @@
     }));
     botaoAdd.addEventListener("click", () => {
         const c = contaDeslocamento();
-        const adicionar = form._adicionarItem || window.adicionarItemOrcamento;
-        if (typeof adicionar !== "function" || !(c.total > 0)) return;
-        adicionar({
-            origem: "AVULSO",
-            descricao: `Deslocamento — ${km(c.rodado)} km (${c.idas}× ida e volta)`.slice(0, 200),
-            quantidade: 1,
-            valor_unitario: Math.round(c.total * 100) / 100,
-            custo_unitario: 0,
-        });
-        botaoAdd.textContent = "✓ Colocado nos itens";
-        setTimeout(() => { botaoAdd.textContent = "+ Pôr no orçamento como item"; }, 2500);
+        if (!(c.total > 0)) return;
+        const valor = Math.round(c.total * 100) / 100;
+        const frete = form.querySelector("[name=frete]");
+        if (frete) {
+            // Vai para o campo "Frete / deslocamento" (cobrado no total), não vira item.
+            if (G && frete.dataset.mascara === "ok") G.definirValor(frete, valor); else frete.value = valor.toFixed(2);
+            frete.dispatchEvent(new Event("input", { bubbles: true }));
+            frete.title = `${km(c.rodado)} km rodados (${c.idas}× ida e volta)`;
+            botaoAdd.textContent = "✓ No frete";
+        } else {
+            const adicionar = form._adicionarItem || window.adicionarItemOrcamento;
+            if (typeof adicionar !== "function") return;
+            adicionar({ origem: "AVULSO", descricao: `Deslocamento — ${km(c.rodado)} km (${c.idas}× ida e volta)`.slice(0, 200),
+                        quantidade: 1, valor_unitario: valor, custo_unitario: 0 });
+            botaoAdd.textContent = "✓ Colocado nos itens";
+        }
+        setTimeout(() => { botaoAdd.textContent = "Usar no frete"; }, 2500);
     });
     setTimeout(atualizarDeslocamento, 0);
     }

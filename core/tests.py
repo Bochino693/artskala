@@ -19,7 +19,7 @@ class ComercialTests(TestCase):
         response = self.client.post(reverse('orcamentos'), self.dados())
         self.assertEqual(response.status_code, 302)
         proposta = Orcamento.objects.get()
-        self.assertEqual(str(proposta.valor_total()), '180.9000')
+        self.assertEqual(str(proposta.valor_total()), '180.90')          # dinheiro em centavos
         detail = self.client.get(reverse('orcamento_detalhe', args=[proposta.pk]))
         self.assertContains(detail, 'itens-orcamento')
         self.assertContains(detail, '100.50')
@@ -808,7 +808,7 @@ class GestaoInterfaceTests(TestCase):
         o = Orcamento.objects.create(usuario=self.gestor, titulo='Fachada', cliente_nome='Kasuko', distancia_km='12.4')
         ficha = self.client.get('/interno/orcamentos/%s/ficha/' % o.pk)
         self.assertNotContains(ficha, '<html')
-        self.assertContains(ficha, 'Orçamento #%s · Fachada' % o.pk)
+        self.assertContains(ficha, 'ORC-%06d · Fachada' % o.pk)
         self.assertContains(ficha, '12,4 km')
 
     def test_fichas_respeitam_a_funcao(self):
