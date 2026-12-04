@@ -50,12 +50,12 @@ class VendasTests(BaseContrato):
         self.assertEqual(self.client.post("/interno/dados-do-contrato/", {"razao_social": "X"}).status_code, 302)
         self.assertEqual(self.client.post("/interno/dados-do-contrato/assinatura/", {"acao": "remover"}).status_code, 302)
         pagina = self.client.get(f"/interno/orcamentos/{self.o.pk}/")
-        self.assertNotContains(pagina, 'id="btn-excluir"')
+        self.assertNotContains(pagina, "data-excluir-orcamento")
         r = self.client.delete(f"/interno/orcamentos/{self.o.pk}/")
         self.assertEqual(r.status_code, 403)
         self.assertTrue(Orcamento.objects.get(pk=self.o.pk).ativo)
         self.client.force_login(self.gestor)
-        self.assertContains(self.client.get(f"/interno/orcamentos/{self.o.pk}/"), 'id="btn-excluir"')
+        self.assertContains(self.client.get(f"/interno/orcamentos/{self.o.pk}/"), "data-excluir-orcamento")
         self.assertTrue(self.client.delete(f"/interno/orcamentos/{self.o.pk}/").json()["success"])
 
     def test_painel_conta_o_cadastro_de_clientes(self):

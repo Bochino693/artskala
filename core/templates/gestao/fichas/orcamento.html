@@ -20,7 +20,7 @@
     <h4>Itens</h4>
     <ul class="ficha-itens">
         {% for item in itens %}
-            <li><span><strong>{{ item.quantidade }}×</strong> {{ item.nome_display }}<small>{{ item.valor_unitario|brl }} cada{% if item.data_referencia %} · previsto {{ item.data_referencia|date:"d/m" }}{% endif %}</small></span><b>{{ item.subtotal|brl }}</b></li>
+            <li>{% if item.foto %}<img class="ficha-item-foto" src="{{ item.foto.url|tamanho:'96x96' }}" alt="" width="40" height="40" loading="lazy">{% endif %}<span><strong>{{ item.quantidade }}×</strong> {{ item.nome_display }}<small>{{ item.valor_unitario|brl }} cada{% if item.data_referencia %} · previsto {{ item.data_referencia|date:"d/m" }}{% endif %}</small></span><b>{{ item.subtotal|brl }}</b></li>
         {% endfor %}
     </ul>
     <div class="ficha-totais">

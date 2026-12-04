@@ -1,6 +1,6 @@
 {% load static artskala l10n %}
 {% comment %} O editor do orçamento (itens, m², cliente, endereço e distância): na tela inteira e na janela grande. O comportamento está em gestao/orcamento-editor.js, endereco.js e cliente-escolha.js. {% endcomment %}
-<form method="post" action="{% if orcamento %}{% url 'orcamento_detalhe' orcamento.pk %}{% else %}{% url 'orcamentos' %}{% endif %}" id="form-orcamento" data-editor-orcamento>
+<form method="post" action="{% if orcamento %}{% url 'orcamento_detalhe' orcamento.pk %}{% else %}{% url 'orcamentos' %}{% endif %}" id="form-orcamento" enctype="multipart/form-data" data-editor-orcamento>
     {% csrf_token %}
 
     <div class="painel" style="margin-bottom:20px;">
@@ -88,7 +88,7 @@
 
     <div class="painel" style="margin-bottom:20px;">
         <div class="cabecalho-pagina" style="margin-bottom:16px;">
-            <div><h2 class="painel-titulo" style="margin-bottom:4px;">Itens do orçamento</h2><div class="subtitulo-pagina" style="margin-top:0;">Cada linha pode ser produto, projeto ou item personalizado.</div></div>
+            <div><h2 class="painel-titulo" style="margin-bottom:4px;">Itens do orçamento</h2><div class="subtitulo-pagina" style="margin-top:0;">Cada linha é o que o cliente recebe, com foto: um produto ou projeto do cadastro, ou um <strong>novo item</strong> (escreva o nome e toque na foto). Mão de obra, instalação e frete vão em Valores, logo abaixo.</div></div>
             <button type="button" class="btn btn-secundario" id="btn-add-item">{% icone "plus-lg" %}Adicionar item</button>
         </div>
 
@@ -96,12 +96,12 @@
             <table class="ledger" id="tabela-itens" style="min-width: 1080px;">
                 <thead>
                     <tr>
-                        <th style="width: 12%;">Origem</th>
-                        <th style="width: 24%;">Produto / Projeto / Descrição</th>
-                        <th style="width: 12%;">Data prevista</th>
-                        <th style="width: 8%;">Qtd.</th>
-                        <th style="width: 12%;">Custo unit.</th>
-                        <th style="width: 12%;">Venda unit.</th>
+                        <th style="width: 11%;">Origem</th>
+                        <th style="width: 29%;">O que o cliente recebe</th>
+                        <th style="width: 11%;">Data prevista</th>
+                        <th style="width: 7%;">Qtd.</th>
+                        <th style="width: 11%;">Custo unit.</th>
+                        <th style="width: 11%;">Venda unit.</th>
                         <th class="num" style="width: 10%;">Subtotal</th>
                         <th class="num" style="width: 10%;">Lucro</th>
                         <th></th>
@@ -145,25 +145,43 @@
 <template id="template-linha-item">
     <tr class="linha-item">
         <td>
-            <select class="campo-origem">
-                <option value="AVULSO">Avulso</option>
+            <select class="campo-origem" aria-label="Origem do item">
+                <option value="AVULSO">Novo item</option>
                 <option value="PRODUTO">Produto</option>
                 <option value="PROJETO">Projeto</option>
             </select>
         </td>
         <td>
-            <select class="campo-produto" style="display:none;">
-                <option value="">Selecione um produto</option>
-                {% for produto in produtos %}<option value="{{ produto.id }}" data-preco="{{ produto.preco }}" data-custo="{{ produto.custo|default:0 }}">{{ produto.nome_produto }}</option>{% endfor %}
-            </select>
-            <select class="campo-projeto" style="display:none;">
-                <option value="">Selecione um projeto</option>
-                {% for projeto in projetos %}<option value="{{ projeto.id }}" data-preco="{{ projeto.valor_estimado|default:0|unlocalize }}" data-custo="{{ projeto.custo_estimado|default:0|unlocalize }}">{{ projeto.titulo }}</option>{% endfor %}
-            </select>
-            <input type="text" class="campo-descricao" name="item_descricao[]" placeholder="Descreva o item">
-            <button type="button" class="btn btn-secundario btn-m2" title="Calcular pelo tamanho (m²)">Calcular m²</button>
+            <div class="item-objeto">
+                <div class="item-foto-caixa">
+                    <label class="item-foto" title="Foto do objeto: aparece na proposta e no contrato">
+                        <img alt="" class="item-foto-img" hidden>
+                        <span class="item-foto-vazia">{% icone "images" %}<small>Foto</small></span>
+                        <input type="file" accept="image/*" class="campo-foto">
+                    </label>
+                    <button type="button" class="item-foto-tirar" aria-label="Tirar a foto" title="Tirar a foto" hidden>{% icone "x-lg" %}</button>
+                </div>
+                <div class="item-objeto-campos">
+                    <select class="campo-produto" style="display:none;" aria-label="Produto">
+                        <option value="">Escolha o produto</option>
+                        {% for produto in produtos %}{% with f=produto.imagens.all.0 %}<option value="{{ produto.id }}" data-preco="{{ produto.preco|unlocalize }}" data-custo="{{ produto.custo|default:0|unlocalize }}"{% if f.imagem %} data-foto="{{ f.imagem.url|tamanho:'120x120' }}"{% endif %}>{{ produto.nome_produto }}</option>{% endwith %}{% endfor %}
+                    </select>
+                    <select class="campo-projeto" style="display:none;" aria-label="Projeto">
+                        <option value="">Escolha o projeto</option>
+                        {% for projeto in projetos %}{% with f=projeto.imagens.all.0 %}<option value="{{ projeto.id }}" data-preco="{{ projeto.valor_estimado|default:0|unlocalize }}" data-custo="{{ projeto.custo_estimado|default:0|unlocalize }}"{% if f.imagem %} data-foto="{{ f.imagem.url|tamanho:'120x120' }}"{% endif %}>{{ projeto.titulo }}</option>{% endwith %}{% endfor %}
+                    </select>
+                    <input type="text" class="campo-descricao" name="item_descricao[]" maxlength="200" placeholder="Nome do objeto. Ex.: Fachada em ACM com letra caixa" aria-label="Nome do objeto">
+                    <button type="button" class="btn btn-secundario btn-mini btn-m2" title="Calcular pelo tamanho (m²)">Calcular m²</button>
+                </div>
+            </div>
+            <div class="item-dica-mao" role="status" hidden>
+                <strong>Mão de obra não é o objeto.</strong> Aqui o cliente vê o que vai receber, com foto. A mão de obra tem o campo dela em Valores.
+                <span class="acoes-linha"><button type="button" class="btn btn-primario btn-mini" data-virar-objeto>Usar o título como objeto</button><button type="button" class="btn btn-secundario btn-mini" data-mover-mao>Passar para Mão de obra</button></span>
+            </div>
             <input type="hidden" name="item_produto[]" class="campo-produto-hidden">
             <input type="hidden" name="item_projeto[]" class="campo-projeto-hidden">
+            <input type="hidden" name="item_chave[]" class="campo-chave">
+            <input type="hidden" name="item_foto_atual[]" class="campo-foto-atual">
         </td>
         <td><input type="date" name="item_data[]" class="campo-data" max="2100-12-31"></td>
         <td><input type="number" min="1" value="1" name="item_quantidade[]" class="campo-quantidade"></td>

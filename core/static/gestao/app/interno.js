@@ -910,7 +910,7 @@
     document.addEventListener("change", function (evento) {
         const campo = evento.target;
         if (!campo || campo.type !== "file" || campo.hasAttribute("data-sem-reduzir")) return;
-        if (!/image/.test(campo.accept || "") || !campo.closest(".conteudo form")) return;
+        if (!/image/.test(campo.accept || "") || !campo.closest(".conteudo form, dialog.janela form")) return;
         prepararCampo(campo);
     });
 
@@ -1031,6 +1031,8 @@
         try {
             const r = await fetch(location.href, { credentials: "same-origin", headers: { "X-Trecho": "1" } });
             const doc = new DOMParser().parseFromString(await r.text(), "text/html");
+            // um pedaço que só agora existe (ex.: o cartão de pagamento ao aprovar) pede a tela inteira
+            if (lista.some(sel => $(sel, doc) && !$(sel))) { location.reload(); return; }
             lista.forEach(sel => {
                 const novo = $(sel, doc), atual = $(sel);
                 if (novo && atual) { atual.replaceWith(novo); novo.classList.add("acabou-de-mudar"); if (G().aplicar) G().aplicar(novo); }
@@ -1171,6 +1173,9 @@
         trocar(url.href, form.dataset.trocar);
     });
 
+    // o que se refaz depois de mexer num orçamento: serve na lista e na tela dele
+    const TELA_ORCAMENTO = "#lista-orcamentos, .ak-pipeline, .conteudo > .cabecalho-pagina, .fases-orcamento, .acoes-orcamento";
+
     /* --------------------------- mudar o status do orçamento (folha de chips e o
        "Marcar como aprovado" do faseamento, que pede confirmação antes) */
     async function mudarStatus(b) {
@@ -1182,7 +1187,7 @@
             if (!d.success) throw new Error(d.erro || "");
             fechar();
             if (G().aviso) G().aviso(d.mensagem || ("Status: " + d.status_display), "ok", d.mensagem ? 5000 : 2800);
-            atualizar(".conteudo > .cabecalho-pagina, .fases-orcamento, .acoes-orcamento");
+            atualizar(TELA_ORCAMENTO);
         } catch (erro) {
             if (G().aviso) G().aviso(erro.message || "Não foi possível mudar o status. Tente de novo.", "erro");
             b.disabled = false;
@@ -1195,6 +1200,67 @@
     document.addEventListener("confirmado", e => {
         const b = e.target.closest("[data-mudar-status]");
         if (b) mudarStatus(b);
+    });
+
+    /* --------------------------- excluir o orçamento (lista, cartão do celular e tela dele)
+       <button data-excluir-orcamento="/interno/orcamentos/12/" data-nome="..." data-protegido="aviso"> */
+    document.addEventListener("click", async e => {
+        const b = e.target.closest("[data-excluir-orcamento]");
+        if (!b || !G().confirmar) return;
+        e.preventDefault();
+        const sim = await G().confirmar({ titulo: `Excluir “${b.dataset.nome || "este orçamento"}”?`,
+            texto: b.dataset.protegido || "Ele sai da lista e dos relatórios.", ok: "Excluir", perigo: true });
+        if (!sim) return;
+        b.disabled = true;
+        try {
+            const r = await fetch(b.dataset.excluirOrcamento, { method: "DELETE", credentials: "same-origin", headers: { "X-CSRFToken": csrf() } });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok || !d.success) throw new Error(d.erro || "");
+            fechar();
+            if (G().aviso) G().aviso("Orçamento excluído.", "ok");
+            const naTelaDele = new URL(b.dataset.excluirOrcamento, location.href).pathname === location.pathname;
+            if (naTelaDele || !$("#lista-orcamentos")) { location.href = d.redirect || "/interno/orcamentos/"; return; }
+            atualizar(TELA_ORCAMENTO);
+        } catch (erro) {
+            if (G().aviso) G().aviso(erro.message || "Não foi possível excluir. Tente de novo.", "erro");
+            b.disabled = false;
+        }
+    });
+
+    /* --------------------------- pagamento: atalhos de valor e estorno
+       <button data-pg-valor="1500.00"> põe o valor no campo; <button
+       data-estornar="/interno/pagamentos/3/estornar/" data-valor="R$ 1.500,00"> tira o lançamento. */
+    document.addEventListener("click", e => {
+        const b = e.target.closest("[data-pg-valor]");
+        if (!b) return;
+        e.preventDefault();
+        const form = b.closest("form"), campo = form && form.querySelector("[name=valor]");
+        if (!campo) return;
+        const n = Number(b.dataset.pgValor);
+        if (G().definirValor) G().definirValor(campo, n); else campo.value = b.dataset.pgValor;
+        campo.dispatchEvent(new Event("input", { bubbles: true }));
+        $$("[data-pg-valor]", form).forEach(o => o.setAttribute("aria-pressed", String(o === b)));
+        campo.focus();
+    });
+    document.addEventListener("click", async e => {
+        const b = e.target.closest("[data-estornar]");
+        if (!b || !G().confirmar) return;
+        e.preventDefault();
+        const sim = await G().confirmar({ titulo: `Estornar ${b.dataset.valor || "este recebimento"}?`,
+            texto: "O lançamento sai do orçamento e o valor volta a faltar. Use quando ele foi registrado por engano.", ok: "Estornar", perigo: true });
+        if (!sim) return;
+        b.disabled = true;
+        try {
+            const r = await fetch(b.dataset.estornar, { method: "POST", credentials: "same-origin", headers: { "X-CSRFToken": csrf(), "X-Janela": "1" } });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok || !d.ok) throw new Error(d.erro || "");
+            fechar();
+            if (G().aviso) G().aviso(d.msg || "Recebimento estornado.", "ok");
+            atualizar(d.atualizar || TELA_ORCAMENTO);
+        } catch (erro) {
+            if (G().aviso) G().aviso(erro.message || "Não foi possível estornar. Tente de novo.", "erro");
+            b.disabled = false;
+        }
     });
 
     /* --------------------------- atalho: <button data-atalho="[data-gerar-link]"> aperta o botão do cartão */
@@ -1317,6 +1383,12 @@
         totalEl.textContent = formatarMoeda(final);
     }
 
+    // Mão de obra / instalação escrita como item: o item tem de ser o objeto.
+    const semAcento = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const ehMaoDeObra = t => /^\s*(mao\s*de\s*obra|instalacao|montagem|servico de instalacao)\b/.test(semAcento(t));
+    const tituloDoOrcamento = () => ((q("[name=titulo]") || {}).value || "").trim();
+    let contadorChave = 0;
+
     function configurarLinha(linha) {
         const origem = linha.querySelector(".campo-origem");
         const produtoSelect = linha.querySelector(".campo-produto");
@@ -1326,6 +1398,67 @@
         const projetoHidden = linha.querySelector(".campo-projeto-hidden");
         const valorInput = linha.querySelector(".campo-valor");
         const custoInput = linha.querySelector(".campo-custo");
+        const fotoInput = linha.querySelector(".campo-foto");
+        const fotoAtual = linha.querySelector(".campo-foto-atual");
+        const fotoImg = linha.querySelector(".item-foto-img");
+        const fotoVazia = linha.querySelector(".item-foto-vazia");
+        const fotoTirar = linha.querySelector(".item-foto-tirar");
+        const dicaMao = linha.querySelector(".item-dica-mao");
+        const chave = "k" + (++contadorChave);
+        linha.querySelector(".campo-chave").value = chave;
+        fotoInput.name = "item_foto_" + chave;
+        let previa = "";
+
+        // A foto da linha: a escolhida agora > a que o item já tinha > a do cadastro.
+        function mostrarFoto() {
+            const arquivo = fotoInput.files && fotoInput.files[0];
+            if (previa) { URL.revokeObjectURL(previa); previa = ""; }
+            if (arquivo) previa = URL.createObjectURL(arquivo);
+            const lista = origem.value === "PRODUTO" ? produtoSelect : (origem.value === "PROJETO" ? projetoSelect : null);
+            const opcao = lista && lista.selectedOptions[0];
+            const url = previa || (fotoAtual.value && linha.dataset.fotoPropria) || (opcao && opcao.dataset.foto) || linha.dataset.fotoInicial || "";
+            if (url) fotoImg.src = url; else fotoImg.removeAttribute("src");
+            fotoImg.hidden = !url;
+            fotoVazia.hidden = !!url;
+            fotoTirar.hidden = !(arquivo || fotoAtual.value);
+            linha.classList.toggle("sem-foto", !url);
+        }
+        function conferirMaoDeObra() {
+            const mostrar = origem.value === "AVULSO" && ehMaoDeObra(descricaoInput.value);
+            dicaMao.hidden = !mostrar;
+            if (mostrar) {
+                const t = tituloDoOrcamento();
+                dicaMao.querySelector("[data-virar-objeto]").textContent = t && !ehMaoDeObra(t) ? `Usar “${t.slice(0, 40)}” como objeto` : "Escrever o objeto";
+                const valor = numero(linha.querySelector(".campo-quantidade").value) * numero(valorInput.value);
+                dicaMao.querySelector("[data-mover-mao]").textContent = `Passar ${formatarMoeda(valor)} para Mão de obra`;
+            }
+        }
+        fotoInput.addEventListener("change", () => { fotoAtual.value = fotoAtual.value && !fotoInput.files.length ? fotoAtual.value : ""; linha.classList.remove("pede-foto"); mostrarFoto(); });
+        fotoTirar.addEventListener("click", () => { fotoInput.value = ""; fotoAtual.value = ""; delete linha.dataset.fotoPropria; delete linha.dataset.fotoInicial; mostrarFoto(); });
+        descricaoInput.addEventListener("input", conferirMaoDeObra);
+        dicaMao.querySelector("[data-virar-objeto]").addEventListener("click", () => {
+            const t = tituloDoOrcamento();
+            descricaoInput.value = t && !ehMaoDeObra(t) ? t.slice(0, 200) : "";
+            conferirMaoDeObra();
+            linha.classList.add("pede-foto");
+            descricaoInput.focus();
+            descricaoInput.select();
+            if (window.Gestao && Gestao.aviso) Gestao.aviso("Agora o item é o objeto: confira o nome e toque em Foto para pôr a imagem.", "info", 5000);
+        });
+        dicaMao.querySelector("[data-mover-mao]").addEventListener("click", () => {
+            const valor = numero(linha.querySelector(".campo-quantidade").value) * numero(valorInput.value);
+            if (maoInput) definir(maoInput, Math.round((numero(maoInput.value) + valor) * 100) / 100);
+            linha.remove();
+            if (!corpo.querySelector(".linha-item")) {
+                const t = tituloDoOrcamento();
+                adicionarLinha({ origem: "AVULSO", descricao: t && !ehMaoDeObra(t) ? t : "" });
+                corpo.lastElementChild.classList.add("pede-foto");
+                corpo.lastElementChild.querySelector(".campo-descricao").focus();
+            }
+            recalcularTotais();
+            if (maoInput) { maoInput.closest(".campo").classList.add("acabou-de-mudar"); }
+            if (window.Gestao && Gestao.aviso) Gestao.aviso(`${formatarMoeda(valor)} foi para Mão de obra. Coloque o objeto com foto e o valor dele.`, "ok", 6000);
+        });
 
         function atualizarVisibilidade() {
             const tipo = origem.value;
@@ -1334,9 +1467,14 @@
             descricaoInput.style.display = tipo === "AVULSO" ? "block" : "none";
             produtoHidden.value = tipo === "PRODUTO" ? produtoSelect.value : "";
             projetoHidden.value = tipo === "PROJETO" ? projetoSelect.value : "";
+            mostrarFoto();
+            conferirMaoDeObra();
         }
 
-        origem.addEventListener("change", atualizarVisibilidade);
+        origem.addEventListener("change", () => { delete linha.dataset.fotoInicial; atualizarVisibilidade(); });
+        produtoSelect.addEventListener("change", () => { delete linha.dataset.fotoInicial; mostrarFoto(); });
+        projetoSelect.addEventListener("change", () => { delete linha.dataset.fotoInicial; mostrarFoto(); });
+        linha._conferir = () => { mostrarFoto(); conferirMaoDeObra(); };
         produtoSelect.addEventListener("change", () => {
             produtoHidden.value = produtoSelect.value;
             const opcao = produtoSelect.selectedOptions[0];
@@ -1380,6 +1518,9 @@
             linha.querySelector(".campo-quantidade").value = dados.quantidade || 1;
             linha.querySelector(".campo-valor").value = dados.valor_unitario || 0;
             linha.querySelector(".campo-custo").value = dados.custo_unitario || 0;
+            if (dados.foto_atual) { linha.querySelector(".campo-foto-atual").value = dados.foto_atual; linha.dataset.fotoPropria = dados.foto_url || ""; }
+            else if (dados.foto_url) linha.dataset.fotoInicial = dados.foto_url;
+            if (linha._conferir) linha._conferir();
         }
         recalcularTotais();
     }
@@ -1805,5 +1946,330 @@
     window.AkClienteEscolha = { iniciar };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => iniciar(document)); else iniciar(document);
     document.addEventListener("janela:pronta", e => iniciar(e.target));
+})();
+;
+/* ---- diario.js ---- */
+/* Diário de bordo: o sino ao vivo (core/diario.py, core/views_diario.py).
+
+   - Pergunta ao servidor (o "pulso") a cada 15 s com a aba à vista e a
+     pessoa mexendo, 45 s parada, 60 s com a aba escondida.
+   - Chegou aviso novo: o sino chacoalha, toca o som (sintetizado, sem
+     arquivo), aparece um cartão com "Ver", o número entra no sino e no
+     título da aba. Com a aba escondida e a permissão dada, avisa no aparelho.
+   - O som só toca depois do primeiro toque ou tecla na página (regra dos
+     navegadores); o que chegar antes fica guardado 90 s e toca no toque.
+   - Som e aviso no aparelho ligam e desligam neste aparelho ("ak-som").
+   - Com várias abas abertas, o som toca uma vez só.
+   - Na lista ou na tela do orçamento que mudou, os blocos se refazem sozinhos
+     (menos se tiver janela aberta, campo em edição ou formulário alterado).
+*/
+(function () {
+    "use strict";
+    // os scripts da gestão carregam no <head>: o <body> só existe no iniciar()
+    let URL_PULSO = "", USUARIO = "", CHAVE_ANUNCIADO = "", CHAVE_SOM = "", tituloBase = document.title;
+    const $ = (s, r = document) => r.querySelector(s);
+    const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+    const ler = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } };
+    const ICONES = () => { const u = $("link[rel=preload][as=image]"); return u ? u.getAttribute("href") : ""; };
+    const icone = nome => `<svg class="ic" aria-hidden="true" focusable="false"><use href="${ICONES()}#${nome}"></use></svg>`;
+
+    /* ------------------------------------------------------------ o som */
+    // notas (Hz), atraso (s), duração (s). Boa notícia sobe; atenção desce; o resto é um toque leve.
+    const SONS = {
+        sucesso: [[659.25, 0, 0.26], [830.61, 0.1, 0.26], [987.77, 0.2, 0.3], [1318.51, 0.32, 0.6]],
+        alerta: [[880, 0, 0.24], [698.46, 0.19, 0.42]],
+        info: [[987.77, 0, 0.14], [1318.51, 0.09, 0.28]],
+    };
+    let ctx = null, guardado = null, ultimoSom = 0;
+
+    function somLigado() { return ler("ak-som") !== "off"; }
+
+    function voz(c, freq, ini, dur, forca, tipo) {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = tipo;
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(0.0001, ini);
+        g.gain.exponentialRampToValueAtTime(Math.max(0.0002, 0.28 * forca), ini + 0.014);
+        g.gain.exponentialRampToValueAtTime(0.0001, ini + dur);
+        o.connect(g);
+        g.connect(c.destination);
+        o.start(ini);
+        o.stop(ini + dur + 0.05);
+    }
+
+    function tocarAgora(tipo) {
+        if (!ctx || ctx.state !== "running") return false;
+        const t0 = ctx.currentTime + 0.02;
+        (SONS[tipo] || SONS.info).forEach(([f, atraso, dur]) => {
+            voz(ctx, f, t0 + atraso, dur, 1, "sine");
+            voz(ctx, f * 2, t0 + atraso, dur * 0.8, 0.4, "triangle");
+        });
+        return true;
+    }
+
+    function tocar(tipo, forcar) {
+        if (!forcar && !somLigado()) return;
+        const agora = Date.now();
+        if (!forcar && agora - ultimoSom < 1800) return;
+        ultimoSom = agora;
+        if (tocarAgora(tipo)) return;
+        guardado = { tipo, ate: agora + 90000 };
+        if (ctx && ctx.state === "suspended") ctx.resume().then(soltarGuardado).catch(() => {});
+    }
+
+    function soltarGuardado() {
+        if (guardado && Date.now() < guardado.ate && tocarAgora(guardado.tipo)) guardado = null;
+        else if (guardado && Date.now() >= guardado.ate) guardado = null;
+    }
+
+    // o navegador só deixa tocar depois de um gesto: o primeiro toque liga o som
+    function destravar() {
+        const A = window.AudioContext || window.webkitAudioContext;
+        if (!A) return;
+        if (!ctx) { try { ctx = new A(); } catch (e) { return; } }
+        if (ctx.state === "suspended") ctx.resume().then(soltarGuardado).catch(() => {});
+        else soltarGuardado();
+    }
+    ["pointerdown", "keydown", "touchend"].forEach(ev => document.addEventListener(ev, destravar, { passive: true, capture: true }));
+
+    /* ---------------------------------------------- som e aviso: botões */
+    function podePedirAviso() { return "Notification" in window && Notification.permission === "default"; }
+
+    function pintarControles() {
+        const ligado = somLigado();
+        $$("[data-som-alternar]").forEach(b => {
+            b.setAttribute("aria-pressed", String(ligado));
+            b.classList.toggle("desligado", !ligado);
+            const r = $("[data-som-rotulo]", b);
+            if (r) r.textContent = ligado ? "Som ligado" : "Som desligado";
+        });
+        $$("[data-notificacao-pedir]").forEach(b => { b.hidden = !podePedirAviso(); });
+    }
+
+    /* ------------------------------------------------------------- o sino */
+    // CHAVE_ANUNCIADO: o último aviso que este aparelho já viu; CHAVE_SOM: o último que já
+    // tocou (uma vez só entre as abas). As duas são por pessoa.
+    let conhecido = null;
+    let estado = { nao_lidos: 0, urgentes: 0, criticos: 0 };
+
+    function rotulo(d) {
+        const partes = [];
+        if (d.nao_lidos) partes.push(`${d.nao_lidos} novidade${d.nao_lidos > 1 ? "s" : ""}`);
+        if (d.urgentes) partes.push(`${d.urgentes} pede${d.urgentes > 1 ? "m" : ""} você`);
+        return "Diário de bordo: " + (partes.length ? partes.join(", ") : "tudo em dia");
+    }
+
+    function pintar(d) {
+        estado = Object.assign({}, estado, d);
+        const n = estado.nao_lidos || 0;
+        const texto = n > 99 ? "99+" : String(n);
+        $$("[data-sino-num]").forEach(el => { el.hidden = !n; el.textContent = n ? texto : ""; });
+        $$("[data-sino]").forEach(b => {
+            b.classList.toggle("tem-urgente", estado.urgentes > 0);
+            b.classList.toggle("tem-critico", estado.criticos > 0);
+            b.setAttribute("aria-label", rotulo(estado));
+            b.title = rotulo(estado);
+        });
+        $$("[data-diario-pendencias]").forEach(el => {
+            el.hidden = !estado.urgentes;
+            el.textContent = estado.urgentes || "";
+            el.classList.toggle("critico", estado.criticos > 0);
+        });
+        document.title = (n ? `(${texto}) ` : "") + tituloBase;
+    }
+
+    function chacoalhar() {
+        $$("[data-sino]").forEach(b => { b.classList.remove("chacoalha"); void b.offsetWidth; b.classList.add("chacoalha"); });
+    }
+
+    function sumir(el) {
+        if (!el.isConnected || el.classList.contains("saindo")) return;
+        el.classList.add("saindo");
+        setTimeout(() => el.remove(), 260);
+    }
+
+    function cartao(a) {
+        let caixa = $(".diario-cartoes");
+        if (!caixa) {
+            caixa = document.createElement("div");
+            caixa.className = "diario-cartoes";
+            caixa.setAttribute("aria-live", "polite");
+            document.body.appendChild(caixa);
+        }
+        const el = document.createElement("div");
+        el.className = "diario-cartao " + (a.nivel || "info");
+        el.setAttribute("role", "status");
+        el.innerHTML = `<span class="diario-icone">${icone(a.icone || "bell")}</span>
+            <div class="diario-miolo"><strong></strong><small></small></div>
+            <div class="diario-cartao-acoes">${a.url ? '<a class="btn btn-mini btn-primario" href="">Ver</a>' : ""}
+            <button type="button" class="btn-icone" aria-label="Fechar">${icone("x-lg")}</button></div>`;
+        $("strong", el).textContent = a.titulo;
+        $("small", el).textContent = a.texto || "";
+        if (a.url) $("a", el).href = a.url;
+        $("button", el).addEventListener("click", () => sumir(el));
+        caixa.appendChild(el);
+        while (caixa.children.length > 3) caixa.firstElementChild.remove();
+        setTimeout(() => sumir(el), a.nivel === "sucesso" ? 16000 : 11000);
+    }
+
+    function notificar(a) {
+        if (!("Notification" in window) || Notification.permission !== "granted" || !document.hidden) return;
+        try {
+            const marca = $("link[rel=apple-touch-icon]");
+            const n = new Notification(a.titulo, { body: a.texto || "", tag: "ak-diario-" + a.id, icon: marca ? marca.href : undefined });
+            n.onclick = () => { window.focus(); if (a.url) location.href = a.url; n.close(); };
+        } catch (e) { /* no Android o aviso do aparelho pede app instalado: ficam o som e o cartão */ }
+    }
+
+    const TELA_ORCAMENTO = "#lista-orcamentos, .ak-pipeline, .conteudo > .cabecalho-pagina, .fases-orcamento, .acoes-orcamento";
+
+    function refazerTela(avisos) {
+        const J = window.Gestao && window.Gestao.janela;
+        if (!J || !J.atualizar) return;
+        if ($("dialog[open]") || $$("form[data-alterado]").length) return;
+        const foco = document.activeElement;
+        if (foco && foco.matches && foco.matches("input, textarea, select, [contenteditable=true]")) return;
+        const m = location.pathname.match(/\/orcamentos\/(\d+)\/?$/);
+        if (m && avisos.some(a => String(a.orcamento) === m[1])) J.atualizar(TELA_ORCAMENTO);
+        else if ($("#lista-orcamentos") && avisos.some(a => a.orcamento)) J.atualizar("#lista-orcamentos, .ak-pipeline");
+        else if ($(".diario-grade")) J.atualizar(".diario-grade");
+    }
+
+    function receber(d) {
+        conhecido = d.ultimo;
+        const novos = d.novos || [];
+        const recentes = novos.filter(a => a.recente);
+        if (novos.length) chacoalhar();
+        if (recentes.length) {
+            if (!document.hidden) recentes.slice(-3).forEach(cartao);
+            const maior = Math.max.apply(null, recentes.map(a => a.id));
+            if (Number(ler(CHAVE_SOM) || 0) < maior) {
+                guardar(CHAVE_SOM, String(maior));
+                const nivel = recentes.some(a => a.nivel === "sucesso") ? "sucesso"
+                    : recentes.some(a => a.nivel === "alerta") ? "alerta" : "info";
+                tocar(nivel);
+                recentes.slice(-3).forEach(notificar);
+            }
+            refazerTela(recentes);
+        }
+        if (Number(ler(CHAVE_ANUNCIADO) || 0) < d.ultimo) guardar(CHAVE_ANUNCIADO, String(d.ultimo));
+        pintar(d);
+    }
+
+    /* --------------------------------------------------------- o pulso */
+    let timer = null, falhas = 0, ativoEm = Date.now(), parado = false, emVoo = false;
+
+    function intervalo() {
+        if (document.hidden) return 60000;
+        return Date.now() - ativoEm > 75000 ? 45000 : 15000;
+    }
+
+    function agendar(ms) {
+        clearTimeout(timer);
+        if (!parado && URL_PULSO) timer = setTimeout(perguntar, ms == null ? intervalo() : ms);
+    }
+
+    async function perguntar() {
+        if (emVoo || parado || !URL_PULSO) return;
+        emVoo = true;
+        const desde = conhecido != null ? conhecido : ler(CHAVE_ANUNCIADO);
+        const url = URL_PULSO + (desde != null && desde !== "" ? "?desde=" + encodeURIComponent(desde) : "");
+        const ctrl = "AbortController" in window ? new AbortController() : null;
+        const corte = ctrl ? setTimeout(() => ctrl.abort(), 12000) : null;
+        try {
+            const r = await fetch(url, { credentials: "same-origin", cache: "no-store",
+                headers: { Accept: "application/json" }, signal: ctrl ? ctrl.signal : undefined });
+            if (r.status === 401 || r.status === 403) { parado = true; return; }
+            if (!r.ok) throw new Error(String(r.status));
+            const d = await r.json();
+            falhas = 0;
+            receber(d);
+        } catch (e) {
+            falhas += 1;
+        } finally {
+            emVoo = false;
+            if (corte) clearTimeout(corte);
+            agendar(falhas ? Math.min(60000, 5000 * Math.pow(2, falhas)) : null);
+        }
+    }
+
+    ["pointerdown", "keydown", "scroll", "touchstart"].forEach(ev => window.addEventListener(ev, () => {
+        const estavaParado = Date.now() - ativoEm > 75000;
+        ativoEm = Date.now();
+        if (estavaParado) agendar(300);
+    }, { passive: true }));
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) agendar(250); });
+    window.addEventListener("online", () => agendar(250));
+    document.addEventListener("janela:salvo", () => agendar(1500));
+    document.addEventListener("janela:pronta", pintarControles);
+
+    /* ------------------------------------------------- cliques do diário */
+    document.addEventListener("click", e => {
+        const aba = e.target.closest("[data-diario-aba]");
+        if (aba) {
+            const raiz = aba.closest(".diario-janela") || document;
+            $$("[data-diario-aba]", raiz).forEach(b => b.setAttribute("aria-selected", String(b === aba)));
+            $$("[data-diario-secao]", raiz).forEach(s => { s.hidden = s.dataset.diarioSecao !== aba.dataset.diarioAba; });
+            return;
+        }
+        if (e.target.closest("[data-sino]")) pintar({ nao_lidos: 0 });    // abrir o sino já marca como lido
+
+        const alternar = e.target.closest("[data-som-alternar]");
+        if (alternar) {
+            const ligar = !somLigado();
+            guardar("ak-som", ligar ? "on" : "off");
+            pintarControles();
+            if (ligar) tocar("info", true);
+            if (window.Gestao && Gestao.aviso) Gestao.aviso(ligar ? "Som ligado neste aparelho." : "Som desligado neste aparelho.", "ok", 2500);
+            return;
+        }
+        if (e.target.closest("[data-som-testar]")) { tocar("sucesso", true); return; }
+
+        const pedir = e.target.closest("[data-notificacao-pedir]");
+        if (pedir && "Notification" in window) {
+            Notification.requestPermission().then(p => {
+                pintarControles();
+                if (window.Gestao && Gestao.aviso) Gestao.aviso(p === "granted"
+                    ? "Pronto: com a aba escondida, o aviso aparece no aparelho."
+                    : "Sem permissão: os avisos ficam no sino e no som.", p === "granted" ? "ok" : "erro", 4000);
+            }).catch(() => {});
+            return;
+        }
+
+        const mais = e.target.closest("[data-diario-mais]");
+        if (mais) {
+            e.preventDefault();
+            mais.disabled = true;
+            fetch(mais.dataset.diarioMais, { credentials: "same-origin", headers: { "X-Mais": "1" } })
+                .then(r => r.text())
+                .then(html => {
+                    const doc = new DOMParser().parseFromString(html, "text/html");
+                    const lista = $("[data-diario-linha]");
+                    $$("[data-diario-linha] > li", doc).forEach(li => lista.appendChild(li));
+                    const outro = $("[data-diario-mais]", doc);
+                    if (outro) mais.replaceWith(outro); else mais.remove();
+                })
+                .catch(() => { mais.disabled = false; });
+            return;
+        }
+
+        // um link do painel do sino leva a outro lugar: a janela fecha antes
+        const link = e.target.closest(".diario-janela a[href]:not([data-janela])");
+        if (link && window.Gestao && Gestao.janela && !(e.ctrlKey || e.metaKey || e.shiftKey)) Gestao.janela.fechar(true);
+    });
+
+    function iniciar() {
+        const corpo = document.body;
+        URL_PULSO = (corpo && corpo.dataset.diarioPulso) || "";
+        USUARIO = (corpo && corpo.dataset.diarioUsuario) || "";
+        CHAVE_ANUNCIADO = "ak-diario-anunciado-" + USUARIO;
+        CHAVE_SOM = "ak-diario-som-" + USUARIO;
+        tituloBase = document.title.replace(/^\(\d+\+?\)\s*/, "");
+        window.Gestao = Object.assign(window.Gestao || {}, { diario: { tocar, perguntar: () => agendar(0), estado: () => estado } });
+        pintarControles();
+        agendar(700);
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
 })();
 ;

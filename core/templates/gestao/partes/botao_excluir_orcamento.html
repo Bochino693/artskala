@@ -1,0 +1,5 @@
+{% load artskala %}{% comment %} Excluir orçamento (só a Gestão). Rascunho sai direto; enviado, aprovado ou com contrato é "protegido": a confirmação diz o que se perde, como na Lazer & Sport. O app.js cuida de [data-excluir-orcamento]. {% endcomment %}<button type="button" class="btn btn-perigo-suave {% if rotulo %}{% else %}btn-mini btn-so-icone{% endif %}"
+    data-excluir-orcamento="{% url 'orcamento_detalhe' item.pk %}"
+    data-nome="{{ item|codigo }} · {{ item.titulo }}"
+    {% if item.status != "RASCUNHO" %}data-protegido="Este orçamento está como {{ item.get_status_display|lower }} e faz parte do histórico comercial{% if item.status == 'APROVADO' %} (um contrato gerado continua na tela Assinaturas){% endif %}. Ele sai da lista e dos relatórios. Excluir mesmo assim?"{% endif %}
+    aria-label="Excluir {{ item|codigo }}" title="Excluir">{% icone "trash3" %}{% if rotulo %}Excluir{% endif %}</button>

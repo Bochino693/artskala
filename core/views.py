@@ -135,7 +135,7 @@ def _orcamentos_usuario(request):
     return (
         Orcamento.objects.filter(ativo=True)
         .select_related("usuario", "cliente")
-        .prefetch_related("itens", "itens__produto", "itens__projeto")
+        .prefetch_related("itens", "itens__produto", "itens__projeto", "pagamentos")
     )
 
 
@@ -705,6 +705,13 @@ class CheckoutView(View):
 
             pedido.recalcular_totais(salvar=True)
             carrinho.itens.all().delete()
+            from .diario import avisar
+            from .dinheiro import formatar_brl
+            avisar("pedido_novo", f"Pedido novo no site · #{pedido.pk}",
+                   texto=f"{request.user.get_full_name() or request.user.username} · {formatar_brl(pedido.valor_total)}"
+                         f" · {pedido.get_metodo_pagamento_display()}",
+                   url=reverse("gestao_pedido_detalhe", args=[pedido.pk]), origem="cliente", nivel="sucesso",
+                   secao="pedidos")
 
         messages.success(request, "Pedido realizado com sucesso!")
         return redirect("order_detail", pk=pedido.pk)
@@ -1280,12 +1287,31 @@ def trava_do_orcamento(orcamento):
 
 
 def _itens_do_editor(orcamento):
+    from .documento_assinatura import foto_do_item
     return [{
         "origem": "PRODUTO" if i.produto_id else ("PROJETO" if i.projeto_id else "AVULSO"),
         "produto_id": i.produto_id or "", "projeto_id": i.projeto_id or "",
         "descricao": i.descricao, "data_referencia": i.data_referencia.isoformat() if i.data_referencia else "",
-        "quantidade": i.quantidade, "valor_unitario": str(i.valor_unitario), "custo_unitario": str(i.custo_unitario)
+        "quantidade": i.quantidade, "valor_unitario": str(i.valor_unitario), "custo_unitario": str(i.custo_unitario),
+        # a foto enviada no item volta ao salvar de novo; a do cadastro é copiada outra vez
+        "foto_atual": i.foto.name if i.foto_propria and i.foto else "",
+        "foto_url": foto_do_item(i, "120x120"),
     } for i in orcamento.itens.all()] if orcamento else []
+
+
+def _foto_enviada(arquivo, numero):
+    """Confere a foto escolhida para o item: tem de ser imagem e de até 20 MB."""
+    if arquivo.size > 20 * 1024 * 1024:
+        raise ValidationError([f"Item {numero}: a foto passa de 20 MB."])
+    try:
+        from PIL import Image
+        with Image.open(arquivo) as imagem:
+            imagem.verify()
+    except Exception:
+        raise ValidationError([f"Item {numero}: o arquivo escolhido não é uma foto (use JPG, PNG ou WebP)."])
+    finally:
+        arquivo.seek(0)
+    return arquivo
 
 
 class OrcamentoView(SuperuserGestaoRequiredMixin, View):
@@ -1296,7 +1322,7 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
     def get(self, request, pk=None):
         if pk:
             orcamento = get_object_or_404(
-                Orcamento.objects.prefetch_related("itens__produto", "itens__projeto"),
+                Orcamento.objects.prefetch_related("itens__produto", "itens__projeto", "pagamentos"),
                 pk=pk,
                 ativo=True,
             )
@@ -1341,7 +1367,7 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
             escolhido = Cliente.objects.filter(pk=int(request.GET["cliente"]), ativo=True).first()
             cliente_inicial = dados_para_orcamento(escolhido) if escolhido else None
 
-        envio = cartao = fases = None
+        envio = cartao = fases = pagamento = None
         if orcamento:
             from .equipe import pode
             if pode(request.user, "propostas"):
@@ -1352,12 +1378,19 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
                 cartao = cartao_do_contrato(request, orcamento)
             from .fases import fases_do_orcamento
             fases = fases_do_orcamento(orcamento)
+            lancamentos = list(orcamento.pagamentos.all())
+            if orcamento.status == "APROVADO" or lancamentos:
+                pagamento = {"pago": orcamento.valor_pago(), "saldo": orcamento.saldo(),
+                             "pct": orcamento.percentual_pago(), "lancamentos": lancamentos}
 
         ctx = {
             "orcamento": orcamento,
             "envio": envio,
             "cartao": cartao,
             "fases": fases,
+            "pagamento": pagamento,
+            # o item tem de ser o objeto: avisa quando a proposta só tem "mão de obra"
+            "so_mao_de_obra": bool(orcamento and itens_json and all(i.eh_mao_de_obra() for i in orcamento.itens.all())),
             "travado": trava_do_orcamento(orcamento),
             "cliente_inicial": cliente_inicial,
             "orcamentos": orcamentos,
@@ -1374,8 +1407,8 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
             "tipo_filtro": tipo_filtro,
             "busca": busca,
 
-            "produtos": Produto.objects.filter(ativo=True).order_by("nome_produto"),
-            "projetos": Projeto.objects.filter(ativo=True).order_by("titulo"),
+            "produtos": Produto.objects.filter(ativo=True).prefetch_related("imagens").order_by("nome_produto"),
+            "projetos": Projeto.objects.filter(ativo=True).prefetch_related("imagens").order_by("titulo"),
             "formas_pagamento": Orcamento.FORMAS_PAGAMENTO,
             "origem": {"endereco": settings.ENDERECO_LOJA, "lat": settings.ORIGEM_LAT, "lng": settings.ORIGEM_LNG},
 
@@ -1408,6 +1441,15 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
                 if not form.is_valid():
                     raise ValidationError([f"{field}: {error}" for field, errors in form.errors.items() for error in errors])
                 itens = validar_itens(dados)
+                # a foto de cada item: a enviada agora (item_foto_<chave>) ou a que ele já tinha
+                chaves = dados.getlist("item_chave[]")
+                atuais = dados.getlist("item_foto_atual[]")
+                if len(chaves) != len(itens):
+                    chaves = [""] * len(itens)
+                if len(atuais) != len(itens):
+                    atuais = [""] * len(itens)
+                fotos_antes = set(orcamento.itens.filter(foto_propria=True).exclude(foto="")
+                                  .values_list("foto", flat=True)) if orcamento.pk else set()
                 cliente_escolhido = None
                 if dados.get("cliente", "").strip():
                     from .models import Cliente
@@ -1417,8 +1459,20 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
                         raise ValidationError(["cliente: o cliente escolhido não existe mais. Escolha de novo."])
                 orcamento = form.save()
                 orcamento.itens.all().delete()
-                for item in itens:
+                from .midia import ErroMidia
+                for numero, (item, chave, atual) in enumerate(zip(itens, chaves, atuais), 1):
                     item.orcamento = orcamento
+                    chave = chave if re.fullmatch(r"[\w-]{1,24}", chave or "") else ""
+                    arquivo = request.FILES.get(f"item_foto_{chave}") if chave else None
+                    if arquivo:
+                        try:
+                            item.foto.save(arquivo.name, _foto_enviada(arquivo, numero), save=False)
+                        except ErroMidia as erro:
+                            raise ValidationError([f"Item {numero}: a foto não entrou ({erro})."])
+                        item.foto_propria = True
+                    elif atual and atual in fotos_antes:      # só uma foto que já era deste orçamento
+                        item.foto.name = atual
+                        item.foto_propria = True
                     item.save()
                 from .clientes import ligar_orcamento
                 _cliente, situacao_cliente = ligar_orcamento(orcamento, request.user, cliente_escolhido)
@@ -1426,6 +1480,12 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
             # (refeito com os dados novos; os links velhos param de valer).
             from . import documento_assinatura as contratos
             _doc, contrato_mudou = contratos.preparar(orcamento, request.user)
+            if not pk:
+                from .diario import avisar
+                from .dinheiro import formatar_brl
+                avisar("orcamento_novo", f"Orçamento novo · {orcamento.referencia}",
+                       texto=f"{orcamento.titulo} · {orcamento.cliente_nome or 'sem cliente'} · "
+                             f"{formatar_brl(orcamento.valor_total())}", orcamento=orcamento)
         except ValidationError as exc:
             if request.headers.get("X-Janela") == "1":
                 return JsonResponse({"ok": False, "erro": "Não foi salvo: " + "; ".join(exc.messages)}, status=400)
@@ -1478,12 +1538,23 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
 
         if novo_status != orcamento.status and novo_status != "APROVADO" and trava_do_orcamento(orcamento):
             return JsonResponse({"success": False, "erro": "Contrato assinado: o orçamento fica Aprovado."}, status=409)
+        if (novo_status != orcamento.status and orcamento.status == "APROVADO"
+                and orcamento.pagamentos.exists()):
+            return JsonResponse({"success": False, "erro": "Tem pagamento registrado: estorne os recebimentos antes "
+                                                          "de tirar de Aprovado."}, status=409)
         if novo_status == "APROVADO" and not orcamento.itens.exists():
             return JsonResponse({"success": False, "erro": "Sem itens não dá para aprovar: monte a proposta antes."},
                                 status=409)
 
+        anterior = orcamento.get_status_display()
+        mudou_status = novo_status != orcamento.status
         orcamento.status = novo_status
         orcamento.save(update_fields=["status", "modificado"])
+        if mudou_status:
+            from .diario import avisar
+            avisar("situacao", f"{orcamento.referencia}: {anterior} → {orcamento.get_status_display()}",
+                   texto=f"{orcamento.titulo} · {orcamento.cliente_nome or 'sem cliente'}", orcamento=orcamento,
+                   nivel="sucesso" if novo_status == "APROVADO" else "info")
 
         # APROVADO PELA EQUIPE (o cliente aprovou por telefone ou WhatsApp): o
         # contrato sai na hora, pronto para o link de 24 h -- o mesmo esquema
@@ -1514,9 +1585,16 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
             pk=pk,
             ativo=True,
         )
+        if orcamento.pagamentos.exists():                # dinheiro recebido não some dos relatórios
+            return JsonResponse({"success": False, "erro": "Tem pagamento registrado: estorne os recebimentos antes de excluir."},
+                                status=409)
 
         orcamento.ativo = False
         orcamento.save(update_fields=["ativo", "modificado"])
+        from .diario import avisar
+        avisar("excluido", f"Orçamento excluído · {orcamento.referencia}",
+               texto=f"{orcamento.titulo} · {orcamento.cliente_nome or 'sem cliente'}", orcamento=orcamento,
+               url=reverse("orcamentos"), nivel="alerta")
 
         return JsonResponse(
             {
@@ -1563,8 +1641,8 @@ class OrcamentoEditorView(SuperuserGestaoRequiredMixin, View):
             "orcamento": orcamento, "cliente_inicial": cliente_inicial, "itens_json": itens_json, "na_janela": True,
             "travado": trava_do_orcamento(orcamento),
             "tipo_choices": Orcamento.TIPO, "formas_pagamento": Orcamento.FORMAS_PAGAMENTO,
-            "produtos": Produto.objects.filter(ativo=True).order_by("nome_produto"),
-            "projetos": Projeto.objects.filter(ativo=True).order_by("titulo"),
+            "produtos": Produto.objects.filter(ativo=True).prefetch_related("imagens").order_by("nome_produto"),
+            "projetos": Projeto.objects.filter(ativo=True).prefetch_related("imagens").order_by("titulo"),
             "origem": {"endereco": settings.ENDERECO_LOJA, "lat": settings.ORIGEM_LAT, "lng": settings.ORIGEM_LNG},
         })
 

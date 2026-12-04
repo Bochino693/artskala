@@ -1,0 +1,46 @@
+{% load artskala l10n %}
+{% comment %} A janela "Registrar pagamento" (core/views_pagamento.PagamentoView): quanto falta, o que entrou e o formulário. {% endcomment %}
+<div class="pagamento-janela" data-janela-titulo-pagina="Pagamento · {{ o|codigo }}">
+    <div class="pg-resumo">
+        <div class="pg-numeros">
+            <div><small>Total</small><strong>{{ o.valor_total|brl }}</strong></div>
+            <div><small>Recebido</small><strong class="pg-verde">{{ pago|brl }}</strong></div>
+            <div><small>Falta</small><strong{% if saldo %} class="pg-falta"{% endif %}>{{ saldo|brl }}</strong></div>
+        </div>
+        <div class="pg-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ pct }}" aria-label="Recebido"><span style="width:{{ pct }}%"></span></div>
+    </div>
+
+    {% if lancamentos %}
+    <ul class="pg-lancamentos" aria-label="Recebimentos">
+        {% for p in lancamentos %}
+        <li><span class="pg-forma">{{ p.get_forma_display }}</span>
+            <span class="pg-quando">{{ p.recebido_em|date:"d/m/Y" }}{% if p.observacao %} · {{ p.observacao }}{% endif %}</span>
+            <strong>{{ p.valor|brl }}</strong>
+            <button type="button" class="btn btn-secundario btn-mini" data-estornar="{% url 'pagamento_estornar' p.pk %}" data-valor="{{ p.valor|brl }}" title="Tirar este recebimento">Estornar</button></li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+
+    {% if o.pode_receber_pagamento %}
+    <form method="post" action="{% url 'orcamento_pagamento' o.pk %}" class="pg-form" novalidate>
+        {% csrf_token %}
+        {% if not assinado %}<div class="aviso-faixa alerta" role="status">O contrato ainda não foi assinado. Dá para registrar assim mesmo (um sinal, por exemplo).</div>{% endif %}
+        <div class="campo"><label for="pg-valor">Valor recebido</label><input type="text" id="pg-valor" name="valor" data-campo="dinheiro" value="{{ saldo|unlocalize }}" required></div>
+        <div class="pg-atalhos" aria-label="Valores rápidos">
+            <button type="button" class="chip" data-pg-valor="{{ saldo|unlocalize }}">Tudo que falta · {{ saldo|brl }}</button>
+            {% if metade and pago == 0 %}<button type="button" class="chip" data-pg-valor="{{ metade|unlocalize }}">Entrada 50% · {{ metade|brl }}</button>{% endif %}
+        </div>
+        <fieldset class="chips campo"><legend>Forma</legend>{% for chave, rotulo in formas %}<label class="chip"><input type="radio" name="forma" value="{{ chave }}" {% if chave == forma_sugerida %}checked{% endif %}><span>{{ rotulo }}</span></label>{% endfor %}</fieldset>
+        <div class="linha-campos">
+            <div class="campo"><label for="pg-data">Recebido em</label><input type="date" id="pg-data" name="recebido_em" value="{{ hoje|date:'Y-m-d' }}" max="{{ hoje|date:'Y-m-d' }}"></div>
+            <div class="campo" style="grid-column: span 2;"><label for="pg-obs">Observação <span class="texto-fraco">(opcional)</span></label><input type="text" id="pg-obs" name="observacao" maxlength="160" placeholder="Ex.: entrada, parcela 2 de 3, saldo na instalação"></div>
+        </div>
+        <div class="acoes-linha"><button type="submit" class="btn btn-primario">{% icone "cash-coin" %}Registrar pagamento</button><button type="button" class="btn btn-secundario" data-janela-fechar>Cancelar</button></div>
+    </form>
+    {% elif o.situacao_pagamento == "pago" %}
+    <div class="aviso-faixa ok" role="status">{% icone "check-circle-fill" %} Quitado: {{ pago|brl }} recebido{% if lancamentos %} em {{ lancamentos|length }} lançamento{{ lancamentos|length|pluralize }}{% endif %}.</div>
+    {% else %}
+    <div class="aviso-faixa alerta" role="status">O pagamento entra quando a proposta estiver aprovada.
+        <button type="button" class="btn btn-primario btn-mini" style="margin-left:6px" data-mudar-status="APROVADO" data-url="{% url 'orcamento_detalhe' o.pk %}" data-confirmar="O cliente aprovou? O contrato sai na hora, pronto para o link de 24 h." data-confirmar-titulo="Marcar como aprovado?" data-confirmar-ok="Sim, aprovado" data-confirmar-perigo="nao">{% icone "check2" %}Marcar como aprovado</button></div>
+    {% endif %}
+</div>

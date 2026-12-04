@@ -1,0 +1,7 @@
+{% load artskala %}
+{% comment %} Som e aviso no aparelho (o estado fica neste aparelho; core/static/gestao/diario.js liga os botões). {% endcomment %}
+<div class="diario-controles">
+    <button type="button" class="chip" data-som-alternar aria-pressed="true">{% icone "volume-up" "som-ligado" %}{% icone "volume-mute" "som-desligado" %}<span data-som-rotulo>Som ligado</span></button>
+    <button type="button" class="chip" data-som-testar>{% icone "bell" %}Testar o som</button>
+    <button type="button" class="chip" data-notificacao-pedir hidden>{% icone "bell-fill" %}Avisar neste aparelho</button>
+</div>

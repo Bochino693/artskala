@@ -1,0 +1,22 @@
+{% load artskala %}
+{% comment %} As movimentações do diário (core/diario.movimentacoes): o mais novo em cima. {% endcomment %}
+<div id="diario-movimentos">
+{% if movimentos %}
+<ol class="diario-linha" data-diario-linha>
+    {% for m in movimentos %}
+    <li class="diario-mov {{ m.nivel }}{% if m.novo %} novo{% endif %}" data-id="{{ m.id }}">
+        <span class="diario-icone" aria-hidden="true">{% icone m.icone %}</span>
+        <a class="diario-miolo" href="{{ m.url|default:'#' }}">
+            <strong>{{ m.titulo }}</strong>
+            {% if m.texto %}<small>{{ m.texto }}</small>{% endif %}
+            <span class="diario-meta"><time datetime="{{ m.quando }}">{{ m.quando_txt }}</time> · {% if m.origem == "cliente" %}pelo cliente{% elif m.origem == "sistema" %}prazo do sistema{% else %}{{ m.por|default:"equipe" }}{% endif %}</span>
+        </a>
+        {% if m.novo %}<span class="diario-ponto" title="Novo para você"></span>{% endif %}
+    </li>
+    {% endfor %}
+</ol>
+{% if mais %}{% if janela %}<a class="diario-mais" href="{% url 'gestao_diario' %}">Ver tudo no diário completo →</a>{% else %}<button type="button" class="btn btn-secundario btn-mini diario-carregar" data-diario-mais="{% url 'gestao_diario' %}?antes={{ mais }}{% if origem %}&amp;origem={{ origem }}{% endif %}">Mostrar mais antigas</button>{% endif %}{% endif %}
+{% else %}
+<div class="diario-vazio">{% icone "journal-text" %}<strong>Nada por aqui ainda</strong><span>Quando o cliente abrir, aprovar ou assinar, aparece aqui na hora, com som.</span></div>
+{% endif %}
+</div>

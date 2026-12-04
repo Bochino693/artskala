@@ -290,8 +290,14 @@ class GestaoPedidoDetalheView(SuperuserGestaoRequiredMixin, View):
         novo_status = dados.get("status")
         if novo_status not in dict(Pedido.STATUS):
             return JsonResponse({"success": False, "erro": "Status inválido."}, status=400)
+        anterior = pedido.get_status_display()
+        mudou = novo_status != pedido.status
         pedido.status = novo_status
         pedido.save(update_fields=["status", "modificado"])
+        if mudou:
+            from .diario import avisar
+            avisar("pedido_situacao", f"Pedido #{pedido.pk}: {anterior} → {pedido.get_status_display()}",
+                   url=reverse("gestao_pedido_detalhe", args=[pedido.pk]), secao="pedidos")
         return JsonResponse({"success": True, "status": pedido.status, "status_display": pedido.get_status_display()})
 
 

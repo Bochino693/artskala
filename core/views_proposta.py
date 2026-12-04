@@ -19,6 +19,7 @@ def _contexto(orcamento, **extra):
     ctx = {
         "o": orcamento,
         "itens": itens,
+        "com_fotos": any(i.foto for i in itens),
         "situacao": situacao,
         "contrato": documento,
         "documento_mascarado": mascarar_documento(orcamento.cliente_documento),
@@ -37,6 +38,9 @@ class PropostaPublicaView(View):
             raise Http404("Proposta não encontrada.")
         resposta = render(request, self.template_name, _contexto(
             orcamento, respondido=request.GET.get("ok") == "1", aviso_contrato=request.GET.get("contrato", "")))
+        if not request.user.is_staff and svc.situacao_publica(orcamento) in ("decidir", "vencida"):
+            from .diario import da_abertura_da_proposta
+            da_abertura_da_proposta(orcamento)
         return svc.cabecalhos_privados(resposta)
 
     def post(self, request, token):
@@ -121,6 +125,11 @@ class RegistrarEnvioView(SuperuserGestaoRequiredMixin, View):
         if dados["modo"] == "bloqueado":
             return JsonResponse({"ok": False, "erro": dados["motivo"]}, status=409)
         mudou = svc.registrar_envio(orcamento)
+        if dados["modo"] == "envio":
+            from .diario import avisar
+            avisar("proposta_enviada", f"Proposta enviada · {orcamento.referencia}",
+                   texto=f"{orcamento.titulo} · {orcamento.cliente_nome or 'sem cliente'}", orcamento=orcamento,
+                   secao="propostas")
         return JsonResponse({
             "ok": True, "modo": dados["modo"], "link": dados["link"], "mudou": mudou,
             "status": orcamento.status, "status_display": orcamento.get_status_display(),

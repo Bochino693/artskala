@@ -19,7 +19,7 @@
     {% include "partials/foto_reserva.html" %}
     <script>try { var h = document.documentElement, t = localStorage.getItem("ak-tema") || "claro"; if (t === "escuro" || (t === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches)) h.setAttribute("data-tema", "escuro"); if (window.matchMedia("(min-width: 861px)").matches && localStorage.getItem("ak-menu") === "recolhido") h.classList.add("menu-recolhido"); } catch (e) { /* sem armazenamento */ }</script>
 </head>
-<body class="art-gestao {% block body_class %}{% endblock %}">
+<body class="art-gestao {% block body_class %}{% endblock %}"{% if pode.diario %} data-diario-pulso="{% url 'gestao_diario_pulso' %}" data-diario-usuario="{{ request.user.pk }}"{% endif %}>
     <a class="pular" href="#conteudo">Pular para o conteúdo</a>
     <header class="topo-mobile">
         <div class="topo-mobile-linha">
@@ -30,6 +30,7 @@
             </a>
             <div class="topo-mobile-acoes">
                 <button type="button" class="btn-icone" data-abrir-busca aria-label="Busca rápida">{% icone "search" %}</button>
+                {% if pode.diario %}<a class="btn-icone sino" href="{% url 'gestao_diario' %}" data-janela="{% url 'gestao_diario' %}" data-janela-titulo="Diário de bordo" data-sino aria-label="Diário de bordo: avisos e o que falta">{% icone "bell" %}<span class="sino-num" data-sino-num hidden></span></a>{% endif %}
                 <button type="button" class="btn-icone" data-janela-local="#folha-tema" data-janela-titulo="Aparência" aria-label="Tema claro ou escuro">{% icone "moon-stars" %}</button>
             </div>
         </div>
@@ -48,6 +49,7 @@
             <nav class="nav-lista" aria-label="Telas">
             <div class="nav-secao">Visão geral</div>
             <a title="Painel" href="{% url 'gestao_dashboard' %}" class="nav-item {% if secao_ativa == 'dashboard' %}ativo{% endif %}"><span class="nav-icone">{% icone "grid-1x2" %}</span><span class="nav-texto">Painel</span></a>
+            {% if pode.diario %}<a title="Diário de bordo" href="{% url 'gestao_diario' %}" class="nav-item {% if secao_ativa == 'diario' %}ativo{% endif %}"><span class="nav-icone">{% icone "journal-text" %}</span><span class="nav-texto">Diário de bordo</span><span class="nav-num" data-diario-pendencias hidden></span></a>{% endif %}
 
             {% if pode.produtos or pode.projetos %}<div class="nav-secao">Catálogo</div>{% endif %}
             {% if pode.produtos %}<a title="Produtos" href="{% url 'gestao_produtos' %}" class="nav-item {% if secao_ativa == 'produtos' %}ativo{% endif %}"><span class="nav-icone">{% icone "box-seam" %}</span><span class="nav-texto">Produtos</span></a>{% endif %}
@@ -93,6 +95,7 @@
                     {% if pode.clientes %}<a class="btn btn-secundario" href="{% url 'gestao_clientes' %}?novo=1" data-janela="{% url 'gestao_cliente_novo' %}" data-janela-titulo="Novo cliente">{% icone "person-plus" %}Cliente</a>{% endif %}
                     {% if pode.produtos %}<a class="btn btn-secundario" href="{% url 'gestao_produtos' %}#form-produto">{% icone "box-seam" %}Produto</a>{% endif %}
                     {% if pode.equipe %}<details class="mais-menu"><summary class="btn btn-secundario" aria-label="Mais opções">{% icone "three-dots" %}</summary><div class="mais-lista"><a href="/system/core/promocao/">Promoções</a><a href="/system/core/cupom/">Cupons</a><a href="/system/core/videoprojeto/">Vídeos de projetos</a><a href="/system/">Sistema (cadastros completos)</a></div></details>{% endif %}
+                    {% if pode.diario %}<a class="btn btn-secundario btn-so-icone sino" href="{% url 'gestao_diario' %}" data-janela="{% url 'gestao_diario' %}" data-janela-titulo="Diário de bordo" data-sino title="Diário de bordo: avisos e o que falta" aria-label="Diário de bordo: avisos e o que falta">{% icone "bell" %}<span class="sino-num" data-sino-num hidden></span></a>{% endif %}
                     <button type="button" class="btn btn-secundario btn-so-icone" data-janela-local="#folha-tema" data-janela-titulo="Aparência" title="Tema claro ou escuro" aria-label="Tema claro ou escuro">{% icone "moon-stars" %}</button>
                     <a class="btn btn-secundario btn-so-icone" href="{{ loja_url }}" title="Abrir o site" aria-label="Abrir o site">{% icone "box-arrow-up-right" %}</a>
                 </div>

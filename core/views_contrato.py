@@ -372,5 +372,6 @@ class DossieView(SuperuserGestaoRequiredMixin, View):
             "outros_contratos": DocumentoAssinatura.objects.filter(orcamento=o).exclude(pk=documento.pk).order_by("criado_em"),
             "codigo_cliente": tsv.codigo_legivel(documento.codigo_verificacao),
             "codigos_testemunhas": {t.ordem: tsv.codigo_legivel(t.codigo_verificacao) for t in testemunhas},
+            "pagamentos": list(o.pagamentos.select_related("registrado_por")),
         })
         return render(request, "gestao/dossie.html", ctx)

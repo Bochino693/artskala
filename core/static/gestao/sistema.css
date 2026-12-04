@@ -541,3 +541,6 @@ tr.linha-detalhe[hidden] { display: none; }
 .ficha-itens small { display: block; }
 .ficha-itens li > span { min-width: 0; }
 .ficha-itens li > a > span:last-child { display: flex; align-items: center; gap: 8px; }
+.ficha-itens li:has(.ficha-item-foto) { grid-template-columns: 40px 1fr auto; align-items: center; }
+.ficha-itens li:has(.ficha-item-foto) b { grid-row: 1; grid-column: 3; }
+.ficha-item-foto { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; border: 1px solid var(--linha); }

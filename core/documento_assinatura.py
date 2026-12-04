@@ -109,9 +109,22 @@ def _contratante(orcamento) -> dict:
     }
 
 
+def foto_do_item(item, medida="120x120") -> str:
+    """O endereço da foto do item, no tamanho pedido ("" sem foto)."""
+    if not item.foto:
+        return ""
+    from .templatetags.artskala import tamanho
+    try:
+        return tamanho(item.foto.url, medida)
+    except Exception:            # nome antigo sem armazenamento: o quadro sai sem a foto
+        return ""
+
+
 def impressao_do_orcamento(orcamento) -> str:
     """Resumo do que o contrato copia do orçamento (para saber se ele mudou depois)."""
-    itens = [(i.nome_display(), i.quantidade, str(i.valor_unitario)) for i in orcamento.itens.all()]
+    # a foto enviada no item entra (a do cadastro é cópia e não muda o contrato)
+    itens = [(i.nome_display(), i.quantidade, str(i.valor_unitario)) + ((i.foto.name,) if i.foto_propria and i.foto else ())
+             for i in orcamento.itens.all()]
     chave = [itens, str(orcamento.valor_total()), orcamento.forma_pagamento, orcamento.prazo_execucao,
              str(orcamento.data_prevista_entrega or ""), orcamento.cliente_nome, orcamento.cliente_documento,
              _endereco(orcamento), orcamento.titulo, str(orcamento.mao_de_obra), str(orcamento.frete),
@@ -131,6 +144,7 @@ def retrato(orcamento, dados=None) -> dict:
         "quantidade": i.quantidade,
         "unitario": formatar_brl(i.valor_unitario),
         "subtotal": formatar_brl(i.subtotal()),
+        "foto": foto_do_item(i, "120x120"),
     } for i in orcamento.itens.all()]
     prazo = _limpo(orcamento.prazo_execucao) or "a ser combinado entre as partes, por escrito"
     data_prevista = (f" A instalação está prevista para {orcamento.data_prevista_entrega:%d/%m/%Y}."
@@ -467,6 +481,11 @@ def anotar(documento, tipo, **dados):
         documento.diario = diario
     except Exception:  # noqa: BLE001
         logging.getLogger(__name__).exception("Diário do contrato %s", getattr(documento, "pk", None))
+    try:
+        from .diario import do_contrato       # o diário de bordo da equipe (sino)
+        do_contrato(documento, tipo, dados)
+    except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).exception("Diário de bordo do contrato %s", getattr(documento, "pk", None))
 
 
 def linhas_do_diario(documento) -> list[dict]:

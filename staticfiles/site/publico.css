@@ -184,3 +184,18 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .passos-cliente li.feito::before, .passos-cliente li.atual::before { background: var(--verde); }
 .passos-cliente li.atual { color: var(--tinta); }
 .passos-cliente li.atual span { border-color: var(--vermelho); color: var(--vermelho); box-shadow: 0 0 0 4px #fdeef0; }
+
+/* o objeto de cada item, com a foto (toque para ver grande) */
+.item-linha { display: flex; align-items: center; gap: 12px; }
+.item-thumb { flex: 0 0 64px; width: 64px; height: 64px; border-radius: 12px; overflow: hidden; background: #f3f4f7; border: 1px solid var(--linha); display: grid; place-items: center; }
+.item-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .2s ease; }
+a.item-thumb:hover img { transform: scale(1.06); }
+.item-thumb.vazio { color: #b9c0cc; font-weight: 800; font-size: 22px; }
+@media (max-width: 640px) { .item-thumb { flex-basis: 52px; width: 52px; height: 52px; } }
+@media print { .item-thumb { width: 48px; height: 48px; flex-basis: 48px; } }
+.itens .so-celular { display: none; }
+@media (max-width: 560px) {
+    .itens .so-celular { display: inline; }
+    .itens td.qtd { text-align: left; }
+    .itens tr:has(.item-thumb) td.qtd { padding-left: 64px; }
+}

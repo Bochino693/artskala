@@ -132,7 +132,7 @@ class TestemunhasTests(BaseContrato):
         self.assertContains(r, "Dossiê do contrato")
         self.assertContains(r, doc.hash_conteudo)
         self.assertContains(r, "Recalculado agora: confere")
-        self.assertContains(r, "não registra pagamentos")
+        self.assertContains(r, "Nenhum pagamento registrado")
         self.assertContains(r, "Diário de bordo")
         self.client.logout()
         self.assertEqual(self.client.get(f"/interno/contratos/{doc.pk}/dossie/").status_code, 302)

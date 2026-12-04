@@ -68,7 +68,14 @@
   <section class="cartao">
     <h2>3. Pagamentos</h2>
     <p>Condição contratada: <b>{{ doc.pagamento }}</b> · total {{ doc.valores.total }}.</p>
-    <p class="fraco">O sistema ainda não registra pagamentos nem parcelas dos orçamentos: junte a este dossiê os comprovantes (Pix, boletos, notas fiscais) e as conversas de cobrança.</p>
+    {% if pagamentos %}
+    <table>
+      <tr><th>Recebido em</th><th>Forma</th><th>Observação</th><th>Registrado por</th><th style="text-align:right">Valor</th></tr>
+      {% for p in pagamentos %}<tr><td>{{ p.recebido_em|date:"d/m/Y" }}</td><td>{{ p.get_forma_display }}</td><td>{{ p.observacao|default:"—" }}</td><td>{{ p.registrado_por.get_full_name|default:p.registrado_por.username|default:"—" }} · {{ p.criado|date:"d/m/Y H:i" }}</td><td style="text-align:right">{{ p.valor|brl }}</td></tr>{% endfor %}
+    </table>
+    <p>Recebido: <b>{{ o.valor_pago|brl }}</b> · falta: <b>{{ o.saldo|brl }}</b>.</p>
+    {% else %}<p>Nenhum pagamento registrado até agora.</p>{% endif %}
+    <p class="fraco">Os lançamentos são os registrados pela equipe em “Registrar pagamento”. Junte a este dossiê os comprovantes (Pix, boletos, notas fiscais) e as conversas de cobrança.</p>
   </section>
 
   <section class="cartao">

@@ -101,7 +101,7 @@
     document.addEventListener("change", function (evento) {
         const campo = evento.target;
         if (!campo || campo.type !== "file" || campo.hasAttribute("data-sem-reduzir")) return;
-        if (!/image/.test(campo.accept || "") || !campo.closest(".conteudo form")) return;
+        if (!/image/.test(campo.accept || "") || !campo.closest(".conteudo form, dialog.janela form")) return;
         prepararCampo(campo);
     });
 
