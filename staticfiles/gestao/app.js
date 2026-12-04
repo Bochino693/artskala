@@ -99,6 +99,8 @@
         try {
             const r = await fetch(location.href, { credentials: "same-origin", headers: { "X-Trecho": "1" } });
             const doc = new DOMParser().parseFromString(await r.text(), "text/html");
+            // um pedaço que só agora existe (ex.: o cartão de pagamento ao aprovar) pede a tela inteira
+            if (lista.some(sel => $(sel, doc) && !$(sel))) { location.reload(); return; }
             lista.forEach(sel => {
                 const novo = $(sel, doc), atual = $(sel);
                 if (novo && atual) { atual.replaceWith(novo); novo.classList.add("acabou-de-mudar"); if (G().aplicar) G().aplicar(novo); }
@@ -239,6 +241,9 @@
         trocar(url.href, form.dataset.trocar);
     });
 
+    // o que se refaz depois de mexer num orçamento: serve na lista e na tela dele
+    const TELA_ORCAMENTO = "#lista-orcamentos, .ak-pipeline, .conteudo > .cabecalho-pagina, .fases-orcamento, .acoes-orcamento";
+
     /* --------------------------- mudar o status do orçamento (folha de chips e o
        "Marcar como aprovado" do faseamento, que pede confirmação antes) */
     async function mudarStatus(b) {
@@ -250,7 +255,7 @@
             if (!d.success) throw new Error(d.erro || "");
             fechar();
             if (G().aviso) G().aviso(d.mensagem || ("Status: " + d.status_display), "ok", d.mensagem ? 5000 : 2800);
-            atualizar(".conteudo > .cabecalho-pagina, .fases-orcamento, .acoes-orcamento");
+            atualizar(TELA_ORCAMENTO);
         } catch (erro) {
             if (G().aviso) G().aviso(erro.message || "Não foi possível mudar o status. Tente de novo.", "erro");
             b.disabled = false;
@@ -263,6 +268,67 @@
     document.addEventListener("confirmado", e => {
         const b = e.target.closest("[data-mudar-status]");
         if (b) mudarStatus(b);
+    });
+
+    /* --------------------------- excluir o orçamento (lista, cartão do celular e tela dele)
+       <button data-excluir-orcamento="/interno/orcamentos/12/" data-nome="..." data-protegido="aviso"> */
+    document.addEventListener("click", async e => {
+        const b = e.target.closest("[data-excluir-orcamento]");
+        if (!b || !G().confirmar) return;
+        e.preventDefault();
+        const sim = await G().confirmar({ titulo: `Excluir “${b.dataset.nome || "este orçamento"}”?`,
+            texto: b.dataset.protegido || "Ele sai da lista e dos relatórios.", ok: "Excluir", perigo: true });
+        if (!sim) return;
+        b.disabled = true;
+        try {
+            const r = await fetch(b.dataset.excluirOrcamento, { method: "DELETE", credentials: "same-origin", headers: { "X-CSRFToken": csrf() } });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok || !d.success) throw new Error(d.erro || "");
+            fechar();
+            if (G().aviso) G().aviso("Orçamento excluído.", "ok");
+            const naTelaDele = new URL(b.dataset.excluirOrcamento, location.href).pathname === location.pathname;
+            if (naTelaDele || !$("#lista-orcamentos")) { location.href = d.redirect || "/interno/orcamentos/"; return; }
+            atualizar(TELA_ORCAMENTO);
+        } catch (erro) {
+            if (G().aviso) G().aviso(erro.message || "Não foi possível excluir. Tente de novo.", "erro");
+            b.disabled = false;
+        }
+    });
+
+    /* --------------------------- pagamento: atalhos de valor e estorno
+       <button data-pg-valor="1500.00"> põe o valor no campo; <button
+       data-estornar="/interno/pagamentos/3/estornar/" data-valor="R$ 1.500,00"> tira o lançamento. */
+    document.addEventListener("click", e => {
+        const b = e.target.closest("[data-pg-valor]");
+        if (!b) return;
+        e.preventDefault();
+        const form = b.closest("form"), campo = form && form.querySelector("[name=valor]");
+        if (!campo) return;
+        const n = Number(b.dataset.pgValor);
+        if (G().definirValor) G().definirValor(campo, n); else campo.value = b.dataset.pgValor;
+        campo.dispatchEvent(new Event("input", { bubbles: true }));
+        $$("[data-pg-valor]", form).forEach(o => o.setAttribute("aria-pressed", String(o === b)));
+        campo.focus();
+    });
+    document.addEventListener("click", async e => {
+        const b = e.target.closest("[data-estornar]");
+        if (!b || !G().confirmar) return;
+        e.preventDefault();
+        const sim = await G().confirmar({ titulo: `Estornar ${b.dataset.valor || "este recebimento"}?`,
+            texto: "O lançamento sai do orçamento e o valor volta a faltar. Use quando ele foi registrado por engano.", ok: "Estornar", perigo: true });
+        if (!sim) return;
+        b.disabled = true;
+        try {
+            const r = await fetch(b.dataset.estornar, { method: "POST", credentials: "same-origin", headers: { "X-CSRFToken": csrf(), "X-Janela": "1" } });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok || !d.ok) throw new Error(d.erro || "");
+            fechar();
+            if (G().aviso) G().aviso(d.msg || "Recebimento estornado.", "ok");
+            atualizar(d.atualizar || TELA_ORCAMENTO);
+        } catch (erro) {
+            if (G().aviso) G().aviso(erro.message || "Não foi possível estornar. Tente de novo.", "erro");
+            b.disabled = false;
+        }
     });
 
     /* --------------------------- atalho: <button data-atalho="[data-gerar-link]"> aperta o botão do cartão */

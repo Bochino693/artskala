@@ -16,31 +16,29 @@
     </div>
 
     {% if orcamento %}
-    <div class="acoes-linha acoes-app" id="acoes-orcamento">
-        <span class="selo {% if orcamento.esta_expirado %}EXPIRADO{% else %}{{ orcamento.status }}{% endif %}" data-selo-status>{% if orcamento.esta_expirado %}Expirado{% else %}{{ orcamento.get_status_display }}{% endif %}</span>
-        <button type="button" class="btn btn-secundario" data-janela-local="#folha-status" data-janela-titulo="Status do orçamento">{% icone "sliders" %}Status</button>
+    <div class="acoes-linha acoes-app acoes-topo-orcamento" id="acoes-orcamento">
+        <span class="selo {% if orcamento.esta_expirado %}EXPIRADO{% else %}{{ orcamento.status }}{% endif %}" data-selo-status>{% if orcamento.esta_expirado %}Expirado{% else %}{{ orcamento.get_status_display }}{% endif %}</span>{% with sp=orcamento.situacao_pagamento %}{% if sp == "pago" %}<span class="selo-pago">{% icone "check-circle-fill" %}Pago</span>{% elif sp == "parcial" %}<span class="selo-parcial">Parcial · faltam {{ orcamento.saldo|brl }}</span>{% endif %}{% endwith %}
+        <button type="button" class="btn btn-secundario" data-janela="{% url 'orcamento_situacao' orcamento.pk %}" data-janela-titulo="Situação">{% icone "sliders" %}Situação</button>
+        {% if pode.pagamentos and orcamento.status == "APROVADO" %}{% with sp=orcamento.situacao_pagamento %}
+        <button type="button" class="btn {% if sp == 'pago' %}btn-secundario{% else %}btn-verde{% endif %}" data-janela="{% url 'orcamento_pagamento' orcamento.pk %}" data-janela-titulo="Pagamento">{% icone "cash-coin" %}{% if sp == "pago" %}Pago{% elif sp == "parcial" %}Completar pagamento{% else %}Registrar pagamento{% endif %}</button>
+        {% endwith %}{% endif %}
         <a class="btn btn-secundario" href="{% url 'proposta_impressao' orcamento.pk %}">{% icone "printer" %}Imprimir / PDF</a>
-        {% if pode.excluir %}<button type="button" class="btn btn-perigo btn-so-icone" id="btn-excluir" aria-label="Excluir orçamento" title="Excluir">{% icone "trash3" %}</button>{% endif %}
+        {% if pode.excluir %}{% include "gestao/partes/botao_excluir_orcamento.html" with item=orcamento rotulo=True %}{% endif %}
     </div>
-    <template id="folha-status">
-        <p class="texto-fraco" style="margin:0 0 12px">Toque no novo status. O cliente que aprova ou recusa pelo link muda o status sozinho.</p>
-        <div class="status-opcoes">
-            {% for chave, rotulo in status_choices %}<button type="button" class="status-opcao selo-opcao {{ chave }}{% if orcamento.status == chave %} atual{% endif %}" data-mudar-status="{{ chave }}" data-url="{% url 'orcamento_detalhe' orcamento.pk %}">
-                <span class="selo {{ chave }}">{{ rotulo }}</span>{% if orcamento.status == chave %}<small>atual</small>{% endif %}</button>{% endfor %}
-        </div>
-    </template>
     {% endif %}
 </div>
 
 {% if orcamento and fases %}{% include "gestao/partes/fases_orcamento.html" %}{% endif %}
 {% if orcamento and travado %}<div class="aviso-faixa ok" role="status">{% icone "shield-check" %} {{ travado }}</div>{% endif %}
+{% if orcamento and so_mao_de_obra and not travado %}<div class="aviso-faixa alerta aviso-objeto" role="status"><strong>O item deste orçamento é só “mão de obra”.</strong> O cliente vê na proposta e no contrato o que vai receber: troque pelo objeto (do cadastro ou um novo item, com foto) e deixe a mão de obra no campo dela, em Valores. <a class="btn btn-secundario btn-mini" href="#tabela-itens">{% icone "pencil-square" %}Arrumar os itens</a></div>{% endif %}
 
-{% if orcamento and envio or orcamento and cartao %}
+{% if orcamento %}{% if envio or cartao or pagamento %}
 <div class="acoes-orcamento" style="margin-bottom:20px">
     {% if envio %}{% include "gestao/partes/envio_proposta.html" %}{% endif %}
     {% if cartao %}{% include "gestao/partes/cartao_contrato.html" %}{% endif %}
+    {% if pagamento %}{% include "gestao/partes/cartao_pagamento.html" %}{% endif %}
 </div>
-{% endif %}
+{% endif %}{% endif %}
 
 {% if not orcamento %}
 <div class="ak-pipeline" data-trocar="#lista-orcamentos, #filtros-orcamentos">{% for etapa in funil %}<a class="cartao-stat" href="?status={{ etapa.chave }}"><div class="rotulo">{{ etapa.nome }}</div><div class="valor">{{ etapa.total }}</div></a>{% endfor %}</div>
@@ -68,20 +66,26 @@
     {% if orcamentos %}
     <div class="tabela-responsiva tabela-desktop">
         <table class="ledger" id="tabela-orcamentos">
-            <thead><tr><th class="col-chevron"></th><th>Título</th><th>Cliente</th><th>Tipo</th><th>Status</th><th>Validade</th><th class="num">Total</th><th></th></tr></thead>
+            <thead><tr><th class="col-chevron"></th><th>Orçamento</th><th>Cliente</th><th>Situação</th><th class="num">Total</th><th>Pagamento</th><th class="col-num">Ações</th></tr></thead>
             <tbody>
             {% for item in orcamentos %}
                 <tr data-expansivel>
                     <td class="col-chevron"><button type="button" class="chevron" data-linha-alternar aria-expanded="false" aria-label="Ver detalhes"></button></td>
-                    <td><strong>{{ item.titulo }}</strong><br><code class="codigo-mini">{{ item|codigo }}</code></td>
+                    <td><a class="linha-titulo" href="{% url 'orcamento_detalhe' item.pk %}" data-pre><strong>{{ item.titulo }}</strong></a><br><code class="codigo-mini">{{ item|codigo }}</code> <span class="texto-fraco linha-meta">· {{ item.get_tipo_display }}</span></td>
                     <td>{% if item.cliente_id and pode.clientes %}<a href="{% url 'gestao_cliente' item.cliente_id %}">{{ item.cliente_nome|default:item.cliente.nome }}</a>{% else %}{{ item.cliente_nome|default:"—" }}{% endif %}</td>
-                    <td>{{ item.get_tipo_display }}</td>
-                    <td><span class="selo {% if item.esta_expirado %}EXPIRADO{% else %}{{ item.status }}{% endif %}">{% if item.esta_expirado %}Expirado{% else %}{{ item.get_status_display }}{% endif %}</span>{% if item.resposta == "AJUSTE" and item.status == "ENVIADO" %} <span class="etiqueta alerta">Ajuste pedido</span>{% endif %}</td>
-                    <td>{{ item.data_validade|date:"d/m/Y"|default:"—" }}</td>
+                    <td><button type="button" class="selo-botao" data-janela="{% url 'orcamento_situacao' item.pk %}" data-janela-titulo="Situação" title="Mudar a situação" aria-label="Situação: {% if item.esta_expirado %}Expirado{% else %}{{ item.get_status_display }}{% endif %}. Mudar"><span class="selo {% if item.esta_expirado %}EXPIRADO{% else %}{{ item.status }}{% endif %}">{% if item.esta_expirado %}Expirado{% else %}{{ item.get_status_display }}{% endif %}</span>{% icone "chevron-down" %}</button>
+                        <small class="linha-sub">{% if item.resposta == "AJUSTE" and item.status == "ENVIADO" %}<span class="etiqueta alerta">Ajuste pedido</span>{% elif item.data_validade and item.status != "APROVADO" and item.status != "RECUSADO" %}até {{ item.data_validade|date:"d/m/Y" }}{% endif %}</small></td>
                     <td class="num"><strong>{{ item.valor_total|brl }}</strong></td>
-                    <td class="col-num"><div class="acoes-linha"><a class="btn btn-secundario btn-mini btn-so-icone" href="{% url 'orcamento_detalhe' item.pk %}" data-ficha="{% url 'orcamento_ficha' item.pk %}" data-ficha-titulo="{{ item|codigo }}" aria-label="Resumo" title="Resumo rápido">{% icone "eye" %}</a><a class="btn btn-secundario btn-mini btn-so-icone" href="{% url 'orcamento_detalhe' item.pk %}" data-janela="{% url 'orcamento_editor' item.pk %}" data-janela-larga data-janela-titulo="Editar {{ item|codigo }}: {{ item.titulo }}" aria-label="Editar na janela" title="Editar">{% icone "pencil-square" %}</a><a class="btn btn-primario btn-mini" href="{% url 'orcamento_detalhe' item.pk %}" data-pre>Abrir{% icone "chevron-right" %}</a></div></td>
+                    <td>{% include "gestao/partes/celula_pagamento.html" %}</td>
+                    <td class="col-num"><div class="acoes-linha acoes-linha-orc">
+                        <button type="button" class="btn btn-secundario btn-mini" data-janela="{% url 'orcamento_situacao' item.pk %}" data-janela-titulo="Situação" title="Mudar a situação">{% icone "sliders" %}Situação</button>
+                        <a class="btn btn-secundario btn-mini btn-so-icone" href="{% url 'orcamento_detalhe' item.pk %}" data-ficha="{% url 'orcamento_ficha' item.pk %}" data-ficha-titulo="{{ item|codigo }}" aria-label="Resumo" title="Resumo rápido">{% icone "eye" %}</a>
+                        <a class="btn btn-secundario btn-mini btn-so-icone" href="{% url 'orcamento_detalhe' item.pk %}" data-janela="{% url 'orcamento_editor' item.pk %}" data-janela-larga data-janela-titulo="Editar {{ item|codigo }}: {{ item.titulo }}" aria-label="Editar" title="Editar">{% icone "pencil-square" %}</a>
+                        {% if pode.excluir %}{% include "gestao/partes/botao_excluir_orcamento.html" %}{% endif %}
+                        <a class="btn btn-primario btn-mini" href="{% url 'orcamento_detalhe' item.pk %}" data-pre>Abrir{% icone "chevron-right" %}</a>
+                    </div></td>
                 </tr>
-                <tr class="linha-detalhe" hidden><td colspan="9"><div class="detalhe">
+                <tr class="linha-detalhe" hidden><td colspan="7"><div class="detalhe">
                     <div><h5>Itens</h5><ul>{% for i in item.itens.all %}<li><span>{{ i.quantidade }}× {{ i.nome_display }}</span><span>{{ i.subtotal|brl }}</span></li>{% empty %}<li><span>Sem itens</span><span>—</span></li>{% endfor %}</ul></div>
                     <div><h5>Valores</h5><ul>
                         <li><span>Itens</span><span>{{ item.valor_itens|brl }}</span></li>
@@ -117,10 +121,20 @@
     </div>
     <div class="mobile-card-list">
         {% for item in orcamentos %}
-        <a href="{% url 'orcamento_detalhe' item.pk %}" class="mobile-card" style="display:block;">
-            <div class="mobile-card-topo"><div><div class="mobile-card-titulo">{{ item.titulo }}</div><div class="mobile-card-meta">{{ item.cliente_nome|default:"Sem cliente" }} · {{ item.get_tipo_display }}</div></div><span class="selo {% if item.esta_expirado %}EXPIRADO{% else %}{{ item.status }}{% endif %}">{% if item.esta_expirado %}Expirado{% else %}{{ item.get_status_display }}{% endif %}</span></div>
-            <div class="num">{{ item.valor_total|brl }}</div>
-        </a>
+        <article class="mobile-card cartao-orc">
+            <a href="{% url 'orcamento_detalhe' item.pk %}" class="cartao-orc-corpo">
+                <div class="mobile-card-topo"><div><div class="mobile-card-titulo">{{ item.titulo }}</div><div class="mobile-card-meta">{{ item|codigo }} · {{ item.cliente_nome|default:"Sem cliente" }}</div></div><strong class="num">{{ item.valor_total|brl }}</strong></div>
+            </a>
+            <div class="cartao-orc-situacao">
+                <button type="button" class="selo-botao" data-janela="{% url 'orcamento_situacao' item.pk %}" data-janela-titulo="Situação" aria-label="Mudar a situação"><span class="selo {% if item.esta_expirado %}EXPIRADO{% else %}{{ item.status }}{% endif %}">{% if item.esta_expirado %}Expirado{% else %}{{ item.get_status_display }}{% endif %}</span>{% icone "chevron-down" %}</button>
+                {% include "gestao/partes/celula_pagamento.html" with compacto=True %}
+            </div>
+            <div class="cartao-orc-acoes">
+                {% if pode.pagamentos and item.pode_receber_pagamento %}<button type="button" class="btn btn-verde btn-mini" data-janela="{% url 'orcamento_pagamento' item.pk %}" data-janela-titulo="Pagamento">{% icone "cash-coin" %}Pagamento</button>{% else %}<button type="button" class="btn btn-secundario btn-mini" data-janela="{% url 'orcamento_situacao' item.pk %}" data-janela-titulo="Situação">{% icone "sliders" %}Situação</button>{% endif %}
+                {% if pode.excluir %}{% include "gestao/partes/botao_excluir_orcamento.html" %}{% endif %}
+                <a class="btn btn-primario btn-mini" href="{% url 'orcamento_detalhe' item.pk %}">Abrir{% icone "chevron-right" %}</a>
+            </div>
+        </article>
         {% endfor %}
     </div>
     {% else %}<div class="vazio"><div class="fonte-display">Nenhum orçamento encontrado</div>Ajuste os filtros ou crie seu primeiro orçamento.</div>{% endif %}
@@ -133,24 +147,6 @@
 </div>
 {% endif %}
 
-{% if orcamento %}<script>const URL_ORCAMENTO = "{% url 'orcamento_detalhe' orcamento.pk %}";</script>{% endif %}
-<script>
-(function () {
-    "use strict";
-    function getCookie(nome) { const l = document.cookie.split("; ").find(x => x.startsWith(nome + "=")); return l ? decodeURIComponent(l.split("=")[1]) : ""; }
-    const csrftoken = getCookie("csrftoken");
-    const btnExcluir = document.getElementById("btn-excluir");
-    if (btnExcluir) {
-        btnExcluir.addEventListener("click", async function () {
-            const sim = await Gestao.confirmar({ titulo: "Excluir este orçamento?", texto: "Ele sai da lista e dos relatórios. Essa ação não pode ser desfeita.", ok: "Excluir orçamento" });
-            if (!sim) return;
-            fetch(URL_ORCAMENTO, { method: "DELETE", headers: { "X-CSRFToken": csrftoken } })
-            .then((r) => r.json()).then((dados) => { if (dados.success) { Gestao.aviso("Orçamento excluído."); setTimeout(() => { window.location = dados.redirect; }, 500); } })
-            .catch(() => Gestao.aviso("Não foi possível excluir. Tente de novo.", "erro"));
-        });
-    }
-})();
-</script>
 <script src="{% static 'gestao/proposta-envio.js' %}?v=20261204"></script>
 <script src="{% static 'gestao/contrato-cartao.js' %}?v=20261204"></script>
 {% endblock %}

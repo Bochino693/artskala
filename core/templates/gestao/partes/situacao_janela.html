@@ -1,0 +1,20 @@
+{% load artskala %}
+{% comment %} A janela "Situação" (core/views_pagamento.SituacaoView): um toque muda. Aprovado pede confirmação (o contrato sai na hora). {% endcomment %}
+<div class="situacao-janela" data-janela-titulo-pagina="Situação · {{ o|codigo }}">
+    <p class="texto-fraco" style="margin:0 0 12px">{{ o.titulo }}{% if o.cliente_nome %} · {{ o.cliente_nome }}{% endif %} · <strong>{{ o.valor_total|brl }}</strong></p>
+    {% if travado %}<div class="aviso-faixa ok" role="status" style="margin-bottom:12px">{% icone "shield-check" %} {{ travado }}</div>
+    {% elif tem_pagamento %}<div class="aviso-faixa alerta" role="status" style="margin-bottom:12px">Tem pagamento registrado: para tirar de Aprovado, estorne os recebimentos antes.</div>{% endif %}
+    <div class="situacao-opcoes" role="list">
+        {% for op in opcoes %}
+        <button type="button" role="listitem" class="situacao-opcao{% if op.atual %} atual{% endif %}"
+                data-mudar-status="{{ op.chave }}" data-url="{% url 'orcamento_detalhe' o.pk %}"
+                {% if op.atual or travado and op.chave != "APROVADO" or tem_pagamento and op.chave != "APROVADO" %}disabled{% endif %}
+                {% if op.chave == "APROVADO" and not op.atual %}data-confirmar="O cliente aprovou (pelo telefone, WhatsApp ou pessoalmente)? O contrato sai na hora, pronto para o link de assinatura de 24 h." data-confirmar-titulo="Marcar como aprovado?" data-confirmar-ok="Sim, aprovado" data-confirmar-perigo="nao"{% endif %}>
+            <span class="selo {{ op.chave }}">{{ op.rotulo }}</span>
+            <span class="situacao-texto">{{ op.texto }}</span>
+            {% if op.atual %}<small class="situacao-atual">{% icone "check2" %}Atual</small>{% endif %}
+        </button>
+        {% endfor %}
+    </div>
+    <p class="texto-fraco" style="margin:12px 0 0;font-size:12.5px">Quando o cliente responde pelo link da proposta, a situação muda sozinha.</p>
+</div>

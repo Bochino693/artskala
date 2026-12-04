@@ -619,6 +619,31 @@ class Orcamento(Prime):
             return False
         return self.data_validade < timezone.now().date()
 
+    # ---------------- pagamento (lançamentos em PagamentoOrcamento) ----------------
+    def valor_pago(self):
+        carregados = getattr(self, "_prefetched_objects_cache", {}).get("pagamentos")
+        lista = carregados if carregados is not None else self.pagamentos.all()
+        return sum((p.valor for p in lista), Decimal("0.00")).quantize(Decimal("0.01"))
+
+    def saldo(self):
+        return max(self.valor_total() - self.valor_pago(), Decimal("0.00")).quantize(Decimal("0.01"))
+
+    def situacao_pagamento(self):
+        """"pago", "parcial", "a_receber" (aprovado, nada recebido) ou "" (ainda não é venda)."""
+        pago = self.valor_pago()
+        if pago > 0:
+            return "pago" if pago >= self.valor_total() else "parcial"
+        return "a_receber" if self.status == "APROVADO" else ""
+
+    def percentual_pago(self):
+        total = self.valor_total()
+        if total <= 0:
+            return 0
+        return min(int((self.valor_pago() / total) * 100), 100)
+
+    def pode_receber_pagamento(self):
+        return self.status == "APROVADO" and self.saldo() > 0
+
     @property
     def referencia(self):
         """O nome do orçamento em todo lugar: ORC-000012 (igual etiqueta, busca e contrato)."""
@@ -650,6 +675,11 @@ class ItemOrcamento(Prime):
         related_name="itens_orcamento",
     )
     descricao = models.CharField(max_length=200, blank=True, default="")
+    # A foto do objeto na proposta e no contrato: a do produto/projeto (copiada
+    # ao salvar, como o nome) ou uma enviada no próprio item ("novo objeto").
+    foto = models.ImageField("Foto", upload_to="orcamentos/", blank=True, default="")
+    # True quando a foto foi enviada no item (não é a cópia da do cadastro).
+    foto_propria = models.BooleanField("Foto enviada no item", default=False)
 
     data_referencia = models.DateField(
         null=True,
@@ -710,7 +740,31 @@ class ItemOrcamento(Prime):
             return "Produto"
         if self.projeto_id:
             return "Projeto"
-        return "Avulso"
+        return "Novo item"
+
+    def foto_do_cadastro(self):
+        """O nome do arquivo da 1ª foto do produto/projeto (ou "")."""
+        origem = self.produto if self.produto_id else (self.projeto if self.projeto_id else None)
+        if origem is None:
+            return ""
+        for imagem in origem.imagens.all():          # a mesma ordem da vitrine (e usa o prefetch)
+            if imagem.imagem:
+                return imagem.imagem.name
+        return ""
+
+    def fixar_foto(self):
+        if not self.foto and not self.foto_propria:
+            nome = self.foto_do_cadastro()
+            if nome:
+                self.foto.name = nome
+
+    def eh_mao_de_obra(self):
+        """Item que é só serviço (mão de obra / instalação), sem o objeto."""
+        import re
+        import unicodedata
+        texto = unicodedata.normalize("NFKD", self.nome_display()).encode("ascii", "ignore").decode().lower()
+        return not (self.produto_id or self.projeto_id) and bool(
+            re.fullmatch(r"\s*(mao\s*de\s*obra|instalacao|montagem|servico de instalacao)\b.*", texto))
 
     def preencher_valores_por_origem(self):
         if self.produto_id:
@@ -736,10 +790,37 @@ class ItemOrcamento(Prime):
         self.preencher_valores_por_origem()
         if not self.descricao:
             self.fixar_nome()
+        self.fixar_foto()
         super().save(*args, **kwargs)
 
     def __str__(self):
         return self.nome_display()
+
+
+class PagamentoOrcamento(models.Model):
+    """Um recebimento do orçamento aprovado (entrada, parcela, saldo).
+
+    Lançamentos, e não um número só: a tela mostra "R$ 5.000 de R$ 13.062,50
+    recebidos · faltam R$ 8.062,50" e a lista do que entrou, com a forma e a
+    data. Estornar é tirar o lançamento.
+    """
+    FORMAS = tuple(f for f in Orcamento.FORMAS_PAGAMENTO if f[0] != "A_COMBINAR")
+
+    orcamento = models.ForeignKey(Orcamento, on_delete=models.CASCADE, related_name="pagamentos")
+    valor = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
+    forma = models.CharField("Forma", max_length=20, choices=FORMAS, default="PIX")
+    recebido_em = models.DateField("Recebido em", default=timezone.localdate)
+    observacao = models.CharField("Observação", max_length=160, blank=True, default="")
+    registrado_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    criado = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Pagamento do orçamento"
+        verbose_name_plural = "Pagamentos dos orçamentos"
+        ordering = ["recebido_em", "id"]
+
+    def __str__(self):
+        return f"{self.orcamento.referencia} · {self.valor}"
 
 
 class Promocao(Prime):

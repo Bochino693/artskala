@@ -729,7 +729,7 @@ from django.http import HttpResponse  # noqa: E402
 from django.urls import reverse  # noqa: E402
 
 from .models import (  # noqa: E402
-    AssinaturaRepresentante, Cliente, DadosContrato, DocumentoAssinatura, ItemOrcamento, Orcamento,
+    AssinaturaRepresentante, Cliente, DadosContrato, DocumentoAssinatura, ItemOrcamento, Orcamento, PagamentoOrcamento,
 )
 
 
@@ -819,8 +819,15 @@ class ClienteAdmin(admin.ModelAdmin):
 class ItemOrcamentoInline(admin.TabularInline):
     model = ItemOrcamento
     extra = 0
-    fields = ("produto", "projeto", "descricao", "data_referencia", "quantidade", "valor_unitario", "custo_unitario")
+    fields = ("produto", "projeto", "descricao", "foto", "data_referencia", "quantidade", "valor_unitario", "custo_unitario")
     autocomplete_fields = ("produto", "projeto")
+
+
+class PagamentoOrcamentoInline(admin.TabularInline):
+    model = PagamentoOrcamento
+    extra = 0
+    fields = ("recebido_em", "valor", "forma", "observacao", "registrado_por")
+    readonly_fields = ("registrado_por",)
 
 
 @admin.register(Orcamento)
@@ -850,7 +857,7 @@ class OrcamentoAdmin(admin.ModelAdmin):
                                                       "resposta_ip", "resposta_navegador"), "classes": ("collapse",)}),
         ("Registro", {"fields": ("usuario", "criacao", "modificado"), "classes": ("collapse",)}),
     )
-    inlines = [ItemOrcamentoInline]
+    inlines = [ItemOrcamentoInline, PagamentoOrcamentoInline]
     actions = ["marcar_enviado", "marcar_aprovado", "marcar_recusado", arquivar, reativar]
 
     def get_queryset(self, request):
@@ -1049,3 +1056,13 @@ class AssinaturaTestemunhaAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(PagamentoOrcamento)
+class PagamentoOrcamentoAdmin(admin.ModelAdmin):
+    list_display = ("orcamento", "recebido_em", "valor", "forma", "registrado_por", "criado")
+    list_filter = ("forma", "recebido_em")
+    search_fields = ("orcamento__titulo", "orcamento__cliente_nome", "observacao")
+    autocomplete_fields = ("orcamento",)
+    readonly_fields = ("registrado_por", "criado")
+    date_hierarchy = "recebido_em"

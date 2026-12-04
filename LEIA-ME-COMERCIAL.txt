@@ -247,12 +247,38 @@ tela Assinaturas), para imprimir ou salvar em PDF:
   código de verificação); a conferência de integridade feita na hora; o
   diário de bordo completo; as versões anteriores do contrato; e o
   contrato inteiro.
-- PAGAMENTOS: o sistema não registra pagamentos nem parcelas dos
-  orçamentos. O dossiê mostra a condição contratada e avisa para juntar
-  os comprovantes (Pix, boletos, notas) e as conversas de cobrança.
+- PAGAMENTOS: o dossiê lista os recebimentos registrados (data, forma,
+  observação, quem lançou e valor) e quanto falta. Junte os comprovantes
+  (Pix, boletos, notas) e as conversas de cobrança.
 - A via do cliente (/contrato/assinado/...) é a cópia que vai pelo
   WhatsApp ("Enviar a via por WhatsApp"); ela mostra as testemunhas e o
   código de verificação.
+
+AÇÕES À VISTA (lista, cartão do celular e tela do orçamento)
+- Situação: o selo é um botão (setinha). Abre a janela com Rascunho,
+  Enviado, Aprovado, Recusado e Expirado, cada um com o que quer dizer. Um
+  toque muda. Aprovado pede confirmação (o contrato sai na hora). Com
+  contrato assinado ou pagamento lançado, não volta de Aprovado.
+- Pagamento (Gestão e Vendas; só orçamento aprovado): "Registrar
+  pagamento" abre a janela com Total / Recebido / Falta, os atalhos "Tudo
+  que falta" e "Entrada 50%", a forma (Pix, cartão, dinheiro,
+  transferência, boleto), a data e uma observação. Pode lançar em várias
+  vezes (entrada, parcelas, saldo). A lista mostra "A receber", "Parcial ·
+  faltam R$ X" ou "Pago". Lançou errado? "Estornar" tira o lançamento.
+- Excluir (só Gestão): a lixeira na linha, no cartão e na tela. Rascunho
+  sai direto; o resto pede confirmação. Com pagamento lançado, estorne
+  antes. A exclusão só tira da lista e dos relatórios (fica no Sistema).
+
+ITEM = O OBJETO, COM FOTO
+- Cada linha de item é o que o cliente recebe: um produto ou projeto do
+  cadastro (a foto vem sozinha) ou um "Novo item" (escreva o nome e toque
+  em Foto). A foto aparece na proposta do cliente, na impressão/PDF, no
+  contrato e no resumo rápido. O novo item não vai para a vitrine do site.
+- Mão de obra, instalação e frete ficam em Valores, nos campos deles.
+  Se uma linha de item for só "Mão de obra"/"Instalação", o editor avisa e
+  oferece: "Usar o título como objeto" (a linha vira o objeto, e é só pôr
+  a foto) ou "Passar R$ X para Mão de obra". A tela do orçamento também
+  avisa quando o item é só mão de obra.
 
 VERIFICAÇÃO
 python manage.py test core

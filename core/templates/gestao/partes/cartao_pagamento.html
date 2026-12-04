@@ -1,0 +1,27 @@
+{% load artskala %}
+{% comment %} O cartão "Pagamento" na tela do orçamento aprovado: quanto entrou, quanto falta e os lançamentos (core/views_pagamento.py). {% endcomment %}
+{% with sp=orcamento.situacao_pagamento %}
+<section class="painel cartao-pagamento" aria-labelledby="titulo-pagamento">
+    <div class="cartao-pagamento-topo">
+        <h2 class="painel-titulo" id="titulo-pagamento">{% icone "cash-coin" %}Pagamento</h2>
+        {% if sp == "pago" %}<span class="selo-pago">{% icone "check-circle-fill" %}Pago</span>{% elif sp == "parcial" %}<span class="selo-parcial">Parcial</span>{% else %}<span class="selo-receber">A receber</span>{% endif %}
+    </div>
+    <div class="pg-numeros">
+        <div><small>Total</small><strong>{{ orcamento.valor_total|brl }}</strong></div>
+        <div><small>Recebido</small><strong class="pg-verde">{{ pagamento.pago|brl }}</strong></div>
+        <div><small>Falta</small><strong{% if pagamento.saldo %} class="pg-falta"{% endif %}>{{ pagamento.saldo|brl }}</strong></div>
+    </div>
+    <div class="pg-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ pagamento.pct }}" aria-label="Recebido"><span style="width:{{ pagamento.pct }}%"></span></div>
+    {% if pagamento.lancamentos %}
+    <ul class="pg-lancamentos">
+        {% for p in pagamento.lancamentos %}
+        <li><span class="pg-forma">{{ p.get_forma_display }}</span><span class="pg-quando">{{ p.recebido_em|date:"d/m/Y" }}{% if p.observacao %} · {{ p.observacao }}{% endif %}</span><strong>{{ p.valor|brl }}</strong>
+            {% if pode.pagamentos %}<button type="button" class="btn btn-secundario btn-mini" data-estornar="{% url 'pagamento_estornar' p.pk %}" data-valor="{{ p.valor|brl }}" title="Tirar este recebimento">Estornar</button>{% endif %}</li>
+        {% endfor %}
+    </ul>
+    {% else %}<p class="texto-fraco" style="margin:10px 0 0;font-size:13px">Nada recebido ainda. Registre a entrada, as parcelas e o saldo conforme o cliente for pagando.</p>{% endif %}
+    {% if pode.pagamentos and orcamento.pode_receber_pagamento %}
+    <div class="acoes-linha" style="margin-top:12px"><button type="button" class="btn btn-verde" data-janela="{% url 'orcamento_pagamento' orcamento.pk %}" data-janela-titulo="Pagamento">{% icone "cash-coin" %}{% if sp == "parcial" %}Completar pagamento{% else %}Registrar pagamento{% endif %}</button></div>
+    {% endif %}
+</section>
+{% endwith %}

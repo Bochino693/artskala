@@ -60,6 +60,12 @@
         totalEl.textContent = formatarMoeda(final);
     }
 
+    // Mão de obra / instalação escrita como item: o item tem de ser o objeto.
+    const semAcento = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const ehMaoDeObra = t => /^\s*(mao\s*de\s*obra|instalacao|montagem|servico de instalacao)\b/.test(semAcento(t));
+    const tituloDoOrcamento = () => ((q("[name=titulo]") || {}).value || "").trim();
+    let contadorChave = 0;
+
     function configurarLinha(linha) {
         const origem = linha.querySelector(".campo-origem");
         const produtoSelect = linha.querySelector(".campo-produto");
@@ -69,6 +75,67 @@
         const projetoHidden = linha.querySelector(".campo-projeto-hidden");
         const valorInput = linha.querySelector(".campo-valor");
         const custoInput = linha.querySelector(".campo-custo");
+        const fotoInput = linha.querySelector(".campo-foto");
+        const fotoAtual = linha.querySelector(".campo-foto-atual");
+        const fotoImg = linha.querySelector(".item-foto-img");
+        const fotoVazia = linha.querySelector(".item-foto-vazia");
+        const fotoTirar = linha.querySelector(".item-foto-tirar");
+        const dicaMao = linha.querySelector(".item-dica-mao");
+        const chave = "k" + (++contadorChave);
+        linha.querySelector(".campo-chave").value = chave;
+        fotoInput.name = "item_foto_" + chave;
+        let previa = "";
+
+        // A foto da linha: a escolhida agora > a que o item já tinha > a do cadastro.
+        function mostrarFoto() {
+            const arquivo = fotoInput.files && fotoInput.files[0];
+            if (previa) { URL.revokeObjectURL(previa); previa = ""; }
+            if (arquivo) previa = URL.createObjectURL(arquivo);
+            const lista = origem.value === "PRODUTO" ? produtoSelect : (origem.value === "PROJETO" ? projetoSelect : null);
+            const opcao = lista && lista.selectedOptions[0];
+            const url = previa || (fotoAtual.value && linha.dataset.fotoPropria) || (opcao && opcao.dataset.foto) || linha.dataset.fotoInicial || "";
+            if (url) fotoImg.src = url; else fotoImg.removeAttribute("src");
+            fotoImg.hidden = !url;
+            fotoVazia.hidden = !!url;
+            fotoTirar.hidden = !(arquivo || fotoAtual.value);
+            linha.classList.toggle("sem-foto", !url);
+        }
+        function conferirMaoDeObra() {
+            const mostrar = origem.value === "AVULSO" && ehMaoDeObra(descricaoInput.value);
+            dicaMao.hidden = !mostrar;
+            if (mostrar) {
+                const t = tituloDoOrcamento();
+                dicaMao.querySelector("[data-virar-objeto]").textContent = t && !ehMaoDeObra(t) ? `Usar “${t.slice(0, 40)}” como objeto` : "Escrever o objeto";
+                const valor = numero(linha.querySelector(".campo-quantidade").value) * numero(valorInput.value);
+                dicaMao.querySelector("[data-mover-mao]").textContent = `Passar ${formatarMoeda(valor)} para Mão de obra`;
+            }
+        }
+        fotoInput.addEventListener("change", () => { fotoAtual.value = fotoAtual.value && !fotoInput.files.length ? fotoAtual.value : ""; linha.classList.remove("pede-foto"); mostrarFoto(); });
+        fotoTirar.addEventListener("click", () => { fotoInput.value = ""; fotoAtual.value = ""; delete linha.dataset.fotoPropria; delete linha.dataset.fotoInicial; mostrarFoto(); });
+        descricaoInput.addEventListener("input", conferirMaoDeObra);
+        dicaMao.querySelector("[data-virar-objeto]").addEventListener("click", () => {
+            const t = tituloDoOrcamento();
+            descricaoInput.value = t && !ehMaoDeObra(t) ? t.slice(0, 200) : "";
+            conferirMaoDeObra();
+            linha.classList.add("pede-foto");
+            descricaoInput.focus();
+            descricaoInput.select();
+            if (window.Gestao && Gestao.aviso) Gestao.aviso("Agora o item é o objeto: confira o nome e toque em Foto para pôr a imagem.", "info", 5000);
+        });
+        dicaMao.querySelector("[data-mover-mao]").addEventListener("click", () => {
+            const valor = numero(linha.querySelector(".campo-quantidade").value) * numero(valorInput.value);
+            if (maoInput) definir(maoInput, Math.round((numero(maoInput.value) + valor) * 100) / 100);
+            linha.remove();
+            if (!corpo.querySelector(".linha-item")) {
+                const t = tituloDoOrcamento();
+                adicionarLinha({ origem: "AVULSO", descricao: t && !ehMaoDeObra(t) ? t : "" });
+                corpo.lastElementChild.classList.add("pede-foto");
+                corpo.lastElementChild.querySelector(".campo-descricao").focus();
+            }
+            recalcularTotais();
+            if (maoInput) { maoInput.closest(".campo").classList.add("acabou-de-mudar"); }
+            if (window.Gestao && Gestao.aviso) Gestao.aviso(`${formatarMoeda(valor)} foi para Mão de obra. Coloque o objeto com foto e o valor dele.`, "ok", 6000);
+        });
 
         function atualizarVisibilidade() {
             const tipo = origem.value;
@@ -77,9 +144,14 @@
             descricaoInput.style.display = tipo === "AVULSO" ? "block" : "none";
             produtoHidden.value = tipo === "PRODUTO" ? produtoSelect.value : "";
             projetoHidden.value = tipo === "PROJETO" ? projetoSelect.value : "";
+            mostrarFoto();
+            conferirMaoDeObra();
         }
 
-        origem.addEventListener("change", atualizarVisibilidade);
+        origem.addEventListener("change", () => { delete linha.dataset.fotoInicial; atualizarVisibilidade(); });
+        produtoSelect.addEventListener("change", () => { delete linha.dataset.fotoInicial; mostrarFoto(); });
+        projetoSelect.addEventListener("change", () => { delete linha.dataset.fotoInicial; mostrarFoto(); });
+        linha._conferir = () => { mostrarFoto(); conferirMaoDeObra(); };
         produtoSelect.addEventListener("change", () => {
             produtoHidden.value = produtoSelect.value;
             const opcao = produtoSelect.selectedOptions[0];
@@ -123,6 +195,9 @@
             linha.querySelector(".campo-quantidade").value = dados.quantidade || 1;
             linha.querySelector(".campo-valor").value = dados.valor_unitario || 0;
             linha.querySelector(".campo-custo").value = dados.custo_unitario || 0;
+            if (dados.foto_atual) { linha.querySelector(".campo-foto-atual").value = dados.foto_atual; linha.dataset.fotoPropria = dados.foto_url || ""; }
+            else if (dados.foto_url) linha.dataset.fotoInicial = dados.foto_url;
+            if (linha._conferir) linha._conferir();
         }
         recalcularTotais();
     }

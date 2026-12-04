@@ -50,8 +50,8 @@
       <thead><tr><th>Descrição</th><th class="num">Qtd.</th><th class="num">Unitário</th><th class="num">Total</th></tr></thead>
       <tbody>
       {% for i in itens %}
-        <tr><td>{{ i.nome_display }}{% if i.data_referencia %}<small>Previsão: {{ i.data_referencia|date:"d/m/Y" }}</small>{% endif %}</td>
-          <td class="num qtd">{{ i.quantidade }} × {{ i.valor_unitario|brl }}</td><td class="num unit">{{ i.valor_unitario|brl }}</td><td class="num subtotal">{{ i.subtotal|brl }}</td></tr>
+        <tr><td class="item-desc"><div class="item-linha">{% if com_fotos %}{% if i.foto %}<a class="item-thumb" href="{{ i.foto.url|tamanho:'1400' }}" target="_blank" rel="noopener" aria-label="Ver a foto de {{ i.nome_display }}"><img src="{{ i.foto.url|tamanho:'160x160' }}" alt="" width="64" height="64" loading="lazy" decoding="async"></a>{% else %}<span class="item-thumb vazio" aria-hidden="true">{{ i.nome_display|slice:":1"|upper }}</span>{% endif %}{% endif %}<span>{{ i.nome_display }}{% if i.data_referencia %}<small>Previsão: {{ i.data_referencia|date:"d/m/Y" }}</small>{% endif %}</span></div></td>
+          <td class="num qtd">{{ i.quantidade }}<span class="so-celular"> × {{ i.valor_unitario|brl }}</span></td><td class="num unit">{{ i.valor_unitario|brl }}</td><td class="num subtotal">{{ i.subtotal|brl }}</td></tr>
       {% endfor %}
       </tbody>
     </table>

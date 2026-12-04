@@ -63,3 +63,8 @@
     .ct-quadro tr, .ct-parte, .ct-clausula p { break-inside: avoid; }
     .ct-secao-titulo { break-after: avoid; }
 }
+
+/* a foto do objeto no quadro do que será feito */
+.ct-item { display: flex; align-items: center; gap: 10px; }
+.ct-foto { flex: 0 0 48px; width: 48px; height: 48px; border-radius: 8px; object-fit: cover; border: 1px solid #e3e7ef; background: #f4f6fa; }
+@media print { .ct-foto { width: 36px; height: 36px; flex-basis: 36px; } }

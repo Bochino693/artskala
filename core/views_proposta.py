@@ -19,6 +19,7 @@ def _contexto(orcamento, **extra):
     ctx = {
         "o": orcamento,
         "itens": itens,
+        "com_fotos": any(i.foto for i in itens),
         "situacao": situacao,
         "contrato": documento,
         "documento_mascarado": mascarar_documento(orcamento.cliente_documento),

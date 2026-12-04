@@ -37,6 +37,8 @@ ACESSO = {
     "clientes": {"gestao", "vendas"},
     "propostas": {"gestao", "vendas"},
     "assinaturas": {"gestao", "vendas"},
+    # Registrar e estornar recebimentos do orçamento aprovado.
+    "pagamentos": {"gestao", "vendas"},
     "dados_contrato": set(),
     "excluir": set(),
 }

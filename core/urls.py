@@ -41,6 +41,7 @@ from .views_midia import GestaoFotosView, espelhar_midia_cron, midia_banco
 from .views_interno import LoginEquipeView, SairEquipeView
 from .views_clientes import ClienteDetalheView, ClienteJanelaView, ClientesBuscaView, ClientesView
 from .views_proposta import AssinarPelaPropostaView, PropostaPublicaView, RegistrarEnvioView
+from .views_pagamento import EstornarPagamentoView, PagamentoView, SituacaoView
 from .views_assinatura import assinar_como_testemunha, assinar_contrato, contrato_assinado, verificar_documento
 from .views_contrato import (AssinaturaRepresentanteView, AssinaturasView, ContratoViaView, DadosContratoView,
                              DossieView, GerarContratoView, LinkAssinaturaView, LinkTestemunhaView,
@@ -145,6 +146,10 @@ ROTAS_INTERNAS = [
     ("orcamentos/novo/editor/", OrcamentoEditorView.as_view(), "orcamento_editor_novo"),
     ("orcamentos/<int:pk>/editor/", OrcamentoEditorView.as_view(), "orcamento_editor"),
     ("orcamentos/<int:pk>/contrato/", GerarContratoView.as_view(), "contrato_gerar"),
+    # Situação e pagamento em janela (core/views_pagamento.py)
+    ("orcamentos/<int:pk>/situacao/", SituacaoView.as_view(), "orcamento_situacao"),
+    ("orcamentos/<int:pk>/pagamento/", PagamentoView.as_view(), "orcamento_pagamento"),
+    ("pagamentos/<int:pk>/estornar/", EstornarPagamentoView.as_view(), "pagamento_estornar"),
     ("contratos/<int:pk>/", ContratoViaView.as_view(), "contrato_via"),
     ("contratos/<int:pk>/link/", LinkAssinaturaView.as_view(), "contrato_link"),
     ("contratos/<int:pk>/dossie/", DossieView.as_view(), "contrato_dossie"),

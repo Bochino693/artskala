@@ -97,8 +97,9 @@ class TelasDeAppTests(TestCase):
 
     def test_status_em_folha_de_chips(self):
         pagina = self.client.get(f"/interno/orcamentos/{self.o.pk}/")
-        self.assertContains(pagina, 'id="folha-status"')
-        self.assertContains(pagina, 'data-mudar-status="RECUSADO"')
+        self.assertContains(pagina, f"/interno/orcamentos/{self.o.pk}/situacao/")    # o botão Situação abre a janela
+        janela = self.client.get(f"/interno/orcamentos/{self.o.pk}/situacao/", HTTP_X_JANELA="1")
+        self.assertContains(janela, 'data-mudar-status="RECUSADO"')
         self.assertNotContains(pagina, 'id="seletor-status"')
         r = self.client.put(f"/interno/orcamentos/{self.o.pk}/", data='{"status": "ENVIADO"}', content_type="application/json")
         self.assertTrue(r.json()["success"])
