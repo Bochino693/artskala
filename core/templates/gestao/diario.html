@@ -1,0 +1,27 @@
+{% extends "gestao/base_gestao.html" %}
+{% load artskala %}
+{% block titulo %}Diário de bordo{% endblock %}
+{% block conteudo %}
+<div class="cabecalho-pagina">
+    <div>
+        <div class="eyebrow">Visão geral</div>
+        <h1 class="titulo-pagina">Diário de bordo</h1>
+        <div class="subtitulo-pagina">O que falta fazer, com a sugestão do próximo passo, e tudo o que aconteceu: o cliente abriu, aprovou ou assinou, entrou pagamento, venceu prazo. O sino do topo toca quando chega coisa nova.</div>
+    </div>
+    {% include "gestao/partes/diario_som.html" %}
+</div>
+
+<div class="diario-grade">
+    <section class="painel diario-coluna" aria-labelledby="diario-falta-titulo">
+        <div class="graf-cabeca"><h2 class="painel-titulo" id="diario-falta-titulo">{% icone "lightbulb" %} O que falta{% if resumo.total %}<span class="diario-conta{% if resumo.criticos %} critico{% elif resumo.urgentes %} atencao{% endif %}">{{ resumo.total }}</span>{% endif %}</h2></div>
+        {% include "gestao/partes/diario_falta.html" %}
+    </section>
+    <section class="painel diario-coluna" aria-labelledby="diario-mov-titulo">
+        <div class="graf-cabeca"><h2 class="painel-titulo" id="diario-mov-titulo">{% icone "journal-text" %} Movimentações</h2></div>
+        <nav class="chips chips-rolam diario-filtro" aria-label="De onde veio" data-trocar="#diario-movimentos, .diario-filtro">
+            {% for chave, rotulo in origens %}<a class="chip {% if origem == chave %}ativo{% endif %}" href="?origem={{ chave }}">{{ rotulo }}</a>{% endfor %}
+        </nav>
+        {% include "gestao/partes/diario_movimentos.html" %}
+    </section>
+</div>
+{% endblock %}

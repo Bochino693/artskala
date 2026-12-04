@@ -19,6 +19,8 @@ POR_CODIGO = {f["codigo"]: f for f in FUNCOES}
 # Tela -> funções que podem abrir (superusuário sempre pode).
 ACESSO = {
     "dashboard": {"gestao", "vendas", "producao"},
+    # Diário de bordo (o sino): cada um vê só os avisos das telas que abre.
+    "diario": {"gestao", "vendas", "producao"},
     "buscar": {"gestao", "vendas", "producao"},
     "orcamentos": {"gestao", "vendas", "producao"},
     "etiquetas": {"gestao", "vendas", "producao"},

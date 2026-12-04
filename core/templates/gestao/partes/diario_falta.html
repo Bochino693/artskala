@@ -1,0 +1,21 @@
+{% load artskala %}
+{% comment %} "O que falta" do diário de bordo (core/diario.pendencias): cada linha diz o que está parado, uma sugestão e o botão que resolve. {% endcomment %}
+{% if falta %}
+<p class="diario-resumo">{% if resumo.urgentes %}<strong>{{ resumo.urgentes }}</strong> pede{{ resumo.urgentes|pluralize:"m" }} você agora{% if resumo.total > resumo.urgentes %} · {{ resumo.total }} no total{% endif %}{% else %}Nada urgente: só acompanhamento{% endif %}.</p>
+<ul class="diario-lista">
+    {% for p in falta_visivel %}
+    <li class="diario-item {{ p.nivel }}">
+        <span class="diario-icone" aria-hidden="true">{% icone p.icone %}</span>
+        <div class="diario-miolo">
+            <strong>{{ p.titulo }}</strong>
+            <small>{{ p.detalhe }}</small>
+            <p class="diario-dica">{% icone "lightbulb" %}<span>{{ p.sugestao }}</span></p>
+        </div>
+        <a class="btn btn-mini {% if p.nivel == 'critico' %}btn-primario{% else %}btn-secundario{% endif %} diario-acao" href="{{ p.url }}"{% if p.janela %} data-janela="{{ p.url }}" data-janela-titulo="{{ p.janela_titulo }}"{% endif %}>{{ p.acao }}{% icone "chevron-right" %}</a>
+    </li>
+    {% endfor %}
+</ul>
+{% if falta_resto %}<a class="diario-mais" href="{% url 'gestao_diario' %}">E mais {{ falta_resto }} no diário completo →</a>{% endif %}
+{% else %}
+<div class="diario-vazio">{% icone "check2-all" %}<strong>Tudo em dia</strong><span>Nada parado, vencendo ou esperando você.</span></div>
+{% endif %}

@@ -1156,3 +1156,55 @@ class AssinaturaTestemunha(models.Model):
     @property
     def assinado(self):
         return self.situacao == self.Situacao.ASSINADO
+
+
+# ======================================================================
+# DIÁRIO DE BORDO DA EQUIPE (core/diario.py)
+# ======================================================================
+
+class Aviso(models.Model):
+    """Uma linha do diário de bordo: o que aconteceu, quem fez e onde ver.
+
+    Nasce onde a coisa acontece (o cliente abriu, aprovou ou assinou; entrou
+    um pagamento; o link de 24 h venceu...). `chave`, quando existe, impede
+    que o mesmo acontecimento entre duas vezes (os prazos que o sistema varre).
+    """
+
+    NIVEIS = (("sucesso", "Boa notícia"), ("alerta", "Precisa de atenção"), ("info", "Movimentação"))
+    ORIGENS = (("cliente", "Cliente"), ("sistema", "Sistema"), ("equipe", "Equipe"))
+
+    tipo = models.CharField(max_length=40, db_index=True)
+    nivel = models.CharField(max_length=8, choices=NIVEIS, default="info")
+    origem = models.CharField(max_length=8, choices=ORIGENS, default="sistema")
+    #: a tela (core/equipe.ACESSO) que precisa abrir para ver este aviso
+    secao = models.CharField(max_length=20, default="orcamentos")
+    titulo = models.CharField(max_length=160)
+    texto = models.CharField(max_length=300, blank=True, default="")
+    url = models.CharField(max_length=300, blank=True, default="")
+    orcamento = models.ForeignKey(Orcamento, on_delete=models.SET_NULL, null=True, blank=True, related_name="avisos")
+    por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    chave = models.CharField(max_length=120, unique=True, null=True, blank=True)
+    criado = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        verbose_name = "Aviso do diário"
+        verbose_name_plural = "Diário de bordo"
+        ordering = ["-id"]
+
+    def __str__(self):
+        return self.titulo
+
+
+class LeituraDoDiario(models.Model):
+    """Até onde cada pessoa já leu o diário (o número do sino)."""
+
+    usuario = models.OneToOneField(User, on_delete=models.CASCADE, related_name="leitura_do_diario")
+    visto_ate = models.PositiveIntegerField(default=0)
+    atualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Leitura do diário"
+        verbose_name_plural = "Leituras do diário"
+
+    def __str__(self):
+        return f"{self.usuario} leu até {self.visto_ate}"

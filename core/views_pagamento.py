@@ -18,6 +18,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views import View
 
+from .diario import avisar
 from .dinheiro import formatar_brl, para_decimal
 from .models import Orcamento, PagamentoOrcamento
 from .orcamentos import data_certa
@@ -110,6 +111,12 @@ class PagamentoView(SuperuserGestaoRequiredMixin, View):
                 orcamento=orcamento, valor=valor, forma=forma, recebido_em=quando,
                 observacao=" ".join(request.POST.get("observacao", "").split())[:160], registrado_por=request.user)
             falta = orcamento.saldo()
+            avisar("quitado" if falta <= 0 else "pagamento",
+                   f"Orçamento quitado · {orcamento.referencia}" if falta <= 0
+                   else f"Recebido {formatar_brl(valor)} · {orcamento.referencia}",
+                   texto=f"{orcamento.titulo} · {orcamento.cliente_nome or 'sem cliente'} · "
+                         + ("tudo recebido" if falta <= 0 else f"faltam {formatar_brl(falta)}"),
+                   orcamento=orcamento, nivel="sucesso", secao="pagamentos")
         msg = (f"{formatar_brl(valor)} recebido. Orçamento quitado." if falta <= 0
                else f"{formatar_brl(valor)} recebido. Faltam {formatar_brl(falta)}.")
         return JsonResponse({"ok": True, "msg": msg, "atualizar": ATUALIZAR})
@@ -122,7 +129,11 @@ class EstornarPagamentoView(SuperuserGestaoRequiredMixin, View):
         pagamento = get_object_or_404(PagamentoOrcamento.objects.select_related("orcamento"), pk=pk,
                                       orcamento__ativo=True)
         valor = pagamento.valor
+        orcamento = pagamento.orcamento
         pagamento.delete()
+        avisar("estorno", f"Estorno de {formatar_brl(valor)} · {orcamento.referencia}",
+               texto=f"{orcamento.titulo} · faltam {formatar_brl(orcamento.saldo())}", orcamento=orcamento,
+               nivel="alerta", secao="pagamentos")
         return JsonResponse({"ok": True, "msg": f"Recebimento de {formatar_brl(valor)} estornado.",
                              "atualizar": ATUALIZAR})
 

@@ -10,3 +10,6 @@ class CoreConfig(AppConfig):
         # Fotos guardadas no banco: ao apagar o registro, os bytes sem uso saem também.
         from .midia import ligar_limpeza
         ligar_limpeza()
+        # Mudou orçamento, contrato, pagamento ou pedido: "o que falta" se refaz.
+        from .diario import ligar_sinais
+        ligar_sinais()

@@ -143,6 +143,7 @@ MIDDLEWARE = [
     "core.middleware.InternalDomainMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "core.middleware.QuemFazMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "core.middleware.ErroDeMidiaMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",

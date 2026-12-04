@@ -705,6 +705,13 @@ class CheckoutView(View):
 
             pedido.recalcular_totais(salvar=True)
             carrinho.itens.all().delete()
+            from .diario import avisar
+            from .dinheiro import formatar_brl
+            avisar("pedido_novo", f"Pedido novo no site · #{pedido.pk}",
+                   texto=f"{request.user.get_full_name() or request.user.username} · {formatar_brl(pedido.valor_total)}"
+                         f" · {pedido.get_metodo_pagamento_display()}",
+                   url=reverse("gestao_pedido_detalhe", args=[pedido.pk]), origem="cliente", nivel="sucesso",
+                   secao="pedidos")
 
         messages.success(request, "Pedido realizado com sucesso!")
         return redirect("order_detail", pk=pedido.pk)
@@ -1473,6 +1480,12 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
             # (refeito com os dados novos; os links velhos param de valer).
             from . import documento_assinatura as contratos
             _doc, contrato_mudou = contratos.preparar(orcamento, request.user)
+            if not pk:
+                from .diario import avisar
+                from .dinheiro import formatar_brl
+                avisar("orcamento_novo", f"Orçamento novo · {orcamento.referencia}",
+                       texto=f"{orcamento.titulo} · {orcamento.cliente_nome or 'sem cliente'} · "
+                             f"{formatar_brl(orcamento.valor_total())}", orcamento=orcamento)
         except ValidationError as exc:
             if request.headers.get("X-Janela") == "1":
                 return JsonResponse({"ok": False, "erro": "Não foi salvo: " + "; ".join(exc.messages)}, status=400)
@@ -1533,8 +1546,15 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
             return JsonResponse({"success": False, "erro": "Sem itens não dá para aprovar: monte a proposta antes."},
                                 status=409)
 
+        anterior = orcamento.get_status_display()
+        mudou_status = novo_status != orcamento.status
         orcamento.status = novo_status
         orcamento.save(update_fields=["status", "modificado"])
+        if mudou_status:
+            from .diario import avisar
+            avisar("situacao", f"{orcamento.referencia}: {anterior} → {orcamento.get_status_display()}",
+                   texto=f"{orcamento.titulo} · {orcamento.cliente_nome or 'sem cliente'}", orcamento=orcamento,
+                   nivel="sucesso" if novo_status == "APROVADO" else "info")
 
         # APROVADO PELA EQUIPE (o cliente aprovou por telefone ou WhatsApp): o
         # contrato sai na hora, pronto para o link de 24 h -- o mesmo esquema
@@ -1571,6 +1591,10 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
 
         orcamento.ativo = False
         orcamento.save(update_fields=["ativo", "modificado"])
+        from .diario import avisar
+        avisar("excluido", f"Orçamento excluído · {orcamento.referencia}",
+               texto=f"{orcamento.titulo} · {orcamento.cliente_nome or 'sem cliente'}", orcamento=orcamento,
+               url=reverse("orcamentos"), nivel="alerta")
 
         return JsonResponse(
             {

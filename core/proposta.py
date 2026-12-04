@@ -203,6 +203,8 @@ def registrar_resposta(orcamento, *, decisao, nome, documento, concordo, mensage
     orcamento.resposta_navegador = (navegador or "")[:400]
     orcamento.save(update_fields=["resposta", "status", "respondido_em", "respondido_por", "resposta_documento",
                                   "resposta_mensagem", "resposta_ip", "resposta_navegador", "modificado"])
+    from .diario import da_resposta
+    da_resposta(orcamento)
     return orcamento
 
 

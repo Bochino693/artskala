@@ -1066,3 +1066,31 @@ class PagamentoOrcamentoAdmin(admin.ModelAdmin):
     autocomplete_fields = ("orcamento",)
     readonly_fields = ("registrado_por", "criado")
     date_hierarchy = "recebido_em"
+
+
+from .models import Aviso, LeituraDoDiario  # noqa: E402
+
+
+@admin.register(Aviso)
+class AvisoAdmin(admin.ModelAdmin):
+    """O diário de bordo (core/diario.py): só leitura; quem escreve é o sistema."""
+    list_display = ("criado", "titulo", "nivel", "origem", "secao", "orcamento", "por")
+    list_filter = ("nivel", "origem", "secao", "tipo")
+    search_fields = ("titulo", "texto", "orcamento__titulo", "orcamento__cliente_nome")
+    date_hierarchy = "criado"
+    list_select_related = ("orcamento", "por")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(LeituraDoDiario)
+class LeituraDoDiarioAdmin(admin.ModelAdmin):
+    list_display = ("usuario", "visto_ate", "atualizado")
+    readonly_fields = ("usuario", "visto_ate", "atualizado")
+
+    def has_add_permission(self, request):
+        return False

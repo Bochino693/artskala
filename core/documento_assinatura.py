@@ -481,6 +481,11 @@ def anotar(documento, tipo, **dados):
         documento.diario = diario
     except Exception:  # noqa: BLE001
         logging.getLogger(__name__).exception("Diário do contrato %s", getattr(documento, "pk", None))
+    try:
+        from .diario import do_contrato       # o diário de bordo da equipe (sino)
+        do_contrato(documento, tipo, dados)
+    except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).exception("Diário de bordo do contrato %s", getattr(documento, "pk", None))
 
 
 def linhas_do_diario(documento) -> list[dict]:

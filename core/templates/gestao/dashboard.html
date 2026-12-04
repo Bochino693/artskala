@@ -72,7 +72,7 @@
     </div>
 
     <div class="painel area-fila">
-        <div class="graf-cabeca"><h2 class="painel-titulo">Precisa de você</h2>{% if fila %}<span class="contador">{{ fila|length }}</span>{% endif %}</div>
+        <div class="graf-cabeca"><h2 class="painel-titulo">Precisa de você</h2>{% if fila %}<span class="contador">{{ fila|length }}</span>{% endif %}{% if pode.diario %}<a class="ak-link" href="{% url 'gestao_diario' %}">Diário de bordo →</a>{% endif %}</div>
         {% if fila %}
             <ul class="fila">
                 {% for f in fila %}

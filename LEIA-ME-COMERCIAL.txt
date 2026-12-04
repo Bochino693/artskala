@@ -180,6 +180,27 @@ TELA ASSINATURAS (Gestão > Comercial > Assinaturas)
 DIÁRIO DE BORDO
 - Em cada contrato: gerado/refeito, links gerados, quando o cliente abriu
   (e o aparelho), envios recusados e a assinatura.
+- O DA EQUIPE (o sino do topo e "Diário de bordo" no menu, /interno/diario/):
+  * O QUE FALTA: cada coisa parada, com uma sugestão do que fazer e o botão
+    que resolve. Ex.: o cliente pediu ajuste, proposta vencida ou vencendo,
+    sem resposta há dias, proposta pronta para enviar, item só "mão de obra",
+    aprovado sem contrato, contrato sem link, link de 24 h vencido, esperando
+    assinar, faltam testemunhas, falta receber, entrega chegando/atrasada,
+    pedido pago do site para despachar, dados do contrato e assinatura do
+    representante. Some sozinho quando resolvido.
+  * MOVIMENTAÇÕES: o que aconteceu, na hora. Do cliente (abriu a proposta,
+    aprovou, pediu ajuste, recusou, abriu o contrato, travou ao assinar,
+    assinou; testemunha abriu/assinou; pedido novo no site), dos prazos do
+    sistema (link venceu, proposta venceu, vence amanhã, entrega hoje/amanhã)
+    e da equipe (situação, pagamento, estorno, exclusão, orçamento novo).
+- O sino pergunta ao servidor a cada 15 s (aba à vista). Chegou novidade:
+  toca o som (boa notícia sobe, atenção desce, o resto é um toque leve),
+  aparece um cartão com "Ver", o número entra no sino e no título da aba.
+  O ponto âmbar/vermelho no sino = tem coisa que pede você.
+- O som só toca depois do primeiro toque na página (regra dos navegadores).
+  "Som ligado/desligado", "Testar o som" e "Avisar neste aparelho" ficam
+  no sino; valem para o aparelho. O que a própria pessoa fez não toca para
+  ela. Cada um vê só o que é das telas da sua função.
 
 QUEM ACESSA (decidido pelo dono em 30/11/2026)
 - Função GESTÃO (superusuário): tudo.

@@ -58,3 +58,19 @@ class ErroDeMidiaMiddleware:
         resposta = HttpResponse(mensagem, status=503, content_type="text/plain; charset=utf-8")
         resposta["Cache-Control"] = "no-store"
         return resposta
+
+
+class QuemFazMiddleware:
+    """Guarda quem está fazendo a requisição, para o diário de bordo anotar
+    "por quem" sem cada tela precisar passar o usuário (core/diario.py)."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from .diario import quem_faz
+        marca = quem_faz.set(getattr(request, "user", None))
+        try:
+            return self.get_response(request)
+        finally:
+            quem_faz.reset(marca)
