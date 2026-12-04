@@ -1,0 +1,81 @@
+{% load artskala %}
+{% comment %} "Acompanhamento do cliente": abriu? está lendo agora? leu até o fim? (core/ao_vivo.py)
+A tela pede este pedaço de novo a cada 5 s enquanto alguém está lendo (gestao/diario.js). {% endcomment %}
+<section class="cartao-acao acompanhamento{% if acomp.vivo %} esta-vivo{% endif %}" id="acompanhamento"
+         data-acompanhamento="{% url 'orcamento_acompanhamento' orcamento.pk %}" data-vivo="{{ acomp.vivo|yesno:'1,0' }}">
+    <h2>{% icone "broadcast" %} Acompanhamento do cliente
+        {% if acomp.vivo %}<span class="etiqueta vivo"><i class="ponto-vivo" aria-hidden="true"></i>Ao vivo</span>{% endif %}
+    </h2>
+
+    <div aria-live="polite">
+    {% for v in acomp.vivas %}
+    <div class="acomp-agora{% if v.estado == 'preenchendo' %} preenchendo{% endif %}{% if v.estado == 'oculto' or v.estado == 'parado' %} parado{% endif %}">
+        <i class="ponto-vivo" aria-hidden="true"></i>
+        <div class="acomp-agora-texto">
+            <strong>{{ v.frase }}</strong>
+            <span>{{ v.progresso }}% lido{% if v.trecho %} · <em>{{ v.trecho }}</em>{% endif %} · {{ v.tempo }} de leitura{% if v.aparelho %} · {{ v.aparelho }}{% endif %}</span>
+            <div class="acomp-barra" role="progressbar" aria-valuenow="{{ v.progresso }}" aria-valuemin="0" aria-valuemax="100" aria-label="Quanto já leu"><span style="width: {{ v.progresso }}%"></span></div>
+        </div>
+    </div>
+    {% endfor %}
+    </div>
+
+    <div class="acomp-grade">
+        <div class="acomp-bloco">
+            <div class="acomp-rotulo">{% icone "file-earmark-text" %}Proposta</div>
+            {% with b=acomp.proposta %}
+            {% if b %}
+                <strong class="acomp-estado {% if b.fim %}ok{% endif %}">{% if b.agora %}Aberta agora{% elif b.fim %}Leu até o fim{% else %}Leu {{ b.progresso }}%{% endif %}</strong>
+                <div class="acomp-barra"><span style="width: {{ b.progresso }}%"></span></div>
+                <ul class="acomp-fatos">
+                    <li>{% icone "eye" %}Abriu {{ b.visitas }} vez{{ b.visitas|pluralize:"es" }} · a 1ª {{ b.primeira_txt }}</li>
+                    <li>{% icone "stopwatch" %}{{ b.tempo }} de leitura · última vez {{ b.ultima_txt }}</li>
+                    {% if b.aparelhos %}<li>{% icone "phone-vibrate" %}{{ b.aparelhos|join:", " }}</li>{% endif %}
+                </ul>
+            {% else %}
+                <strong class="acomp-estado espera">Ainda não abriu</strong>
+                <p class="acomp-dica">{% if acomp.enviada_txt %}Enviada {{ acomp.enviada_txt }}. Assim que o cliente abrir o link, aparece aqui na hora (e toca no sino).{% else %}Envie o link pelo WhatsApp ou e-mail: quando o cliente abrir, aparece aqui na hora.{% endif %}</p>
+            {% endif %}
+            {% endwith %}
+        </div>
+
+        <div class="acomp-bloco">
+            <div class="acomp-rotulo">{% icone "pen" %}Contrato</div>
+            {% if not acomp.documento %}
+                <strong class="acomp-estado espera">Ainda não gerado</strong>
+                <p class="acomp-dica">Sai quando a proposta é aprovada.</p>
+            {% else %}{% with b=acomp.contrato %}
+                {% if acomp.assinado %}
+                <strong class="acomp-estado ok">Assinado {% if acomp.documento.assinado_em %}em {{ acomp.documento.assinado_em|date:"d/m H:i" }}{% endif %}</strong>
+                {% elif b and b.agora %}<strong class="acomp-estado">Aberto agora</strong>
+                {% elif b and b.fim %}<strong class="acomp-estado">Leu até o fim, falta assinar</strong>
+                {% elif b %}<strong class="acomp-estado">Leu {{ b.progresso }}%, falta assinar</strong>
+                {% elif acomp.contrato_aberto_em %}<strong class="acomp-estado">Abriu {{ acomp.contrato_aberto_txt }}</strong>
+                {% else %}<strong class="acomp-estado espera">Ainda não abriu</strong>{% endif %}
+                {% if b %}
+                <div class="acomp-barra"><span style="width: {% if acomp.assinado %}100{% else %}{{ b.progresso }}{% endif %}%"></span></div>
+                <ul class="acomp-fatos">
+                    <li>{% icone "eye" %}Abriu {{ b.visitas }} vez{{ b.visitas|pluralize:"es" }} · a 1ª {{ b.primeira_txt }}</li>
+                    <li>{% icone "stopwatch" %}{{ b.tempo }} de leitura · última vez {{ b.ultima_txt }}</li>
+                    {% if b.aparelhos %}<li>{% icone "phone-vibrate" %}{{ b.aparelhos|join:", " }}</li>{% endif %}
+                </ul>
+                {% elif not acomp.assinado %}
+                <p class="acomp-dica">Mande o link de assinatura (vale 24 h). A leitura aparece aqui, cláusula por cláusula.</p>
+                {% endif %}
+                {% for item in acomp.testemunhas %}
+                <div class="acomp-testemunha">{% icone "person-badge" %}<span>Testemunha {{ item.t.ordem }} · {{ item.t.nome }}:
+                    {% if item.t.assinado %}<b class="ok">assinou</b>{% elif item.bloco.agora %}<b>com o contrato aberto agora</b>{% elif item.bloco %}leu {{ item.bloco.progresso }}% {{ item.bloco.ultima_txt }}{% elif item.t.aberto_em %}abriu{% else %}ainda não abriu{% endif %}</span></div>
+                {% endfor %}
+            {% endwith %}{% endif %}
+        </div>
+    </div>
+
+    {% if acomp.historico %}
+    <details class="acomp-historico">
+        <summary>Visitas ({{ acomp.historico|length }}{% if acomp.historico|length == 8 %}+{% endif %})</summary>
+        <ul>{% for h in acomp.historico %}
+            <li{% if h.viva %} class="viva"{% endif %}><span>{{ h.quando_txt }}</span><span>{{ h.o_que }}</span><span>{{ h.aparelho|default:"—" }}</span><span>{{ h.tempo }}</span><span>{% if h.fim %}até o fim{% else %}{{ h.progresso }}%{% endif %}</span></li>
+        {% endfor %}</ul>
+    </details>
+    {% endif %}
+</section>

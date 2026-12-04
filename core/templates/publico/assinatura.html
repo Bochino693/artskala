@@ -73,5 +73,7 @@
 <div class="avisos-app" id="avisosApp" aria-live="polite"></div>
 <script src="{% static 'site/publico.js' %}?v=20261130" defer></script>
 <script src="{% static 'site/assinatura.js' %}?v=20261130" defer></script>
+{% if estado == "assinar" and token %}{# acompanhamento ao vivo: a ArtSkala vê se a pessoa está lendo (core/ao_vivo.py) #}
+<script src="{% static 'site/leitura.js' %}?v=20261204" defer data-leitura="{% if papel == 'testemunha' %}{% url 'testemunha_lendo' token %}{% else %}{% url 'contrato_lendo' token %}{% endif %}" data-alvo="article.contrato" data-titulos=".ct-secao-titulo" data-subtitulos=".ct-clausula > p:first-child > strong"></script>{% endif %}
 </body>
 </html>

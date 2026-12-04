@@ -62,15 +62,22 @@ class ErroDeMidiaMiddleware:
 
 class QuemFazMiddleware:
     """Guarda quem está fazendo a requisição, para o diário de bordo anotar
-    "por quem" sem cada tela precisar passar o usuário (core/diario.py)."""
+    "por quem" sem cada tela precisar passar o usuário (core/diario.py).
+
+    Também espera os avisos no celular que esta requisição disparou
+    (core/push.py): na Vercel a função congela quando a resposta sai, então o
+    envio precisa terminar antes (no máximo alguns segundos, em paralelo)."""
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
+        from . import push
         from .diario import quem_faz
         marca = quem_faz.set(getattr(request, "user", None))
+        envios = push.comecar_requisicao()
         try:
             return self.get_response(request)
         finally:
+            push.terminar_requisicao(envios)
             quem_faz.reset(marca)

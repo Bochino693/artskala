@@ -202,6 +202,39 @@ DIÁRIO DE BORDO
   no sino; valem para o aparelho. O que a própria pessoa fez não toca para
   ela. Cada um vê só o que é das telas da sua função.
 
+O CLIENTE AO VIVO (core/ao_vivo.py, site/leitura.js)
+- A proposta, o contrato e a página da testemunha contam para a gestão, a
+  cada poucos segundos: se a página está aberta (ou em outra aba), QUANTO
+  do texto já passou pela tela com tempo de ser lido (rolar direto para o
+  fim não conta), em que cláusula a pessoa está, quanto tempo leu e se
+  está preenchendo a resposta ou a assinatura. Nada do que é digitado sai.
+- Na gestão: a pílula verde no topo ("● Joana lendo o contrato · 62%";
+  âmbar = assinando agora), a faixa "Agora" no sino e na página do
+  diário, o selo "lendo" na lista de orçamentos e o cartão
+  "Acompanhamento do cliente" na tela do orçamento (abriu? quantas vezes?
+  leu até o fim? quanto tempo? em que aparelho? e as visitas). Com alguém
+  lendo, a tela pergunta a cada 5 s.
+- "Leu o contrato até o fim" vira linha no diário (e toca no celular).
+- A equipe abrindo o link do cliente para conferir NÃO conta como leitura.
+
+AVISO NO CELULAR (core/push.py, gestao/aparelho.js)
+- No sino (ou no Diário de bordo): "Avisar no meu celular". O aparelho
+  passa a tocar com o sistema FECHADO quando o cliente abre, lê, aprova,
+  pede ajuste, assina; quando um prazo vence; quando entra pedido no site
+  e pagamento. Tocar na notificação abre o orçamento certo.
+- "Também o que a equipe faz" liga o resto (situação mudada por colega
+  etc.). "Testar no celular" manda um aviso na hora. Tocar de novo no
+  botão desliga só naquele aparelho. Cada pessoa liga no próprio aparelho.
+- ANDROID: Chrome, direto no navegador. iPHONE (iOS 16.4+): a Apple só
+  entrega com a gestão na Tela de Início: Safari → Compartilhar →
+  "Adicionar à Tela de Início", abrir o ArtSkala pelo ícone e ligar ali.
+  Janela anônima não recebe aviso.
+- Não precisa configurar nada: a chave da ArtSkala nasce sozinha na
+  primeira vez (Sistema → "Chaves do aviso no celular"). Se quiser fixar,
+  PUSH_VAPID_PRIVADA / PUSH_VAPID_PUBLICA na hospedagem valem no lugar
+  (trocar a chave não quebra: cada aparelho se inscreve de novo sozinho).
+  O conteúdo vai cifrado de ponta a ponta: o Google/Apple entrega, não lê.
+
 QUEM ACESSA (decidido pelo dono em 30/11/2026)
 - Função GESTÃO (superusuário): tudo.
 - Função VENDAS: tela Clientes (ver, cadastrar, editar), enviar a

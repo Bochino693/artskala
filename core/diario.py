@@ -52,7 +52,7 @@ ICONES = {
     "contrato_completo": "shield-check", "pagamento": "cash-coin", "quitado": "cash-coin", "estorno": "arrow-repeat",
     "situacao": "arrow-repeat", "excluido": "trash3", "orcamento_novo": "file-earmark-text",
     "link_venceu": "hourglass-split", "proposta_venceu": "hourglass-split", "proposta_vence": "calendar3",
-    "entrega": "calendar3", "pedido_novo": "bag-check", "pedido_situacao": "bag-check",
+    "entrega": "calendar3", "pedido_novo": "bag-check", "pedido_situacao": "bag-check", "contrato_lido": "book",
 }
 
 
@@ -91,6 +91,11 @@ def avisar(tipo, titulo, *, texto="", orcamento=None, url="", por=None, chave=No
                 texto=_curto(texto, 300), url=(url or "")[:300], orcamento=orcamento, por=por,
                 chave=(chave or None) and chave[:120], criado=quando or timezone.now())
         _mexeu()
+        try:
+            from . import push
+            push.ao_confirmar(aviso)     # o celular de quem pode ver toca (core/push.py)
+        except Exception:  # noqa: BLE001
+            log.exception("Aviso no celular: %s", tipo)
         return aviso
     except IntegrityError:
         return None
@@ -296,6 +301,12 @@ def varrer_prazos(forcar=False):
     liga o sistema hoje não recebe uma enxurrada de coisas antigas)."""
     if not forcar and not cache.add("ak-diario-varredura", 1, INTERVALO_DA_VARREDURA):
         return
+    if cache.add("ak-leituras-faxina", 1, 24 * 3600):
+        try:
+            from .ao_vivo import limpar
+            limpar()                     # visitas de mais de 120 dias saem (uma vez por dia)
+        except Exception:  # noqa: BLE001
+            log.exception("Diário de bordo: faxina das leituras")
     from .documento_assinatura import VALIDADE_DO_LINK
     from .models import DocumentoAssinatura, Orcamento
     agora = timezone.now()
@@ -568,8 +579,15 @@ def pulso(user, desde=None) -> dict:
         recentes = list(qs.filter(id__gt=desde).exclude(por=user).select_related("por").order_by("-id")[:6])
         novos = [para_json(a, visto, user) for a in reversed(recentes)]
     falta = resumo(pendencias(user, secoes=secoes))
+    try:
+        from . import ao_vivo
+        vivo = ao_vivo.agora(user)          # quem está lendo a proposta ou o contrato agora
+    except Exception:  # noqa: BLE001
+        log.exception("Diário de bordo: acompanhamento ao vivo")
+        vivo = []
     return {"ultimo": ultimo, "nao_lidos": nao_lidos(user, secoes, visto), "novos": novos,
-            "pendencias": falta["total"], "urgentes": falta["urgentes"], "criticos": falta["criticos"]}
+            "pendencias": falta["total"], "urgentes": falta["urgentes"], "criticos": falta["criticos"],
+            "ao_vivo": vivo}
 
 
 def ligar_sinais():

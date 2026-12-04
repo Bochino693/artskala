@@ -164,6 +164,8 @@
 
     function notificar(a) {
         if (!("Notification" in window) || Notification.permission !== "granted" || !document.hidden) return;
+        // com o aviso no celular ligado neste aparelho, quem avisa é o push (sem repetir)
+        if (window.Gestao && Gestao.aparelho && Gestao.aparelho.ligado()) return;
         try {
             const marca = $("link[rel=apple-touch-icon]");
             const n = new Notification(a.titulo, { body: a.texto || "", tag: "ak-diario-" + a.id, icon: marca ? marca.href : undefined });
@@ -185,8 +187,106 @@
         else if ($(".diario-grade")) J.atualizar(".diario-grade");
     }
 
+    /* --------------------------------------- o cliente lendo, ao vivo */
+    // d.ao_vivo: quem está com a proposta ou o contrato aberto agora (core/ao_vivo.py)
+    let aoVivo = [], timerAcomp = null, acompEmVoo = false;
+    const esc = t => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    function detalhe(v) {
+        return [v.referencia, `${v.progresso}% lido`, v.trecho, v.tempo, v.aparelho].filter(Boolean).join(" · ");
+    }
+
+    function pintarAoVivo(lista) {
+        aoVivo = Array.isArray(lista) ? lista : [];
+        const n = aoVivo.length;
+        $$("[data-ao-vivo-pilula]").forEach(p => {
+            if (!p.dataset.padrao) p.dataset.padrao = p.getAttribute("href") || "";
+            p.hidden = !n;
+            if (!n) return;
+            const um = n === 1 ? aoVivo[0] : null;
+            const texto = um ? `${um.frase.replace(/ está /, " ")} · ${um.progresso}%` : `${n} clientes agora`;
+            const t = $("[data-ao-vivo-texto]", p);
+            if (t) t.textContent = p.classList.contains("compacta") ? String(n) : texto;
+            p.title = aoVivo.map(v => `${v.frase} (${detalhe(v)})`).join("\n");
+            p.setAttribute("aria-label", "Ao vivo: " + aoVivo.map(v => v.frase).join("; "));
+            p.href = um ? um.url : p.dataset.padrao;
+            p.classList.toggle("preenchendo", aoVivo.some(v => v.estado === "preenchendo"));
+        });
+        $$("[data-ao-vivo-lista]").forEach(caixa => {
+            caixa.hidden = !n;
+            caixa.innerHTML = n ? `<div class="ao-vivo-cabeca"><i class="ponto-vivo" aria-hidden="true"></i>Agora</div>` + aoVivo.map(v => `
+                <a class="ao-vivo-item${v.estado === "preenchendo" ? " preenchendo" : ""}${v.estado === "parado" || v.estado === "oculto" ? " parado" : ""}" href="${esc(v.url)}">
+                    <span class="diario-icone">${icone(v.tipo === "proposta" ? "file-earmark-text" : "pen")}</span>
+                    <span class="ao-vivo-miolo"><strong>${esc(v.frase)}</strong><small>${esc(detalhe(v))}</small>
+                    <span class="acomp-barra"><span style="width:${Number(v.progresso) || 0}%"></span></span></span>
+                </a>`).join("") : "";
+        });
+        // um ponto na linha da lista de orçamentos
+        const porOrc = {};
+        aoVivo.forEach(v => { if (!porOrc[v.orcamento]) porOrc[v.orcamento] = v; });
+        $$("[data-orcamento-linha]").forEach(linha => {
+            const v = porOrc[linha.dataset.orcamentoLinha];
+            linha.classList.toggle("ao-vivo", !!v);
+            let selo = $(".ao-vivo-selo", linha);
+            if (v && !selo) {
+                const onde = $(".linha-titulo, .mobile-card-titulo", linha);
+                if (!onde) return;
+                selo = document.createElement("span");
+                selo.className = "ao-vivo-selo";
+                onde.insertAdjacentElement("afterend", selo);
+            }
+            if (selo && !v) { selo.remove(); return; }
+            if (selo) {
+                const pct = Number(v.progresso) || 0;
+                const verbo = v.estado === "preenchendo" ? (v.tipo === "proposta" ? "respondendo" : "assinando") : pct ? "lendo" : "abriu";
+                selo.innerHTML = `<i class="ponto-vivo" aria-hidden="true"></i>${verbo} ${pct ? pct + "%" : "agora"}`;
+                selo.title = v.frase;
+            }
+        });
+        // a tela do orçamento que está sendo lido se atualiza sozinha
+        const card = $("#acompanhamento[data-acompanhamento]");
+        if (card) {
+            const m = location.pathname.match(/\/orcamentos\/(\d+)\/?$/);
+            const lendoEste = m && aoVivo.some(v => String(v.orcamento) === m[1]);
+            if (lendoEste || card.dataset.vivo === "1") agendarAcomp(lendoEste && card.dataset.vivo !== "1" ? 150 : null);
+        }
+    }
+
+    function agendarAcomp(ms) {
+        clearTimeout(timerAcomp);
+        const card = $("#acompanhamento[data-acompanhamento]");
+        if (!card) return;
+        const vivo = card.dataset.vivo === "1";
+        timerAcomp = setTimeout(atualizarAcomp, ms != null ? ms : (document.hidden ? 60000 : vivo ? 5000 : 20000));
+    }
+
+    async function atualizarAcomp() {
+        const card = $("#acompanhamento[data-acompanhamento]");
+        if (!card || acompEmVoo) return;
+        if (document.hidden) { agendarAcomp(); return; }
+        acompEmVoo = true;
+        try {
+            const r = await fetch(card.dataset.acompanhamento, { credentials: "same-origin", cache: "no-store" });
+            if (r.ok) {
+                const doc = new DOMParser().parseFromString(await r.text(), "text/html");
+                const novo = $("#acompanhamento", doc);
+                const atual = $("#acompanhamento");
+                if (novo && atual) {
+                    const aberto = $("details[open]", atual);
+                    if (aberto) { const d = $("details", novo); if (d) d.open = true; }
+                    atual.replaceWith(novo);
+                }
+            }
+        } catch (e) { /* tenta de novo no próximo */ }
+        finally {
+            acompEmVoo = false;
+            agendarAcomp();
+        }
+    }
+
     function receber(d) {
         conhecido = d.ultimo;
+        pintarAoVivo(d.ao_vivo || []);
         const novos = d.novos || [];
         const recentes = novos.filter(a => a.recente);
         if (novos.length) chacoalhar();
@@ -211,6 +311,7 @@
 
     function intervalo() {
         if (document.hidden) return 60000;
+        if (aoVivo.length) return 5000;          // alguém lendo agora: acompanha de perto
         return Date.now() - ativoEm > 75000 ? 45000 : 15000;
     }
 
@@ -251,7 +352,7 @@
     document.addEventListener("visibilitychange", () => { if (!document.hidden) agendar(250); });
     window.addEventListener("online", () => agendar(250));
     document.addEventListener("janela:salvo", () => agendar(1500));
-    document.addEventListener("janela:pronta", pintarControles);
+    document.addEventListener("janela:pronta", () => { pintarControles(); pintarAoVivo(aoVivo); });
 
     /* ------------------------------------------------- cliques do diário */
     document.addEventListener("click", e => {
@@ -318,6 +419,8 @@
         window.Gestao = Object.assign(window.Gestao || {}, { diario: { tocar, perguntar: () => agendar(0), estado: () => estado } });
         pintarControles();
         agendar(700);
+        const card = $("#acompanhamento[data-acompanhamento]");
+        if (card) agendarAcomp();
     }
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
 })();

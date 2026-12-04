@@ -9,6 +9,12 @@
     <link rel="icon" href="{% static 'images/favicon.ico' %}?v=2" sizes="any">
     <link rel="icon" type="image/png" sizes="32x32" href="{% static 'images/favicon-32.png' %}?v=2">
     <link rel="apple-touch-icon" href="{% static 'images/apple-touch-icon.png' %}?v=2">
+    {# a gestão como app no celular: "Adicionar à Tela de Início" (core/views_push.py) #}
+    <link rel="manifest" href="{% url 'gestao_manifesto' %}">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="ArtSkala">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -19,7 +25,7 @@
     {% include "partials/foto_reserva.html" %}
     <script>try { var h = document.documentElement, t = localStorage.getItem("ak-tema") || "claro"; if (t === "escuro" || (t === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches)) h.setAttribute("data-tema", "escuro"); if (window.matchMedia("(min-width: 861px)").matches && localStorage.getItem("ak-menu") === "recolhido") h.classList.add("menu-recolhido"); } catch (e) { /* sem armazenamento */ }</script>
 </head>
-<body class="art-gestao {% block body_class %}{% endblock %}"{% if pode.diario %} data-diario-pulso="{% url 'gestao_diario_pulso' %}" data-diario-usuario="{{ request.user.pk }}"{% endif %}>
+<body class="art-gestao {% block body_class %}{% endblock %}"{% if pode.diario %} data-diario-pulso="{% url 'gestao_diario_pulso' %}" data-diario-usuario="{{ request.user.pk }}" data-aparelho="{% url 'gestao_diario_aparelho' %}" data-sw="{% url 'gestao_sw' %}" data-app-base="{% url 'gestao_dashboard' %}"{% endif %}>
     <a class="pular" href="#conteudo">Pular para o conteúdo</a>
     <header class="topo-mobile">
         <div class="topo-mobile-linha">
@@ -30,6 +36,7 @@
             </a>
             <div class="topo-mobile-acoes">
                 <button type="button" class="btn-icone" data-abrir-busca aria-label="Busca rápida">{% icone "search" %}</button>
+                {% if pode.diario %}<a class="ao-vivo-pilula compacta" href="{% url 'gestao_diario' %}" data-ao-vivo-pilula hidden><i class="ponto-vivo" aria-hidden="true"></i><span data-ao-vivo-texto></span></a>{% endif %}
                 {% if pode.diario %}<a class="btn-icone sino" href="{% url 'gestao_diario' %}" data-janela="{% url 'gestao_diario' %}" data-janela-titulo="Diário de bordo" data-sino aria-label="Diário de bordo: avisos e o que falta">{% icone "bell" %}<span class="sino-num" data-sino-num hidden></span></a>{% endif %}
                 <button type="button" class="btn-icone" data-janela-local="#folha-tema" data-janela-titulo="Aparência" aria-label="Tema claro ou escuro">{% icone "moon-stars" %}</button>
             </div>
@@ -95,6 +102,7 @@
                     {% if pode.clientes %}<a class="btn btn-secundario" href="{% url 'gestao_clientes' %}?novo=1" data-janela="{% url 'gestao_cliente_novo' %}" data-janela-titulo="Novo cliente">{% icone "person-plus" %}Cliente</a>{% endif %}
                     {% if pode.produtos %}<a class="btn btn-secundario" href="{% url 'gestao_produtos' %}#form-produto">{% icone "box-seam" %}Produto</a>{% endif %}
                     {% if pode.equipe %}<details class="mais-menu"><summary class="btn btn-secundario" aria-label="Mais opções">{% icone "three-dots" %}</summary><div class="mais-lista"><a href="/system/core/promocao/">Promoções</a><a href="/system/core/cupom/">Cupons</a><a href="/system/core/videoprojeto/">Vídeos de projetos</a><a href="/system/">Sistema (cadastros completos)</a></div></details>{% endif %}
+                    {% if pode.diario %}<a class="ao-vivo-pilula" href="{% url 'gestao_diario' %}" data-ao-vivo-pilula hidden><i class="ponto-vivo" aria-hidden="true"></i><span data-ao-vivo-texto></span></a>{% endif %}
                     {% if pode.diario %}<a class="btn btn-secundario btn-so-icone sino" href="{% url 'gestao_diario' %}" data-janela="{% url 'gestao_diario' %}" data-janela-titulo="Diário de bordo" data-sino title="Diário de bordo: avisos e o que falta" aria-label="Diário de bordo: avisos e o que falta">{% icone "bell" %}<span class="sino-num" data-sino-num hidden></span></a>{% endif %}
                     <button type="button" class="btn btn-secundario btn-so-icone" data-janela-local="#folha-tema" data-janela-titulo="Aparência" title="Tema claro ou escuro" aria-label="Tema claro ou escuro">{% icone "moon-stars" %}</button>
                     <a class="btn btn-secundario btn-so-icone" href="{{ loja_url }}" title="Abrir o site" aria-label="Abrir o site">{% icone "box-arrow-up-right" %}</a>

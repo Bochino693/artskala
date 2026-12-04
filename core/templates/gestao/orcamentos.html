@@ -35,6 +35,7 @@
 {% if orcamento %}{% if envio or cartao or pagamento %}
 <div class="acoes-orcamento" style="margin-bottom:20px">
     {% if envio %}{% include "gestao/partes/envio_proposta.html" %}{% endif %}
+    {% if acomp %}{% include "gestao/partes/acompanhamento.html" %}{% endif %}
     {% if cartao %}{% include "gestao/partes/cartao_contrato.html" %}{% endif %}
     {% if pagamento %}{% include "gestao/partes/cartao_pagamento.html" %}{% endif %}
 </div>
@@ -69,7 +70,7 @@
             <thead><tr><th class="col-chevron"></th><th>Orçamento</th><th>Cliente</th><th>Situação</th><th class="num">Total</th><th>Pagamento</th><th class="col-num">Ações</th></tr></thead>
             <tbody>
             {% for item in orcamentos %}
-                <tr data-expansivel>
+                <tr data-expansivel data-orcamento-linha="{{ item.pk }}">
                     <td class="col-chevron"><button type="button" class="chevron" data-linha-alternar aria-expanded="false" aria-label="Ver detalhes"></button></td>
                     <td><a class="linha-titulo" href="{% url 'orcamento_detalhe' item.pk %}" data-pre><strong>{{ item.titulo }}</strong></a><br><code class="codigo-mini">{{ item|codigo }}</code> <span class="texto-fraco linha-meta">· {{ item.get_tipo_display }}</span></td>
                     <td>{% if item.cliente_id and pode.clientes %}<a href="{% url 'gestao_cliente' item.cliente_id %}">{{ item.cliente_nome|default:item.cliente.nome }}</a>{% else %}{{ item.cliente_nome|default:"—" }}{% endif %}</td>
@@ -121,7 +122,7 @@
     </div>
     <div class="mobile-card-list">
         {% for item in orcamentos %}
-        <article class="mobile-card cartao-orc">
+        <article class="mobile-card cartao-orc" data-orcamento-linha="{{ item.pk }}">
             <a href="{% url 'orcamento_detalhe' item.pk %}" class="cartao-orc-corpo">
                 <div class="mobile-card-topo"><div><div class="mobile-card-titulo">{{ item.titulo }}</div><div class="mobile-card-meta">{{ item|codigo }} · {{ item.cliente_nome|default:"Sem cliente" }}</div></div><strong class="num">{{ item.valor_total|brl }}</strong></div>
             </a>

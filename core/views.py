@@ -1367,9 +1367,12 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
             escolhido = Cliente.objects.filter(pk=int(request.GET["cliente"]), ativo=True).first()
             cliente_inicial = dados_para_orcamento(escolhido) if escolhido else None
 
-        envio = cartao = fases = pagamento = None
+        envio = cartao = fases = pagamento = acomp = None
         if orcamento:
             from .equipe import pode
+            if orcamento.token_publico and orcamento.status != "RASCUNHO":
+                from .ao_vivo import acompanhamento
+                acomp = acompanhamento(orcamento)       # o cliente abriu? está lendo agora?
             if pode(request.user, "propostas"):
                 from .proposta import links_de_envio
                 envio = links_de_envio(request, orcamento)
@@ -1389,6 +1392,7 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
             "cartao": cartao,
             "fases": fases,
             "pagamento": pagamento,
+            "acomp": acomp,
             # o item tem de ser o objeto: avisa quando a proposta só tem "mão de obra"
             "so_mao_de_obra": bool(orcamento and itens_json and all(i.eh_mao_de_obra() for i in orcamento.itens.all())),
             "travado": trava_do_orcamento(orcamento),

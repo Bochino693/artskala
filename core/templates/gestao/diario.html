@@ -11,6 +11,8 @@
     {% include "gestao/partes/diario_som.html" %}
 </div>
 
+<div class="ao-vivo-lista" data-ao-vivo-lista hidden></div>
+
 <div class="diario-grade">
     <section class="painel diario-coluna" aria-labelledby="diario-falta-titulo">
         <div class="graf-cabeca"><h2 class="painel-titulo" id="diario-falta-titulo">{% icone "lightbulb" %} O que falta{% if resumo.total %}<span class="diario-conta{% if resumo.criticos %} critico{% elif resumo.urgentes %} atencao{% endif %}">{{ resumo.total }}</span>{% endif %}</h2></div>
