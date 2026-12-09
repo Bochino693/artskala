@@ -98,13 +98,15 @@ def _contratada(dados) -> dict:
 def _contratante(orcamento) -> dict:
     cliente = orcamento.cliente if orcamento.cliente_id else None
     doc = somente_digitos(orcamento.cliente_documento) or (cliente.documento if cliente else "")
-    endereco = _endereco(cliente) if cliente and (cliente.endereco or cliente.cidade) else ""
+    # o endereço mais completo: o do cadastro com rua; senão o do orçamento; senão a cidade do cadastro
+    endereco = (_endereco(cliente) if cliente and cliente.endereco else "") or _endereco(orcamento) \
+        or (_endereco(cliente) if cliente else "")
     return {
         "nome": _limpo(orcamento.cliente_nome or (cliente.nome if cliente else "")),
         "documento": formatar_documento(doc) if documento_valido(doc) else "",
         "telefone": formatar_telefone(orcamento.cliente_telefone or (cliente.telefone if cliente else "")),
         "email": _limpo(orcamento.cliente_email or (cliente.email if cliente else "")),
-        "endereco": endereco or _endereco(orcamento),
+        "endereco": endereco,
         "contato": _limpo(cliente.contato) if cliente else "",
     }
 
@@ -261,6 +263,28 @@ def gerar(orcamento, usuario, *, por=""):
     if not por:
         por = (usuario.get_full_name() or usuario.username) if getattr(usuario, "is_authenticated", False) else "equipe"
     anotar(documento, "gerado", por=por, refeito=bool(anteriores))
+    return documento
+
+
+def reabrir_para_corrigir(orcamento, usuario, motivo=""):
+    """O contrato ASSINADO que precisa de correção (valor, item, dado do cliente).
+
+    Nada se apaga: o assinado vira "substituído" e fica guardado com a
+    assinatura, o IP, o hash e o diário (a /verificar/ continua achando a via,
+    marcada como substituída). O orçamento volta a ser editável; ao salvar,
+    sai um contrato novo para o cliente assinar de novo (links de 24 h).
+    Devolve o documento reaberto."""
+    with transaction.atomic():
+        orcamento = Orcamento.objects.select_for_update().get(pk=orcamento.pk)
+        documento = (DocumentoAssinatura.objects.select_for_update()
+                     .filter(orcamento=orcamento, situacao=DocumentoAssinatura.Situacao.ASSINADO)
+                     .order_by("-id").first())
+        if documento is None:
+            raise ContratoRecusado("Este orçamento não tem contrato assinado.")
+        documento.situacao = DocumentoAssinatura.Situacao.SUBSTITUIDO
+        documento.save(update_fields=["situacao", "atualizado"])
+    por = (usuario.get_full_name() or usuario.username) if getattr(usuario, "is_authenticated", False) else "equipe"
+    anotar(documento, "reaberto", por=por, motivo=" ".join(str(motivo or "").split())[:200])
     return documento
 
 
@@ -516,6 +540,9 @@ def linhas_do_diario(documento) -> list[dict]:
             texto = f"A testemunha {e.get('ordem')} abriu o contrato ({e.get('aparelho') or 'aparelho'})"
         elif tipo == "testemunha_assinou":
             texto = f"Testemunha {e.get('ordem')} assinou: {e.get('nome') or ''}"
+        elif tipo == "reaberto":
+            texto = (f"Reaberto para correção por {e.get('por') or 'equipe'}: esta via assinada foi substituída"
+                     + (f" ({e.get('motivo')})" if e.get("motivo") else ""))
         else:
             continue
         linhas.append({"quando": quando, "tipo": tipo, "texto": texto})

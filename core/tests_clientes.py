@@ -114,6 +114,49 @@ class MigracaoClientesTests(TestCase):
         self.assertEqual(o.cliente.tipo, "PJ")
 
 
+class MigracaoClientesSemClienteTests(TestCase):
+    """A migração 0022: todo orçamento sem cliente ganha cadastro, inclusive o que só tem o nome."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user("autor")
+        self.vincular = importlib.import_module("core.migrations.0022_clientes_dos_orcamentos_sem_cliente").vincular
+
+    def orc(self, **dados):
+        return Orcamento.objects.create(usuario=self.user, titulo="Fachada", **dados)
+
+    def test_so_o_nome_ganha_cadastro_e_e_idempotente(self):
+        real = self.orc(cliente_nome="  Restaurante   Exemplo ", endereco="Rua Dois", numero="20", cidade="Santos", uf="SP")
+        joao1 = self.orc(cliente_nome="João")
+        joao2 = self.orc(cliente_nome="João")
+        com_cpf = self.orc(cliente_nome="Ana", cliente_documento=CPF_A)
+        ja_ligado = self.orc(cliente_nome="Bruno", cliente=Cliente.objects.create(nome="Bruno"))
+        vazio = self.orc()
+        apagado = self.orc(cliente_nome="Excluído", ativo=False)
+
+        criados, ligados = self.vincular(Cliente, Orcamento)
+        self.assertEqual((criados, ligados), (4, 4))
+        for o in (real, joao1, joao2, com_cpf, ja_ligado, vazio, apagado):
+            o.refresh_from_db()
+        self.assertEqual(real.cliente.nome, "Restaurante Exemplo")
+        self.assertEqual((real.cliente.endereco, real.cliente.numero, real.cliente.cidade), ("Rua Dois", "20", "Santos"))
+        self.assertEqual(real.cliente.criado_por, self.user)
+        self.assertNotEqual(joao1.cliente_id, joao2.cliente_id)        # nunca junta só pelo nome
+        self.assertEqual(com_cpf.cliente.documento, CPF_A)
+        self.assertEqual(ja_ligado.cliente.nome, "Bruno")
+        self.assertIsNone(vazio.cliente_id)
+        self.assertIsNone(apagado.cliente_id)
+        self.assertEqual(self.vincular(Cliente, Orcamento), (0, 0))
+
+    def test_acha_o_cadastro_que_ja_existe(self):
+        existente = Cliente.objects.create(nome="Ana", telefone="11900001111")
+        o = self.orc(cliente_nome="Ana Paula", cliente_telefone="(11) 90000-1111", endereco="Rua Três", cidade="São Paulo")
+        self.assertEqual(self.vincular(Cliente, Orcamento), (0, 1))
+        o.refresh_from_db()
+        existente.refresh_from_db()
+        self.assertEqual(o.cliente, existente)
+        self.assertEqual(existente.endereco, "Rua Três")      # completa o endereço que faltava
+
+
 class TelaClientesTests(TestCase):
     def setUp(self):
         self.gestor = get_user_model().objects.create_superuser("gestor", "g@exemplo.test", "senha-forte-123")
@@ -205,6 +248,45 @@ class OrcamentoComClienteTests(TestCase):
         pagina = self.client.get(f"/interno/orcamentos/?novo=1&cliente={c.pk}")
         self.assertContains(pagina, "Cliente Escolhido")
         self.assertContains(self.client.get(f"/interno/clientes/{c.pk}/"), "Letreiro")
+
+    def test_editar_no_orcamento_atualiza_o_cadastro(self):
+        c = Cliente.objects.create(nome="Cliente Antigo", telefone="11900005555", email="antigo@exemplo.test")
+        outro = Cliente.objects.create(nome="Outra Pessoa", documento=CPF_A)
+        # escolhido agora: o que está na tela vale (nome, celular e e-mail novos)
+        self.client.post("/interno/orcamentos/", self.dados(cliente=str(c.pk), cliente_nome="Cliente Novo Nome",
+                                                            cliente_telefone="(11) 90000-6666",
+                                                            cliente_email="novo@exemplo.test"))
+        o = Orcamento.objects.get()
+        c.refresh_from_db()
+        self.assertEqual((c.nome, c.telefone, c.email), ("Cliente Novo Nome", "11900006666", "novo@exemplo.test"))
+        # o cadastro muda por fora; editar o orçamento SEM mexer no celular não volta o número antigo
+        Cliente.objects.filter(pk=c.pk).update(telefone="11900007777")
+        r = self.client.post(f"/interno/orcamentos/{o.pk}/", self.dados(
+            cliente=str(c.pk), cliente_nome="Cliente Novo Nome", cliente_telefone="(11) 90000-6666",
+            cliente_email="trocado@exemplo.test"), follow=True)
+        c.refresh_from_db()
+        self.assertEqual(c.telefone, "11900007777")
+        self.assertEqual(c.email, "trocado@exemplo.test")
+        self.assertContains(r, "Cadastro do cliente atualizado")
+        # o CPF de OUTRO cliente não é tomado
+        self.client.post(f"/interno/orcamentos/{o.pk}/", self.dados(
+            cliente=str(c.pk), cliente_nome="Cliente Novo Nome", cliente_documento=CPF_A))
+        c.refresh_from_db()
+        self.assertEqual(c.documento, "")
+        self.assertEqual(Cliente.objects.get(pk=outro.pk).documento, CPF_A)
+
+    def test_so_o_nome_cria_cliente_e_mostra_o_nome_na_mensagem(self):
+        r = self.client.post("/interno/orcamentos/", self.dados(cliente_nome="Bolos e Vinhos Exemplo"), follow=True)
+        o = Orcamento.objects.get()
+        self.assertEqual(o.cliente.nome, "Bolos e Vinhos Exemplo")
+        self.assertContains(r, "Cliente novo salvo em Clientes: Bolos e Vinhos Exemplo")
+        # na tela do orçamento o nome leva ao cadastro (para editar)
+        self.assertContains(r, f'href="/interno/clientes/{o.cliente_id}/"')
+
+    def test_novo_pela_janela_abre_o_orcamento(self):
+        r = self.client.post("/interno/orcamentos/", self.dados(cliente_nome="Pela Janela"), HTTP_X_JANELA="1")
+        o = Orcamento.objects.get()
+        self.assertEqual(r.json(), {"ok": True, "redirect": f"/interno/orcamentos/{o.pk}/"})
 
     def test_documento_invalido_nao_salva(self):
         r = self.client.post("/interno/orcamentos/", self.dados(cliente_nome="X", cliente_documento="111.111.111-11"))

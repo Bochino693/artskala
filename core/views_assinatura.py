@@ -66,6 +66,7 @@ def contexto_da_folha(documento, *, painel=False, request=None):
     return {
         "documento": documento,
         "doc": conteudo,
+        "resumo_fotos": any(i.get("foto") for i in conteudo.get("itens") or []),
         "painel": painel,
         "cliente_documento": doc_cliente if painel or not doc_cliente else mascarar_documento(doc_cliente),
         "assinatura_img": svc.assinatura_data_url(documento),
@@ -278,7 +279,9 @@ def verificar_documento(request, codigo=""):
         if documento is None:
             t = AssinaturaTestemunha.objects.select_related("documento").filter(codigo_verificacao=codigo).first()
             documento = t.documento if t else None
-        if documento is None or not documento.assinado:
+        substituido = bool(documento and documento.assinado_em
+                           and documento.situacao == DocumentoAssinatura.Situacao.SUBSTITUIDO)
+        if documento is None or not (documento.assinado or substituido):
             ctx["nao_achou"] = True
         else:
             conteudo = documento.conteudo or {}
@@ -292,7 +295,8 @@ def verificar_documento(request, codigo=""):
                 "documento": documento, "titulo": conteudo.get("titulo_curto", "Contrato"),
                 "proposta": (conteudo.get("proposta") or {}).get("codigo", ""),
                 "emitido": conteudo.get("emitido_em_texto", ""), "assinaturas": assinaturas,
-                "situacao": tsv.ROTULOS[tsv.situacao(documento, testemunhas)],
+                "situacao": ("Substituído: reaberto para correção depois desta assinatura; vale o contrato novo"
+                             if substituido else tsv.ROTULOS[tsv.situacao(documento, testemunhas)]),
                 "integro": svc.hash_do_retrato(conteudo) == documento.hash_conteudo,
             })
     return cabecalhos_privados(render(request, "publico/verificar.html", ctx))

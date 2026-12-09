@@ -28,6 +28,19 @@ contrato. Vendas e Produção continuam vendo só o que já viam.
 - MUDOU O ORÇAMENTO APROVADO? Ao salvar, o contrato que espera assinatura é
   refeito sozinho e os links antigos param de valer. ASSINADO, o orçamento
   trava: não edita e não sai de Aprovado.
+- ERRO NUM CONTRATO JÁ ASSINADO? A faixa verde "Contrato assinado" tem o
+  botão "Reabrir para corrigir" (só a Gestão). Ele pede confirmação; o
+  contrato assinado vira "Substituído" (fica no histórico, com a
+  assinatura, e a verificação pública diz que vale o contrato novo), o
+  orçamento destrava, você corrige e salva, e sai um contrato novo para o
+  cliente assinar. Fica no diário e avisa no sino. Outro serviço para o
+  mesmo cliente é orçamento novo, não reabertura.
+- O QUE O CLIENTE VÊ PARA ASSINAR: antes do contrato, o quadro "O que você
+  está contratando" com cada item (quantidade x valor = subtotal, e a foto
+  se o item tiver), Itens, Mão de obra/instalação, Frete/deslocamento,
+  Desconto e o TOTAL, mais pagamento, prazo e local. No contrato, o quadro
+  de valores vira lista no celular (com "8 x R$ 185,50" embaixo de cada
+  item) e tabela no papel/PDF.
 - DATAS: ano digitado com 2 dígitos ("10/12/26" virava 0026 e a proposta
   nascia vencida) agora vira 2026 na hora; os que já estavam no banco foram
   consertados na atualização (migração 0018).
@@ -48,12 +61,23 @@ contrato. Vendas e Produção continuam vendo só o que já viam.
   "+ Orçamento para este cliente".
 
 NO ORÇAMENTO
-- O quadro "Cliente" tem a busca do cadastro: escolha o cliente e os dados
-  dele vêm para o orçamento (o endereço só onde estiver em branco).
-- Cliente novo: é só preencher nome, CPF/CNPJ, celular e e-mail no
-  orçamento. Ao salvar, o cliente entra sozinho em Clientes. Se o mesmo
-  CPF/CNPJ (ou telefone, ou e-mail) já existir, o orçamento é ligado ao
-  cliente que já existe, sem duplicar.
+- Não há caixa de busca separada: comece a digitar o nome, o CPF/CNPJ, o
+  celular ou o e-mail no próprio campo do cliente e os clientes salvos
+  aparecem embaixo dele ("Mesmo CPF/CNPJ", "Mesmo celular" e "Mesmo e-mail"
+  vêm primeiro). Setas + Enter ou um toque em "Usar" escolhe; Esc fecha.
+- Escolhido, o quadro mostra o cartão do cliente com "Ver cadastro" (abre
+  em outra aba) e "Trocar cliente". Os dados dele vêm para o orçamento (o
+  endereço inteiro, se o orçamento ainda não tem rua).
+- Mudou algo do cliente escolhido (ex.: celular novo)? A linha embaixo
+  avisa "o que você mudou aqui atualiza o cadastro ao salvar", e atualiza.
+  Um CPF/CNPJ que é de outro cliente nunca é copiado.
+- Cliente novo: preencha os campos (basta o nome) e a linha avisa "Cliente
+  novo: entra em Clientes ao salvar o orçamento". Ao salvar, a mensagem diz
+  "Cliente novo salvo em Clientes: <nome>". Se o mesmo CPF/CNPJ (ou
+  telefone, ou e-mail) já existir, o orçamento é ligado ao cliente que já
+  existe, sem duplicar. Só o nome nunca junta dois clientes.
+- Orçamento novo feito pela janela abre direto na tela dele, ao salvar.
+- No topo do orçamento o nome do cliente é um link para o cadastro.
 - Os dados do cliente dentro do orçamento continuam: são o retrato do que
   foi proposto naquele dia (o cadastro pode mudar depois).
 
@@ -67,9 +91,20 @@ OS ORÇAMENTOS QUE JÁ EXISTIAM (migração 0014, roda sozinha no deploy)
   migração não adivinha). Orçamentos excluídos ficam de fora.
 - Rodar de novo não duplica nada.
 
+OS QUE FICARAM SEM CLIENTE (migração 0022, roda sozinha no deploy)
+- Todo orçamento ativo que ainda está sem cliente ganha um: se o CPF/CNPJ,
+  o telefone ou o e-mail já são de um cliente, liga nele (e completa o que
+  faltar no cadastro, como o endereço); se não, cria o cliente com o que o
+  orçamento tem (só o nome já basta, e dois "João" sem documento viram
+  dois clientes, nunca um).
+- O orçamento de teste também ganha cliente: exclua esse cliente em
+  Clientes, se quiser.
+- Rodar de novo não duplica nada.
+
 CAMPOS ESTILO APP (todas as telas da gestão)
-- Máscara no próprio campo: CPF/CNPJ, celular, CEP, dinheiro (como
-  maquininha), porcentagem; o teclado do celular abre certo (números,
+- Máscara no próprio campo: CPF/CNPJ, celular, CEP, dinheiro (do jeito
+  que se fala: 1500 vira R$ 1.500,00; centavos depois da vírgula),
+  porcentagem; o teclado do celular abre certo (números,
   telefone, e-mail).
 - Ao salvar com algo errado, o campo fica vermelho, a tela vai até ele e o
   motivo aparece num aviso no canto (sem o balão do navegador).

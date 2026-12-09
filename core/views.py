@@ -1281,8 +1281,8 @@ def trava_do_orcamento(orcamento):
         return ""
     from .models import DocumentoAssinatura
     if DocumentoAssinatura.objects.filter(orcamento=orcamento, situacao="assinado").exists():
-        return ("Contrato assinado: este orçamento não muda mais. Para outro serviço ou valor, "
-                "crie um orçamento novo.")
+        return ("Contrato assinado: este orçamento não muda mais. Para corrigir um erro, a Gestão pode "
+                "reabrir (o cliente assina o contrato novo); para outro serviço, crie um orçamento novo.")
     return ""
 
 
@@ -1432,6 +1432,8 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
                 travado = trava_do_orcamento(orcamento)
                 if travado:
                     raise ValidationError([travado])
+                from .clientes import dados_do_cliente_no_orcamento
+                antes_cliente = dados_do_cliente_no_orcamento(orcamento) if orcamento.pk else None
                 # Não silencie erros nem apague itens antes de validar a proposta.
                 dados = request.POST.copy()
                 for field in ("mao_de_obra", "frete", "custo_extra", "forma_pagamento", "prazo_execucao",
@@ -1479,7 +1481,8 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
                         item.foto_propria = True
                     item.save()
                 from .clientes import ligar_orcamento
-                _cliente, situacao_cliente = ligar_orcamento(orcamento, request.user, cliente_escolhido)
+                _cliente, situacao_cliente = ligar_orcamento(orcamento, request.user, cliente_escolhido,
+                                                             antes=antes_cliente)
             # Aprovado e ainda não assinado: o contrato anda junto com o orçamento
             # (refeito com os dados novos; os links velhos param de valer).
             from . import documento_assinatura as contratos
@@ -1495,7 +1498,10 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
                 return JsonResponse({"ok": False, "erro": "Não foi salvo: " + "; ".join(exc.messages)}, status=400)
             messages.error(request, "Não foi salvo: " + "; ".join(exc.messages))
             return redirect(request.path + ("?novo=1" if not pk else ""))
-        texto = "Orçamento salvo com sucesso!" + (" Cliente novo cadastrado em Clientes." if situacao_cliente == "criado" else "")
+        texto = "Orçamento salvo com sucesso!" + {
+            "criado": f" Cliente novo salvo em Clientes: {_cliente.nome}." if _cliente else "",
+            "atualizado": " Cadastro do cliente atualizado.",
+        }.get(situacao_cliente, "")
         if contrato_mudou == "refeito":
             texto += " Contrato refeito com os dados novos: os links anteriores deixaram de valer — mande o link de novo."
         elif contrato_mudou == "gerado":
@@ -1503,12 +1509,16 @@ class OrcamentoView(SuperuserGestaoRequiredMixin, View):
         if request.headers.get("X-Janela") == "1":
             aviso_extra = (" Este telefone/e-mail é de mais de um cliente: escolha o cliente certo no orçamento."
                            if situacao_cliente == "ambiguo" else "")
+            if not pk:
+                # orçamento novo: abre a tela dele (enviar a proposta é o próximo passo)
+                messages.success(request, texto + aviso_extra)
+                return JsonResponse({"ok": True, "redirect": reverse("orcamento_detalhe", args=[orcamento.pk])})
             return JsonResponse({"ok": True, "msg": texto + aviso_extra,
                                  "atualizar": "#lista-orcamentos, #filtros-orcamentos, .ak-pipeline",
                                  "ir": reverse("orcamento_detalhe", args=[orcamento.pk])})
         messages.success(request, texto)
         if situacao_cliente == "ambiguo":
-            messages.info(request, "Este telefone/e-mail é de mais de um cliente: escolha o cliente certo em “Buscar cliente cadastrado” e salve de novo.")
+            messages.info(request, "Este telefone/e-mail é de mais de um cliente: escolha o cliente certo no campo do cliente e salve de novo.")
         return redirect("orcamento_detalhe", pk=orcamento.pk)
 
     def put(self, request, pk):

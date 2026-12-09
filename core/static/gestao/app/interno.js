@@ -3,7 +3,7 @@
 /* ArtSkala · Gestão — campos com máscara, dinheiro em R$, atalhos e busca rápida.
  *
  * Campos (detectados pelo nome ou por data-campo="..."):
- *   dinheiro   preço, custo, valor...      como maquininha: 1 -> 0,01 · 10 -> 0,10 · 15000 -> 150,00
+ *   dinheiro   preço, custo, valor...      do jeito que se fala: 1500 -> 1.500,00 · 1500,5 -> 1.500,50
  *   pct        desconto, percentual        "12,5"           (sufixo %)
  *   medida     largura/altura em metros    "1,20"           (sufixo m)
  *   inteiro    estoque, quantidade         só números, com botões − e +
@@ -33,8 +33,8 @@
             t = t.lastIndexOf(",") > t.lastIndexOf(".") ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
         } else if (t.includes(",")) {
             t = t.replace(/\./g, "").replace(",", ".");
-        } else if ((t.match(/\./g) || []).length > 1) {
-            t = t.replace(/\./g, "");
+        } else if ((t.match(/\./g) || []).length > 1 || /^\d{1,3}\.\d{3}$/.test(t)) {
+            t = t.replace(/\./g, "");      // "1.500" e "1.500.000" (milhar, como aparece na tela)
         }
         const n = parseFloat(t) || 0;
         return negativo ? -n : n;
@@ -91,6 +91,13 @@
         try { input.setSelectionRange(i, i); } catch (erro) { /* tipo sem seleção */ }
     }
 
+    // O que foi colado num campo de dinheiro: "R$ 1.234,56", "1.500" (milhar) ou "1234.56".
+    function numeroColado(texto) {
+        const t = String(texto || "").replace(/[^\d,.\-]/g, "");
+        if (/^\d{1,3}(\.\d{3})+$/.test(t)) return Number(t.replace(/\./g, ""));
+        return Math.abs(lerNumero(t));
+    }
+
     function campoDecimal(input, tipo) {
         const casas = Number(input.dataset.casas || (tipo === "pct" ? 2 : 2));
         const maximo = input.max !== "" && input.max != null ? lerNumero(input.max) : (tipo === "pct" ? 100 : null);
@@ -122,41 +129,58 @@
         };
 
         if (tipo === "dinheiro") {
-            // Dinheiro como maquininha: os números entram pela direita (centavos).
-            const centavos = () => String(input.value).replace(/\D/g, "").replace(/^0+/, "").slice(0, 13);
-            const mostrar = digitos => {
-                const n = (parseInt(digitos || "0", 10) || 0) / 100;
-                input.value = formatarNumero(maximo != null ? Math.min(n, maximo) : n, 2);
-                try { input.setSelectionRange(input.value.length, input.value.length); } catch (erro) { /* */ }
-            };
+            // Dinheiro do jeito que se fala: "1500" é R$ 1.500,00 e "1500,5" é
+            // R$ 1.500,50. (Era "maquininha", com os números entrando pelos
+            // centavos: quem digitava 1500 gravava R$ 15,00 sem perceber.)
+            // O ponto do teclado é milhar e é ignorado (o milhar entra sozinho);
+            // o ponto do teclado numérico e o do celular viram vírgula.
             input.addEventListener("keydown", e => {
                 if (e.ctrlKey || e.metaKey || e.altKey) return;
-                if (/^\d$/.test(e.key)) {
+                if (e.code === "NumpadDecimal" || e.key === "Decimal") {
                     e.preventDefault();
-                    const tudo = input.selectionStart === 0 && input.selectionEnd === input.value.length && input.value !== "";
-                    mostrar((tudo ? "" : centavos()) + e.key);
-                    input.dispatchEvent(new Event("input", { bubbles: true }));
-                } else if (e.key === "Backspace" || e.key === "Delete") {
+                    virgula();
+                } else if (e.key === ".") {
                     e.preventDefault();
-                    const tudo = input.selectionStart === 0 && input.selectionEnd === input.value.length;
-                    mostrar(tudo ? "" : centavos().slice(0, -1));
-                    input.dispatchEvent(new Event("input", { bubbles: true }));
-                } else if (e.key.length === 1) {
-                    e.preventDefault();          // letras, vírgula e ponto: o valor já tem vírgula
+                } else if (e.key === ",") {
+                    e.preventDefault();
+                    virgula();
                 }
             });
-            // colar "R$ 1.234,56" / "1234.5" ou digitar no celular (sem keydown confiável)
+            let anterior = input.value;
+            input.addEventListener("beforeinput", () => { anterior = input.value; });
             input.addEventListener("input", e => {
-                if (!e.isTrusted) return;
+                if (!e.isTrusted) return;          // valor posto pelo sistema já vem formatado
+                // o primeiro número digitado sobre "0,00" começa do zero (sem depender de selecionar)
+                if (/^\d$/.test(e.data || "") && /^0(,0*)?$/.test(anterior.trim()) && input.value.replace(/\D/g, "").length > 1) {
+                    input.value = e.data;
+                    try { input.setSelectionRange(1, 1); } catch (erro) { /* */ }
+                }
                 const colou = /^insertFrom(Paste|Drop)/.test(e.inputType || "");
-                if (colou) mostrar(String(Math.round(Math.abs(lerNumero(input.value)) * 100)));
-                else if (!/^[\d.]*,\d{2}$/.test(input.value) || /^delete/.test(e.inputType || "")) mostrar(centavos());
+                if (colou) { input.value = formatarNumero(numeroColado(input.value), casas); return; }
+                if (e.data === "." && !input.value.slice(0, input.selectionStart - 1).includes(",")) {
+                    // celular (sem keydown confiável): o ponto digitado é a vírgula dos centavos
+                    const pos = input.selectionStart;
+                    input.value = input.value.slice(0, pos - 1) + "," + input.value.slice(pos);
+                    try { input.setSelectionRange(pos, pos); } catch (erro) { /* */ }
+                }
+                manterCursor(input, formatarDigitando(input.value, casas));
             });
-            input.addEventListener("focus", () => setTimeout(() => { try { input.setSelectionRange(input.value.length, input.value.length); } catch (erro) { /* */ } }, 0));
+            input.addEventListener("focus", () => {
+                // seleciona o "0,00" para o primeiro número substituir; se já digitaram, não mexe
+                if (lerNumero(input.value) === 0) setTimeout(() => { if (document.activeElement === input && lerNumero(input.value) === 0) input.select(); }, 0);
+            });
             input.addEventListener("blur", () => { finalizar(); input.dispatchEvent(new Event("change", { bubbles: true })); });
             input.value = inicial === "" && input.dataset.vazio === "sim" ? "" : formatarNumero(lerNumero(inicial), casas);
             input._finalizar = finalizar;
             return;
+
+            function virgula() {
+                if (input.value.slice(0, input.selectionStart).includes(",") ||
+                    input.value.slice(input.selectionEnd).includes(",")) return;
+                input.setRangeText(input.value.slice(0, input.selectionStart) === "" ? "0," : ",",
+                                   input.selectionStart, input.selectionEnd, "end");
+                input.dispatchEvent(new Event("input", { bubbles: true }));
+            }
         }
 
         input.addEventListener("keydown", e => {
@@ -171,7 +195,10 @@
             }
         });
         input.addEventListener("input", () => manterCursor(input, formatarDigitando(input.value, casas)));
-        input.addEventListener("focus", () => { if (lerNumero(input.value) === 0) setTimeout(() => input.select(), 0); });
+        input.addEventListener("focus", () => {
+                // seleciona o "0,00" para o primeiro número substituir; se já digitaram, não mexe
+                if (lerNumero(input.value) === 0) setTimeout(() => { if (document.activeElement === input && lerNumero(input.value) === 0) input.select(); }, 0);
+            });
         input.addEventListener("blur", () => { finalizar(); input.dispatchEvent(new Event("change", { bubbles: true })); });
 
         input.value = inicial === "" && input.dataset.vazio === "sim" ? "" : formatarNumero(lerNumero(inicial), casas);
@@ -633,7 +660,9 @@
             if (form.dataset.semAviso !== undefined || form.dataset.vigiado) return;
             form.dataset.vigiado = "1";
             form.addEventListener("input", e => { if (e.isTrusted) form.dataset.alterado = "1"; });
-            form.addEventListener("submit", () => {
+            form.addEventListener("submit", e => {
+                // a confirmação ("Tem certeza?") segurou o envio: nada de "Salvando…" se a pessoa cancelar
+                if (e.defaultPrevented) return;
                 $$("input", form).forEach(i => i._finalizar && i._finalizar());
                 delete form.dataset.alterado;
                 form.dataset.enviando = "1";
@@ -1815,15 +1844,20 @@
 })();
 ;
 /* ---- cliente-escolha.js ---- */
-/* ArtSkala · Gestão — escolher o cliente cadastrado na tela do orçamento.
+/* ArtSkala · Gestão — o cliente na tela do orçamento.
  *
- * Busca enquanto digita (nome, CPF/CNPJ, telefone ou e-mail), setas + Enter
- * escolhem, e o cadastro preenche os dados do cliente e o endereço vazio do
- * orçamento. "Trocar" volta para a busca. Sem escolher ninguém, o servidor
- * acha ou cria o cliente pelos dados digitados (core/clientes.py).
+ * Os próprios campos do cliente (nome, CPF/CNPJ, celular, e-mail) procuram
+ * nos clientes salvos enquanto se digita: a lista aparece embaixo do campo,
+ * setas + Enter escolhem, e o cadastro preenche os dados do cliente e o
+ * endereço do orçamento. "Trocar cliente" volta para a procura. Sem escolher
+ * ninguém, o servidor acha (CPF/CNPJ, celular ou e-mail) ou cria o cliente
+ * ao salvar (core/clientes.py) — a faixa embaixo dos campos avisa qual vai ser.
+ * Com o cliente escolhido, o que for mudado nestes campos atualiza o cadastro.
  */
 (function () {
     "use strict";
+    const ENDERECO = ["cep", "endereco", "numero", "complemento", "bairro", "cidade", "uf"];
+
     function iniciar(raiz) {
     const caixa = (raiz || document).querySelector("[data-cliente-escolha]");
     if (!caixa || caixa.dataset.iniciado) return;
@@ -1831,64 +1865,126 @@
     const form = caixa.closest("form");
     const $ = sel => caixa.querySelector(sel);
     const campoId = $("[data-cliente-id]");
-    const busca = $("[data-cliente-busca]");
     const lista = $("[data-cliente-resultados]");
     const escolhido = $("[data-cliente-escolhido]");
-    const caixaBusca = $("[data-cliente-busca-caixa]");
+    const situacao = $("[data-cliente-situacao]");
+    const campos = Array.from(caixa.querySelectorAll("[data-cliente-procura]"));
     const urlCliente = caixa.dataset.urlCliente || "";
-    let itens = [], atual = 0, relogio = null, controle = null;
+    let itens = [], atual = 0, relogio = null, controle = null, ativo = null, cliente = null, mexeu = false;
 
-    function definir(nome, valor, sobrescrever) {
+    const digitos = v => String(v || "").replace(/\D/g, "");
+    const valor = nome => ((form.elements[nome] || {}).value || "").trim();
+
+    function definir(nome, v, sobrescrever) {
         const campo = form.elements[nome];
-        if (!campo || valor == null || valor === "") return;
+        if (!campo || v == null || v === "") return;
         if (!sobrescrever && campo.value.trim()) return;
-        campo.value = valor;
+        campo.value = v;          // o cadastro já vem formatado (CPF, celular, CEP)
         campo.dispatchEvent(new Event("input", { bubbles: true }));
+        campo.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    function iniciais(nome) {
+        return (nome || "?").split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join("").toUpperCase();
     }
 
     function mostrarEscolhido(c) {
+        cliente = c;
         $("[data-cliente-nome]").textContent = c.nome;
-        $("[data-cliente-resumo]").textContent = [c.tipo, c.resumo].filter(Boolean).join(" · ");
-        $("[data-cliente-iniciais]").textContent = (c.nome || "?").split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join("").toUpperCase();
+        $("[data-cliente-resumo]").textContent = [c.tipo, c.resumo].filter(Boolean).join(" · ") || "Cliente salvo";
+        $("[data-cliente-iniciais]").textContent = iniciais(c.nome);
         const abrir = $("[data-cliente-abrir]");
         if (urlCliente && c.id) { abrir.href = urlCliente + c.id + "/"; abrir.hidden = false; } else { abrir.hidden = true; }
         escolhido.hidden = false;
-        caixaBusca.hidden = true;
         fechar();
+        pintarSituacao();
     }
 
     function escolher(c, preencher) {
         campoId.value = c.id;
+        mexeu = false;
         if (preencher) {
             definir("cliente_nome", c.nome, true);
             definir("cliente_documento", c.documento, true);
             definir("cliente_telefone", c.telefone, true);
             definir("cliente_email", c.email, true);
-            // endereço do cadastro só onde o orçamento ainda está em branco
-            ["cep", "endereco", "numero", "complemento", "bairro", "cidade", "uf"].forEach(k => definir(k, c[k], false));
+            // endereço: o do cadastro entra inteiro quando o orçamento ainda não tem rua
+            // (cidade e UF já vêm "São Paulo/SP" no orçamento novo)
+            const semRua = !valor("endereco");
+            if (semRua && (c.endereco || c.cidade)) ENDERECO.forEach(k => { if (c[k]) definir(k, c[k], true); });
+            else ENDERECO.forEach(k => definir(k, c[k], false));
             form.dataset.alterado = "1";
             if (window.Gestao) Gestao.aviso("Cliente escolhido: " + c.nome, "ok", 2600);
         }
         mostrarEscolhido(c);
     }
 
-    function fechar() { lista.hidden = true; busca.setAttribute("aria-expanded", "false"); }
+    function fechar() {
+        lista.hidden = true;
+        campos.forEach(c => c.setAttribute("aria-expanded", "false"));
+    }
+
+    function pintarSituacao() {
+        let html = "";
+        if (campoId.value && cliente) {
+            if (mexeu) html = `<strong>Cadastro de ${esc(cliente.nome)}:</strong> o que você mudou aqui atualiza o cadastro ao salvar.`;
+        } else if (campos.some(c => c.value.trim())) {
+            const nome = valor("cliente_nome");
+            html = nome
+                ? `<strong>Cliente novo:</strong> ${esc(nome)} entra em Clientes ao salvar o orçamento.`
+                : "Escreva o nome do cliente: ele entra em Clientes ao salvar o orçamento.";
+        }
+        situacao.innerHTML = html;
+        situacao.hidden = !html;
+        situacao.classList.toggle("novo", !campoId.value);
+    }
+
+    function esc(t) {
+        return String(t).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+    }
+
+    // o mesmo CPF/CNPJ, celular ou e-mail já salvo vem primeiro na lista
+    function mesmo(c) {
+        const doc = digitos(valor("cliente_documento")), tel = digitos(valor("cliente_telefone"));
+        const mail = valor("cliente_email").toLowerCase();
+        if (doc.length >= 11 && digitos(c.documento) === doc) return "Mesmo CPF/CNPJ";
+        if (tel.length >= 10 && digitos(c.telefone).endsWith(tel.slice(-10))) return "Mesmo celular";
+        if (mail.includes("@") && (c.email || "").toLowerCase() === mail) return "Mesmo e-mail";
+        return "";
+    }
 
     function desenhar() {
         lista.textContent = "";
-        if (!busca.value.trim() && !itens.length) { fechar(); return; }
+        if (!ativo || campoId.value) { fechar(); return; }
+        const casa = ativo.closest(".campo");
+        if (casa && lista.parentNode !== casa) casa.appendChild(lista);
+        itens = itens.map(c => Object.assign(c, { _mesmo: mesmo(c) }))
+            .sort((a, b) => (b._mesmo ? 1 : 0) - (a._mesmo ? 1 : 0));
+        if (!itens.length) { fechar(); return; }
+        const cab = document.createElement("li");
+        cab.className = "cabeca";
+        cab.textContent = itens.length === 1 ? "Já está salvo:" : "Clientes salvos:";
+        lista.appendChild(cab);
         itens.forEach((c, i) => {
             const li = document.createElement("li");
             const b = document.createElement("button");
             b.type = "button";
+            b.setAttribute("role", "option");
             b.className = i === atual ? "ativo" : "";
+            const av = document.createElement("span");
+            av.className = "avatar-inicial cliente";
+            av.textContent = iniciais(c.nome);
+            const texto = document.createElement("span");
             const forte = document.createElement("strong");
             forte.textContent = c.nome;
             const sub = document.createElement("small");
-            sub.textContent = [c.tipo, c.resumo].filter(Boolean).join(" · ");
-            const texto = document.createElement("span");
+            sub.textContent = [c._mesmo, c.tipo, c.resumo].filter(Boolean).join(" · ");
             texto.append(forte, sub);
-            b.append(texto);
+            const usar = document.createElement("span");
+            usar.className = "usar";
+            usar.textContent = "Usar";
+            b.append(av, texto, usar);
+            b.addEventListener("mousedown", e => e.preventDefault());     // não tira o foco do campo
             b.addEventListener("click", () => escolher(c, true));
             li.appendChild(b);
             lista.appendChild(li);
@@ -1897,51 +1993,71 @@
         const novo = document.createElement("button");
         novo.type = "button";
         novo.className = "novo";
-        novo.textContent = itens.length ? "Nenhum destes: é um cliente novo (preencha abaixo)" : "Nenhum cliente encontrado: preencha os dados abaixo para cadastrar";
-        novo.addEventListener("click", () => {
-            fechar();
-            definir("cliente_nome", busca.value.trim(), false);
-            const nome = form.elements.cliente_nome;
-            if (nome) nome.focus();
-        });
+        const nome = valor("cliente_nome");
+        novo.textContent = nome ? `Nenhum destes: “${nome}” é cliente novo` : "Nenhum destes: é um cliente novo";
+        novo.addEventListener("mousedown", e => e.preventDefault());
+        novo.addEventListener("click", () => { fechar(); pintarSituacao(); });
         li.appendChild(novo);
         lista.appendChild(li);
         lista.hidden = false;
-        busca.setAttribute("aria-expanded", "true");
+        ativo.setAttribute("aria-expanded", "true");
     }
 
-    function buscar() {
+    function termo(campo) {
+        const v = campo.value.trim();
+        const tipo = campo.dataset.clienteProcura;
+        if (tipo === "documento" || tipo === "telefone") { const d = digitos(v); return d.length >= 3 ? d : ""; }
+        return v.length >= 2 ? v : "";
+    }
+
+    function buscar(campo) {
         clearTimeout(relogio);
+        const t = termo(campo);
+        if (!t) { itens = []; fechar(); return; }
         relogio = setTimeout(() => {
             if (controle) controle.abort();
             controle = new AbortController();
-            fetch(caixa.dataset.urlBusca + "?q=" + encodeURIComponent(busca.value.trim()), { signal: controle.signal, headers: { Accept: "application/json" }, credentials: "same-origin" })
+            fetch(caixa.dataset.urlBusca + "?q=" + encodeURIComponent(t), { signal: controle.signal, headers: { Accept: "application/json" }, credentials: "same-origin" })
                 .then(r => (r.ok ? r.json() : Promise.reject(r.status)))
-                .then(d => { itens = d.clientes || []; atual = 0; desenhar(); })
-                .catch(erro => { if (erro && erro.name === "AbortError") return; itens = []; desenhar(); });
-        }, 180);
+                .then(d => { if (ativo !== campo || campoId.value) return; itens = d.clientes || []; atual = 0; desenhar(); })
+                .catch(erro => { if (erro && erro.name === "AbortError") return; itens = []; fechar(); });
+        }, 200);
     }
 
-    busca.addEventListener("input", buscar);
-    busca.addEventListener("focus", () => { if (busca.value.trim()) buscar(); });
-    busca.addEventListener("keydown", e => {
-        if (e.key === "ArrowDown") { e.preventDefault(); atual = Math.min(itens.length - 1, atual + 1); desenhar(); }
-        else if (e.key === "ArrowUp") { e.preventDefault(); atual = Math.max(0, atual - 1); desenhar(); }
-        else if (e.key === "Enter") { e.preventDefault(); if (itens[atual]) escolher(itens[atual], true); }
-        else if (e.key === "Escape") fechar();
+    campos.forEach(campo => {
+        campo.setAttribute("aria-expanded", "false");
+        campo.addEventListener("input", e => {
+            if (campoId.value) { if (e.isTrusted) { mexeu = true; pintarSituacao(); } return; }
+            ativo = campo;
+            if (e.isTrusted) buscar(campo);
+            pintarSituacao();
+        });
+        campo.addEventListener("focus", () => { if (!campoId.value && termo(campo)) { ativo = campo; buscar(campo); } });
+        campo.addEventListener("keydown", e => {
+            if (lista.hidden || ativo !== campo) return;
+            if (e.key === "ArrowDown") { e.preventDefault(); atual = Math.min(itens.length - 1, atual + 1); desenhar(); }
+            else if (e.key === "ArrowUp") { e.preventDefault(); atual = Math.max(0, atual - 1); desenhar(); }
+            else if (e.key === "Enter") { e.preventDefault(); if (itens[atual]) escolher(itens[atual], true); }
+            else if (e.key === "Escape") { e.preventDefault(); fechar(); }
+            else if (e.key === "Tab") fechar();
+        });
     });
     document.addEventListener("click", e => { if (!caixa.contains(e.target)) fechar(); });
     $("[data-cliente-trocar]").addEventListener("click", () => {
         campoId.value = "";
+        cliente = null;
+        mexeu = false;
         escolhido.hidden = true;
-        caixaBusca.hidden = false;
-        busca.value = "";
+        ["cliente_nome", "cliente_documento", "cliente_telefone", "cliente_email"].forEach(n => { if (form.elements[n]) form.elements[n].value = ""; });
         form.dataset.alterado = "1";
-        busca.focus();
+        pintarSituacao();
+        const nome = form.elements.cliente_nome;
+        if (nome) nome.focus();
     });
 
     const inicial = JSON.parse((caixa.querySelector("#cliente-inicial") || {}).textContent || "null");
     if (inicial && inicial.id) escolher(inicial, !form.elements.cliente_nome.value.trim());
+    else pintarSituacao();
     }
     window.AkClienteEscolha = { iniciar };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => iniciar(document)); else iniciar(document);

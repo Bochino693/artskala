@@ -13,26 +13,21 @@
 
     <div class="painel" style="margin-bottom:20px;" data-cliente-escolha data-url-busca="{% url 'gestao_clientes_buscar' %}"{% if pode.clientes %} data-url-cliente="{% url 'gestao_clientes' %}"{% endif %}>
         <h2 class="painel-titulo" style="margin-bottom:4px;">Cliente</h2>
-        <div class="subtitulo-pagina" style="margin:0 0 10px;">Escolha um cliente cadastrado ou preencha os dados abaixo: ao salvar, o cliente novo entra sozinho em Clientes (o mesmo CPF/CNPJ, telefone ou e-mail não duplica).</div>
+        <div class="subtitulo-pagina" style="margin:0 0 10px;">Comece a digitar o nome, o CPF/CNPJ, o celular ou o e-mail: os clientes já salvos aparecem para escolher. Cliente novo entra sozinho em Clientes ao salvar (o mesmo CPF/CNPJ, celular ou e-mail não duplica).</div>
         <input type="hidden" name="cliente" value="{{ cliente_inicial.id|default:'' }}" data-cliente-id>
         {{ cliente_inicial|json_script:"cliente-inicial" }}
-        <div class="cliente-escolha">
-            <div class="cliente-escolhido" data-cliente-escolhido hidden>
-                <span class="pessoa"><span class="avatar-inicial cliente" data-cliente-iniciais>?</span><span><strong data-cliente-nome></strong><small data-cliente-resumo></small></span></span>
-                <span class="acoes-linha"><a class="btn btn-secundario btn-mini" data-cliente-abrir hidden>Abrir cadastro</a><button type="button" class="btn btn-secundario btn-mini" data-cliente-trocar>Trocar</button></span>
-            </div>
-            <div class="campo" data-cliente-busca-caixa style="margin-bottom:0">
-                <label for="busca-cliente">Buscar cliente cadastrado</label>
-                <input type="search" id="busca-cliente" autocomplete="off" enterkeyhint="search" placeholder="Nome, CPF/CNPJ, telefone ou e-mail" data-cliente-busca aria-controls="resultados-cliente" aria-expanded="false">
-            </div>
-            <ul class="cliente-resultados" id="resultados-cliente" data-cliente-resultados hidden></ul>
+        <div class="cliente-escolhido" data-cliente-escolhido hidden>
+            <span class="pessoa"><span class="avatar-inicial cliente" data-cliente-iniciais>?</span><span><strong data-cliente-nome></strong><small data-cliente-resumo></small></span></span>
+            <span class="acoes-linha"><a class="btn btn-secundario btn-mini" data-cliente-abrir target="_blank" rel="noopener" hidden>{% icone "box-arrow-up-right" %}Ver cadastro</a><button type="button" class="btn btn-secundario btn-mini" data-cliente-trocar>Trocar cliente</button></span>
         </div>
-        <div class="linha-campos">
-            <div class="campo"><label for="cliente_nome">Nome do cliente</label><input type="text" id="cliente_nome" name="cliente_nome" maxlength="150" autocapitalize="words" value="{{ orcamento.cliente_nome|default:'' }}" placeholder="Nome ou razão social"></div>
-            <div class="campo"><label for="cliente_documento">CPF ou CNPJ</label><input type="text" id="cliente_documento" name="cliente_documento" maxlength="18" value="{{ orcamento.cliente_documento|default:'' }}" placeholder="000.000.000-00"></div>
-            <div class="campo"><label for="cliente_telefone">Celular / WhatsApp</label><input type="tel" id="cliente_telefone" name="cliente_telefone" maxlength="16" value="{{ orcamento.cliente_telefone|default:'' }}" placeholder="(11) 99999-9999"></div>
-            <div class="campo"><label for="cliente_email">E-mail</label><input type="email" id="cliente_email" name="cliente_email" maxlength="254" value="{{ orcamento.cliente_email|default:'' }}" placeholder="nome@empresa.com.br"></div>
+        <div class="linha-campos cliente-campos">
+            <div class="campo"><label for="cliente_nome">Nome do cliente</label><input type="text" id="cliente_nome" name="cliente_nome" maxlength="150" autocapitalize="words" autocomplete="off" value="{{ orcamento.cliente_nome|default:'' }}" placeholder="Digite: procura nos clientes salvos" data-cliente-procura="nome" aria-controls="resultados-cliente"></div>
+            <div class="campo"><label for="cliente_documento">CPF ou CNPJ</label><input type="text" id="cliente_documento" name="cliente_documento" maxlength="18" autocomplete="off" value="{{ orcamento.cliente_documento|default:'' }}" placeholder="000.000.000-00" data-cliente-procura="documento" aria-controls="resultados-cliente"></div>
+            <div class="campo"><label for="cliente_telefone">Celular / WhatsApp</label><input type="tel" id="cliente_telefone" name="cliente_telefone" maxlength="16" autocomplete="off" value="{{ orcamento.cliente_telefone|default:'' }}" placeholder="(11) 99999-9999" data-cliente-procura="telefone" aria-controls="resultados-cliente"></div>
+            <div class="campo"><label for="cliente_email">E-mail</label><input type="email" id="cliente_email" name="cliente_email" maxlength="254" autocomplete="off" value="{{ orcamento.cliente_email|default:'' }}" placeholder="nome@empresa.com.br" data-cliente-procura="email" aria-controls="resultados-cliente"></div>
         </div>
+        <ul class="cliente-resultados" id="resultados-cliente" data-cliente-resultados role="listbox" aria-label="Clientes salvos" hidden></ul>
+        <p class="cliente-situacao" data-cliente-situacao aria-live="polite" hidden></p>
     </div>
 
     <div class="painel" style="margin-bottom:20px;">

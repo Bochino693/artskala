@@ -75,6 +75,25 @@ class GerarContratoView(SuperuserGestaoRequiredMixin, View):
         return redirect(reverse("orcamento_detalhe", args=[pk]) + "#contrato")
 
 
+class ReabrirContratoView(SuperuserGestaoRequiredMixin, View):
+    """Contrato assinado com erro: reabre para corrigir (só a Gestão). O
+    assinado fica no histórico como substituído; ao salvar o orçamento, sai
+    o contrato novo para o cliente assinar de novo."""
+    secao_gestao = "excluir"
+
+    def post(self, request, pk):
+        orcamento = get_object_or_404(Orcamento, pk=pk, ativo=True)
+        try:
+            svc.reabrir_para_corrigir(orcamento, request.user, request.POST.get("motivo", ""))
+        except svc.ContratoRecusado as erro:
+            messages.error(request, str(erro))
+        else:
+            messages.success(request, "Orçamento reaberto para correção. O contrato assinado ficou no histórico "
+                                      "como substituído. Corrija e salve: sai um contrato novo para o cliente "
+                                      "assinar.")
+        return redirect(reverse("orcamento_detalhe", args=[pk]) + "#form-orcamento")
+
+
 class LinkAssinaturaView(SuperuserGestaoRequiredMixin, View):
     """Um link novo de 24 horas, com o QR e a mensagem do WhatsApp (JSON)."""
     secao_gestao = "assinaturas"

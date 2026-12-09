@@ -52,7 +52,7 @@ ICONES = {
     "contrato_completo": "shield-check", "pagamento": "cash-coin", "quitado": "cash-coin", "estorno": "arrow-repeat",
     "situacao": "arrow-repeat", "excluido": "trash3", "orcamento_novo": "file-earmark-text",
     "link_venceu": "hourglass-split", "proposta_venceu": "hourglass-split", "proposta_vence": "calendar3",
-    "entrega": "calendar3", "pedido_novo": "bag-check", "pedido_situacao": "bag-check", "contrato_lido": "book",
+    "entrega": "calendar3", "pedido_novo": "bag-check", "pedido_situacao": "bag-check", "contrato_lido": "book", "contrato_reaberto": "pencil-square",
 }
 
 
@@ -159,6 +159,12 @@ def do_contrato(documento, tipo, dados):
         avisar("assinou", f"{dados.get('nome') or quem} assinou o contrato",
                texto=f"{_ref(o)} · {formatar_brl(o.valor_total())}. {proximo}", orcamento=o, url=url,
                origem="cliente", nivel="sucesso", secao="assinaturas", chave=f"assinou:{documento.pk}")
+    elif tipo == "reaberto":
+        avisar("contrato_reaberto", "Contrato assinado reaberto para correção",
+               texto=f"{_ref(o)} · por {dados.get('por') or 'equipe'}"
+                     + (f": {dados.get('motivo')}" if dados.get("motivo") else "")
+                     + ". Corrija o orçamento e mande o contrato novo para assinar.",
+               orcamento=o, url=reverse("orcamento_detalhe", args=[o.pk]), nivel="alerta", secao="assinaturas")
     elif tipo == "link_testemunha":
         avisar("link_testemunha", f"Link enviado à testemunha {dados.get('ordem')}",
                texto=f"{_ref(o)} · {dados.get('nome') or ''}", orcamento=o, url=url, secao="assinaturas")

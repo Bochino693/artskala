@@ -88,6 +88,18 @@
 .cliente-resultados button:hover, .cliente-resultados button.ativo { background: var(--ak-c-vermelho-claro, #fff0f2); }
 .cliente-resultados small { display: block; color: var(--ak-c-fraco, #667389); font-size: 12px; }
 .cliente-resultados .novo { color: var(--ak-c-vermelho-texto, #b21f35); font-weight: 700; }
+/* a procura mora nos próprios campos do cliente: a lista abre embaixo do campo */
+.cliente-campos .campo { position: relative; }
+.cliente-campos .cliente-resultados { min-width: min(360px, 86vw); }
+.cliente-resultados .cabeca { padding: 4px 10px 6px; color: var(--ak-c-fraco, #667389); font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.cliente-resultados button > span:nth-child(2) { flex: 1; min-width: 0; }
+.cliente-resultados .avatar-inicial { flex: 0 0 auto; }
+.cliente-resultados .usar { flex: 0 0 auto; padding: 3px 10px; border-radius: 999px; background: var(--ak-c-vermelho-claro, #fff0f2); color: var(--ak-c-vermelho-texto, #b21f35); font-size: 12px; font-weight: 700; }
+.cliente-escolhido { margin-bottom: 12px; }
+.cliente-situacao { display: flex; gap: 6px; align-items: baseline; margin: 2px 0 0; padding: 8px 12px; border-radius: 10px; font-size: 13px;
+    background: var(--ak-c-azul-claro, #eef4ff); color: var(--ak-c-texto, #34405a); }
+.cliente-situacao.novo { background: #ecfbf2; color: #18603a; }
+.cliente-situacao[hidden] { display: none; }
 
 /* ------------------------------------------- cartões de ação (envio) */
 .cartao-acao { border: 1px solid var(--linha); border-radius: 14px; background: var(--ak-c-sup, #fff); padding: 14px 16px; box-shadow: var(--sombra); }
@@ -331,3 +343,11 @@ button.chip:hover, button.chip[aria-pressed="true"] { border-style: solid; borde
 #tabela-itens .campo-origem { min-width: 116px; }
 #tabela-itens td:nth-child(2) { min-width: 330px; }
 .item-dica-mao { max-width: 440px; }
+html[data-tema="escuro"] .cliente-situacao { background: #1b2638; color: #c9d3e4; }
+html[data-tema="escuro"] .cliente-situacao.novo { background: #12301f; color: #9fe0b8; }
+.link-cliente { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; color: var(--ak-c-vermelho-texto, #b21f35); text-decoration: none; }
+.link-cliente:hover { text-decoration: underline; }
+.link-cliente .ic { width: 15px; height: 15px; }
+.aviso-travado { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.aviso-travado > span { flex: 1 1 260px; }
+.aviso-travado .form-reabrir { margin: 0; }

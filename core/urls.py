@@ -47,7 +47,7 @@ from .views_pagamento import EstornarPagamentoView, PagamentoView, SituacaoView
 from .views_diario import DiarioLidoView, DiarioPulsoView, DiarioView
 from .views_assinatura import assinar_como_testemunha, assinar_contrato, contrato_assinado, verificar_documento
 from .views_contrato import (AssinaturaRepresentanteView, AssinaturasView, ContratoViaView, DadosContratoView,
-                             DossieView, GerarContratoView, LinkAssinaturaView, LinkTestemunhaView,
+                             DossieView, GerarContratoView, LinkAssinaturaView, ReabrirContratoView, LinkTestemunhaView,
                              TestemunhaJanelaView)
 from .views_gestao import (
     BuscaRapidaView,
@@ -153,6 +153,7 @@ ROTAS_INTERNAS = [
     ("orcamentos/novo/editor/", OrcamentoEditorView.as_view(), "orcamento_editor_novo"),
     ("orcamentos/<int:pk>/editor/", OrcamentoEditorView.as_view(), "orcamento_editor"),
     ("orcamentos/<int:pk>/contrato/", GerarContratoView.as_view(), "contrato_gerar"),
+    ("orcamentos/<int:pk>/reabrir/", ReabrirContratoView.as_view(), "contrato_reabrir"),
     # Situação e pagamento em janela (core/views_pagamento.py)
     # Diário de bordo: o sino, o que falta e as movimentações (core/views_diario.py)
     ("diario/", DiarioView.as_view(), "gestao_diario"),

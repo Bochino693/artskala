@@ -327,3 +327,101 @@ class TelasTests(BaseContrato):
         self.assertTrue(d["qr"].startswith("<svg"))
         self.assertTrue(d["whatsapp"].startswith("https://wa.me/5511900007777?text="))
         self.assertTrue(re.match(r"^http://testserver/contrato/assinar/[0-9A-Za-z.]+/$", d["link"]))
+
+
+class DocumentoCompletoTests(BaseContrato):
+    """A tela de assinatura mostra o serviço inteiro: itens, instalação, frete, desconto e total."""
+
+    def test_resumo_do_servico_na_assinatura(self):
+        ItemOrcamento.objects.create(orcamento=self.o, descricao="Totem em ACM", quantidade=2,
+                                     valor_unitario=Decimal("1500.00"))
+        self.o.mao_de_obra = Decimal("400.00")
+        self.o.frete = Decimal("120.00")
+        self.o.desconto_percentual = Decimal("5")
+        self.o.save()
+        doc = self.gerar()
+        url = self.link(doc)
+        self.client.logout()
+        pagina = self.client.get(url).content.decode()
+        resumo = pagina.split('id="resumo-servico"', 1)[1].split("</section>", 1)[0]
+        for texto in ("O que você está contratando", "Letra caixa em ACM com LED", "Totem em ACM",
+                      "2<span class=\"so-celular\"> × R$ 1.500,00", "R$ 3.000,00",          # 2 × 1.500 = 3.000
+                      "Itens", "R$ 6.850,00", "Mão de obra / instalação", "R$ 400,00",
+                      "Frete / deslocamento", "R$ 120,00", "Subtotal", "R$ 7.370,00",
+                      "Desconto (5%)", "R$ 368,50", "Total", "R$ 7.001,50", "Pix", "20 dias úteis",
+                      "Av. Fictícia, 500"):
+            self.assertIn(texto, resumo)
+        # o quadro do contrato traz "2 × R$ 1.500,00" na linha (é o que aparece no celular)
+        self.assertIn('<small class="ct-conta">2 × R$ 1.500,00</small>', pagina)
+        self.assertIn("o total de <strong>R$ 7.001,50</strong>", pagina)
+
+    def test_endereco_do_contratante_com_rua(self):
+        # cadastro só com a cidade: o contrato usa o endereço do orçamento, com a rua
+        self.cliente.endereco = ""
+        self.cliente.numero = ""
+        self.cliente.save()
+        doc = self.gerar()
+        self.assertIn("Av. Fictícia, 500", doc.conteudo["contratante"]["endereco"])
+        self.assertIn("com endereço em Av. Fictícia", doc.conteudo["preambulo"])
+
+
+class ReabrirParaCorrigirTests(BaseContrato):
+    """Contrato assinado com erro: a Gestão reabre, corrige e o cliente assina o contrato novo."""
+
+    def assinar(self, doc):
+        url = self.link(doc)
+        self.client.logout()
+        r = self.client.post(url, {"nome": "Maria Exemplo Souza", "documento": CPF, "concordo": "1",
+                                   "assinatura": traco_png()}, HTTP_ACCEPT="application/json")
+        self.assertTrue(r.json()["ok"], r.content)
+        self.client.force_login(self.gestor)
+        doc.refresh_from_db()
+        return doc
+
+    def test_reabre_corrige_e_sai_contrato_novo(self):
+        doc = self.assinar(self.gerar())
+        pagina = self.client.get(f"/interno/orcamentos/{self.o.pk}/")
+        self.assertContains(pagina, "Reabrir para corrigir")
+        # travado: salvar não muda
+        dados = {"titulo": "Letreiro iluminado", "tipo": "MISTO", "desconto_percentual": "0", "forma_pagamento": "PIX",
+                 "cliente_nome": "Maria Exemplo Souza", "cliente_documento": CPF,
+                 "item_produto[]": [""], "item_projeto[]": [""], "item_descricao[]": ["Letra caixa em ACM com LED"],
+                 "item_data[]": [""], "item_quantidade[]": ["1"], "item_valor[]": ["4.200,00"], "item_custo[]": ["0"]}
+        self.client.post(f"/interno/orcamentos/{self.o.pk}/", dados)
+        self.assertEqual(self.o.itens.get().valor_unitario, Decimal("3850.00"))
+
+        r = self.client.post(f"/interno/orcamentos/{self.o.pk}/reabrir/", {"motivo": "valor errado"})
+        self.assertEqual(r.status_code, 302)
+        doc.refresh_from_db()
+        self.assertEqual(doc.situacao, "substituido")
+        self.assertTrue(doc.assinatura_png)                       # a assinatura continua guardada
+        self.assertEqual(doc.diario[-1]["tipo"], "reaberto")
+        from .models import Aviso
+        self.assertTrue(Aviso.objects.filter(tipo="contrato_reaberto", orcamento=self.o).exists())
+
+        # agora salva, e sai um contrato novo aguardando assinatura com o valor certo
+        self.client.post(f"/interno/orcamentos/{self.o.pk}/", dados)
+        self.assertEqual(self.o.itens.get().valor_unitario, Decimal("4200.00"))
+        novo = DocumentoAssinatura.objects.get(orcamento=self.o, situacao="aguardando")
+        self.assertEqual(novo.conteudo["valores"]["total"], "R$ 4.200,00")
+
+        # a via antiga continua verificável, marcada como substituída
+        self.client.logout()
+        v = self.client.get(f"/verificar/{doc.codigo_verificacao}/")
+        self.assertContains(v, "Substituído")
+
+    def test_so_a_gestao_reabre(self):
+        doc = self.assinar(self.gerar())
+        from .equipe import pode
+        vendedor = get_user_model().objects.create_user("vendedor", password="senha-forte-123")
+        if pode(vendedor, "excluir"):
+            self.skipTest("perfil padrão já pode excluir")
+        self.client.force_login(vendedor)
+        self.client.post(f"/interno/orcamentos/{self.o.pk}/reabrir/")
+        doc.refresh_from_db()
+        self.assertEqual(doc.situacao, "assinado")
+
+    def test_sem_contrato_assinado_nao_reabre(self):
+        self.gerar()
+        r = self.client.post(f"/interno/orcamentos/{self.o.pk}/reabrir/", follow=True)
+        self.assertContains(r, "não tem contrato assinado")

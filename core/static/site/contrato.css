@@ -48,18 +48,36 @@
 .ct-verificar { display: flex; gap: 12px; align-items: center; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd3e0; }
 .ct-verificar-qr svg { display: block; width: 84px; height: 84px; }
 .ct-rodape { display: flex; justify-content: space-between; gap: 10px; margin-top: 16px; padding-top: 8px; border-top: 1px solid #e3e7ef; color: #98a2b3; font-size: 10.5px; flex-wrap: wrap; }
+.ct-conta { display: none; color: #667389; font-size: 12.5px; font-weight: 500; }
 @media (max-width: 640px) {
     .contrato { padding: 18px 14px; font-size: 14px; border-radius: 12px; }
     .ct-partes, .ct-assinaturas, .ct-auditoria dl { grid-template-columns: 1fr; }
+    /* no celular o quadro vira lista: foto, nome, "2 × R$ 1.500,00" e o total do item;
+       embaixo, a soma até o valor total (as colunas da tabela não cabem) */
+    .ct-quadro, .ct-quadro tbody, .ct-quadro tfoot { display: block; }
+    .ct-quadro { border: 1px solid #e3e7ef; border-radius: 10px; overflow: hidden; }
     .ct-quadro thead { display: none; }
-    .ct-quadro tbody td:nth-child(3) { display: none; }
+    .ct-quadro tr { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-bottom: 1px solid #e3e7ef; }
+    .ct-quadro tfoot tr:last-child { border-bottom: 0; }
+    .ct-quadro th, .ct-quadro td { border: 0; padding: 0; }
+    .ct-quadro tbody td:nth-child(1), .ct-quadro tbody td:nth-child(3) { display: none; }
+    .ct-quadro tbody td:nth-child(2) { flex: 1; min-width: 0; }
+    .ct-quadro tbody td:nth-child(4) { font-weight: 700; }
+    .ct-quadro tfoot th { text-align: left; }
+    .ct-conta { display: block; }
 }
 @media print {
     @page { size: A4; margin: 15mm 15mm 16mm; }
     .contrato { border: 0; box-shadow: none; padding: 0; border-radius: 0; font-size: 10pt; line-height: 1.45; }
     .ct-partes, .ct-assinaturas { grid-template-columns: 1fr 1fr !important; }
+    .ct-quadro { display: table !important; border: 0 !important; }
     .ct-quadro thead { display: table-header-group !important; }
-    .ct-quadro tbody td:nth-child(3) { display: table-cell !important; }
+    .ct-quadro tbody { display: table-row-group !important; }
+    .ct-quadro tfoot { display: table-footer-group !important; }
+    .ct-quadro tr { display: table-row !important; }
+    .ct-quadro th, .ct-quadro td { display: table-cell !important; padding: 7px 8px !important; border: 1px solid #e3e7ef !important; }
+    .ct-quadro tfoot th { text-align: right !important; }
+    .ct-conta { display: none !important; }
     .ct-quadro tr, .ct-parte, .ct-clausula p { break-inside: avoid; }
     .ct-secao-titulo { break-after: avoid; }
 }

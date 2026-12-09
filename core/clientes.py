@@ -60,9 +60,29 @@ def achar(documento="", telefone="", email=""):
     return achar_com_ambiguidade(documento, telefone, email)[0]
 
 
+CAMPOS_CLIENTE = ("cliente_nome", "cliente_documento", "cliente_telefone", "cliente_email")
+
+
+def dados_do_cliente_no_orcamento(orcamento):
+    """Os dados do cliente como estão no orçamento (para saber o que a equipe mudou)."""
+    return {campo: getattr(orcamento, campo) or "" for campo in CAMPOS_CLIENTE}
+
+
+def _copiar_endereco(cliente, orcamento, mudou):
+    # O endereço do orçamento entra no cadastro que ainda não tem rua (a cidade
+    # sozinha não conta: o orçamento novo já nasce com "São Paulo/SP").
+    vazio = not (cliente.endereco or cliente.cidade) and (orcamento.endereco or orcamento.cidade)
+    if vazio or (not cliente.endereco and orcamento.endereco):
+        for campo in CAMPOS_ENDERECO:
+            setattr(cliente, campo, getattr(orcamento, campo) or "")
+        mudou += [c for c in CAMPOS_ENDERECO if c not in mudou]
+
+
 def completar_com_orcamento(cliente, orcamento):
     """Preenche o que está em branco no cadastro com o que veio no orçamento."""
     doc, tel, mail = chaves(orcamento.cliente_documento, orcamento.cliente_telefone, orcamento.cliente_email)
+    if doc and Cliente.objects.filter(ativo=True, documento=doc).exclude(pk=cliente.pk).exists():
+        doc = ""                     # o CPF/CNPJ é de OUTRO cliente: não toma
     mudou = []
     for campo, valor in (("documento", doc), ("telefone", tel), ("email", mail)):
         if valor and not getattr(cliente, campo):
@@ -71,29 +91,69 @@ def completar_com_orcamento(cliente, orcamento):
     if doc and len(doc) == 14 and cliente.tipo != "PJ" and "documento" in mudou:
         cliente.tipo = "PJ"
         mudou.append("tipo")
-    if not (cliente.endereco or cliente.cidade) and (orcamento.endereco or orcamento.cidade):
-        for campo in CAMPOS_ENDERECO:
-            setattr(cliente, campo, getattr(orcamento, campo) or "")
-        mudou += list(CAMPOS_ENDERECO)
+    nome = " ".join((orcamento.cliente_nome or "").split())[:150]
+    if nome and cliente.nome == "Cliente sem nome":
+        cliente.nome = nome
+        mudou.append("nome")
+    _copiar_endereco(cliente, orcamento, mudou)
     if mudou:
         cliente.save(update_fields=mudou + ["modificado"])
     return mudou
 
 
-def ligar_orcamento(orcamento, usuario=None, cliente_escolhido=None):
+def atualizar_cadastro(cliente, orcamento, campos=CAMPOS_CLIENTE):
+    """A equipe mudou os dados do cliente na tela do orçamento: o cadastro
+    acompanha. Vale o que foi digitado em `campos` (nome, CPF/CNPJ, celular,
+    e-mail); o CPF/CNPJ só entra se não for de OUTRO cliente. Campo apagado no
+    orçamento não apaga o cadastro. Depois completa o que estiver em branco."""
+    doc, tel, mail = chaves(orcamento.cliente_documento, orcamento.cliente_telefone, orcamento.cliente_email)
+    mudou = []
+    nome = " ".join((orcamento.cliente_nome or "").split())[:150]
+    if "cliente_nome" in campos and len(nome) >= 2 and nome != cliente.nome:
+        cliente.nome = nome
+        mudou.append("nome")
+    if ("cliente_documento" in campos and doc and doc != cliente.documento
+            and not Cliente.objects.filter(ativo=True, documento=doc).exclude(pk=cliente.pk).exists()):
+        cliente.documento = doc
+        cliente.tipo = "PJ" if len(doc) == 14 else "PF"
+        mudou += ["documento", "tipo"]
+    if "cliente_telefone" in campos and tel and tel != cliente.telefone:
+        cliente.telefone = tel
+        mudou.append("telefone")
+    if "cliente_email" in campos and mail and mail != cliente.email:
+        cliente.email = mail
+        mudou.append("email")
+    if mudou:
+        cliente.save(update_fields=mudou + ["modificado"])
+    return mudou + completar_com_orcamento(cliente, orcamento)
+
+
+def ligar_orcamento(orcamento, usuario=None, cliente_escolhido=None, antes=None):
     """Liga o orçamento a um cliente: o escolhido na tela, o já ligado, o
     achado pelos dados ou um novo (quando o orçamento tem nome ou contato).
-    Devolve (cliente | None, situação): "criado", "ligado" ou "ambiguo" (o
-    telefone/e-mail é de mais de um cliente: não adivinha, a equipe escolhe)."""
+
+    `antes`: os dados do cliente no orçamento antes de salvar (None no
+    orçamento novo). Com o cliente escolhido ou já ligado, o que a equipe
+    mudou nesses campos atualiza o cadastro.
+
+    Devolve (cliente | None, situação): "criado", "atualizado", "ligado" ou
+    "ambiguo" (o telefone/e-mail é de mais de um cliente: não adivinha, a
+    equipe escolhe)."""
+    anterior = orcamento.cliente_id
     cliente = cliente_escolhido or orcamento.cliente
+    if cliente is not None and not cliente.ativo:
+        cliente = None
     if cliente is None:
         cliente, ambiguo = achar_com_ambiguidade(orcamento.cliente_documento, orcamento.cliente_telefone,
                                                  orcamento.cliente_email)
         if ambiguo:
             return None, "ambiguo"
+        achado = True
+    else:
+        achado = False
     if cliente is None:
         doc, tel, mail = chaves(orcamento.cliente_documento, orcamento.cliente_telefone, orcamento.cliente_email)
-        nome = (orcamento.cliente_nome or "").strip()
+        nome = " ".join((orcamento.cliente_nome or "").split())
         if not (nome or doc or tel or mail):
             return None, ""
         cliente = Cliente.objects.create(
@@ -103,9 +163,17 @@ def ligar_orcamento(orcamento, usuario=None, cliente_escolhido=None):
             **{campo: (getattr(orcamento, campo) or "") for campo in CAMPOS_ENDERECO},
         )
         situacao = "criado"
-    else:
+    elif achado:
         completar_com_orcamento(cliente, orcamento)
         situacao = "ligado"
+    else:
+        if antes is None or anterior != cliente.pk:
+            campos = CAMPOS_CLIENTE           # escolhido agora: o que está na tela é o que vale
+        else:
+            atual = dados_do_cliente_no_orcamento(orcamento)
+            campos = tuple(c for c in CAMPOS_CLIENTE if (antes.get(c) or "") != atual[c])
+        mudou = atualizar_cadastro(cliente, orcamento, campos)
+        situacao = "atualizado" if mudou else "ligado"
     if orcamento.cliente_id != cliente.pk:
         orcamento.cliente = cliente
         orcamento.save(update_fields=["cliente", "modificado"])
