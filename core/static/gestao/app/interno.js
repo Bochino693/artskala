@@ -3,7 +3,7 @@
 /* ArtSkala · Gestão — campos com máscara, dinheiro em R$, atalhos e busca rápida.
  *
  * Campos (detectados pelo nome ou por data-campo="..."):
- *   dinheiro   preço, custo, valor...      como maquininha: 1 -> 0,01 · 10 -> 0,10 · 15000 -> 150,00
+ *   dinheiro   preço, custo, valor...      do jeito que se fala: 1500 -> 1.500,00 · 1500,5 -> 1.500,50
  *   pct        desconto, percentual        "12,5"           (sufixo %)
  *   medida     largura/altura em metros    "1,20"           (sufixo m)
  *   inteiro    estoque, quantidade         só números, com botões − e +
@@ -33,8 +33,8 @@
             t = t.lastIndexOf(",") > t.lastIndexOf(".") ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
         } else if (t.includes(",")) {
             t = t.replace(/\./g, "").replace(",", ".");
-        } else if ((t.match(/\./g) || []).length > 1) {
-            t = t.replace(/\./g, "");
+        } else if ((t.match(/\./g) || []).length > 1 || /^\d{1,3}\.\d{3}$/.test(t)) {
+            t = t.replace(/\./g, "");      // "1.500" e "1.500.000" (milhar, como aparece na tela)
         }
         const n = parseFloat(t) || 0;
         return negativo ? -n : n;
@@ -91,6 +91,13 @@
         try { input.setSelectionRange(i, i); } catch (erro) { /* tipo sem seleção */ }
     }
 
+    // O que foi colado num campo de dinheiro: "R$ 1.234,56", "1.500" (milhar) ou "1234.56".
+    function numeroColado(texto) {
+        const t = String(texto || "").replace(/[^\d,.\-]/g, "");
+        if (/^\d{1,3}(\.\d{3})+$/.test(t)) return Number(t.replace(/\./g, ""));
+        return Math.abs(lerNumero(t));
+    }
+
     function campoDecimal(input, tipo) {
         const casas = Number(input.dataset.casas || (tipo === "pct" ? 2 : 2));
         const maximo = input.max !== "" && input.max != null ? lerNumero(input.max) : (tipo === "pct" ? 100 : null);
@@ -122,41 +129,58 @@
         };
 
         if (tipo === "dinheiro") {
-            // Dinheiro como maquininha: os números entram pela direita (centavos).
-            const centavos = () => String(input.value).replace(/\D/g, "").replace(/^0+/, "").slice(0, 13);
-            const mostrar = digitos => {
-                const n = (parseInt(digitos || "0", 10) || 0) / 100;
-                input.value = formatarNumero(maximo != null ? Math.min(n, maximo) : n, 2);
-                try { input.setSelectionRange(input.value.length, input.value.length); } catch (erro) { /* */ }
-            };
+            // Dinheiro do jeito que se fala: "1500" é R$ 1.500,00 e "1500,5" é
+            // R$ 1.500,50. (Era "maquininha", com os números entrando pelos
+            // centavos: quem digitava 1500 gravava R$ 15,00 sem perceber.)
+            // O ponto do teclado é milhar e é ignorado (o milhar entra sozinho);
+            // o ponto do teclado numérico e o do celular viram vírgula.
             input.addEventListener("keydown", e => {
                 if (e.ctrlKey || e.metaKey || e.altKey) return;
-                if (/^\d$/.test(e.key)) {
+                if (e.code === "NumpadDecimal" || e.key === "Decimal") {
                     e.preventDefault();
-                    const tudo = input.selectionStart === 0 && input.selectionEnd === input.value.length && input.value !== "";
-                    mostrar((tudo ? "" : centavos()) + e.key);
-                    input.dispatchEvent(new Event("input", { bubbles: true }));
-                } else if (e.key === "Backspace" || e.key === "Delete") {
+                    virgula();
+                } else if (e.key === ".") {
                     e.preventDefault();
-                    const tudo = input.selectionStart === 0 && input.selectionEnd === input.value.length;
-                    mostrar(tudo ? "" : centavos().slice(0, -1));
-                    input.dispatchEvent(new Event("input", { bubbles: true }));
-                } else if (e.key.length === 1) {
-                    e.preventDefault();          // letras, vírgula e ponto: o valor já tem vírgula
+                } else if (e.key === ",") {
+                    e.preventDefault();
+                    virgula();
                 }
             });
-            // colar "R$ 1.234,56" / "1234.5" ou digitar no celular (sem keydown confiável)
+            let anterior = input.value;
+            input.addEventListener("beforeinput", () => { anterior = input.value; });
             input.addEventListener("input", e => {
-                if (!e.isTrusted) return;
+                if (!e.isTrusted) return;          // valor posto pelo sistema já vem formatado
+                // o primeiro número digitado sobre "0,00" começa do zero (sem depender de selecionar)
+                if (/^\d$/.test(e.data || "") && /^0(,0*)?$/.test(anterior.trim()) && input.value.replace(/\D/g, "").length > 1) {
+                    input.value = e.data;
+                    try { input.setSelectionRange(1, 1); } catch (erro) { /* */ }
+                }
                 const colou = /^insertFrom(Paste|Drop)/.test(e.inputType || "");
-                if (colou) mostrar(String(Math.round(Math.abs(lerNumero(input.value)) * 100)));
-                else if (!/^[\d.]*,\d{2}$/.test(input.value) || /^delete/.test(e.inputType || "")) mostrar(centavos());
+                if (colou) { input.value = formatarNumero(numeroColado(input.value), casas); return; }
+                if (e.data === "." && !input.value.slice(0, input.selectionStart - 1).includes(",")) {
+                    // celular (sem keydown confiável): o ponto digitado é a vírgula dos centavos
+                    const pos = input.selectionStart;
+                    input.value = input.value.slice(0, pos - 1) + "," + input.value.slice(pos);
+                    try { input.setSelectionRange(pos, pos); } catch (erro) { /* */ }
+                }
+                manterCursor(input, formatarDigitando(input.value, casas));
             });
-            input.addEventListener("focus", () => setTimeout(() => { try { input.setSelectionRange(input.value.length, input.value.length); } catch (erro) { /* */ } }, 0));
+            input.addEventListener("focus", () => {
+                // seleciona o "0,00" para o primeiro número substituir; se já digitaram, não mexe
+                if (lerNumero(input.value) === 0) setTimeout(() => { if (document.activeElement === input && lerNumero(input.value) === 0) input.select(); }, 0);
+            });
             input.addEventListener("blur", () => { finalizar(); input.dispatchEvent(new Event("change", { bubbles: true })); });
             input.value = inicial === "" && input.dataset.vazio === "sim" ? "" : formatarNumero(lerNumero(inicial), casas);
             input._finalizar = finalizar;
             return;
+
+            function virgula() {
+                if (input.value.slice(0, input.selectionStart).includes(",") ||
+                    input.value.slice(input.selectionEnd).includes(",")) return;
+                input.setRangeText(input.value.slice(0, input.selectionStart) === "" ? "0," : ",",
+                                   input.selectionStart, input.selectionEnd, "end");
+                input.dispatchEvent(new Event("input", { bubbles: true }));
+            }
         }
 
         input.addEventListener("keydown", e => {
@@ -171,7 +195,10 @@
             }
         });
         input.addEventListener("input", () => manterCursor(input, formatarDigitando(input.value, casas)));
-        input.addEventListener("focus", () => { if (lerNumero(input.value) === 0) setTimeout(() => input.select(), 0); });
+        input.addEventListener("focus", () => {
+                // seleciona o "0,00" para o primeiro número substituir; se já digitaram, não mexe
+                if (lerNumero(input.value) === 0) setTimeout(() => { if (document.activeElement === input && lerNumero(input.value) === 0) input.select(); }, 0);
+            });
         input.addEventListener("blur", () => { finalizar(); input.dispatchEvent(new Event("change", { bubbles: true })); });
 
         input.value = inicial === "" && input.dataset.vazio === "sim" ? "" : formatarNumero(lerNumero(inicial), casas);
@@ -633,7 +660,9 @@
             if (form.dataset.semAviso !== undefined || form.dataset.vigiado) return;
             form.dataset.vigiado = "1";
             form.addEventListener("input", e => { if (e.isTrusted) form.dataset.alterado = "1"; });
-            form.addEventListener("submit", () => {
+            form.addEventListener("submit", e => {
+                // a confirmação ("Tem certeza?") segurou o envio: nada de "Salvando…" se a pessoa cancelar
+                if (e.defaultPrevented) return;
                 $$("input", form).forEach(i => i._finalizar && i._finalizar());
                 delete form.dataset.alterado;
                 form.dataset.enviando = "1";
@@ -1815,15 +1844,20 @@
 })();
 ;
 /* ---- cliente-escolha.js ---- */
-/* ArtSkala · Gestão — escolher o cliente cadastrado na tela do orçamento.
+/* ArtSkala · Gestão — o cliente na tela do orçamento.
  *
- * Busca enquanto digita (nome, CPF/CNPJ, telefone ou e-mail), setas + Enter
- * escolhem, e o cadastro preenche os dados do cliente e o endereço vazio do
- * orçamento. "Trocar" volta para a busca. Sem escolher ninguém, o servidor
- * acha ou cria o cliente pelos dados digitados (core/clientes.py).
+ * Os próprios campos do cliente (nome, CPF/CNPJ, celular, e-mail) procuram
+ * nos clientes salvos enquanto se digita: a lista aparece embaixo do campo,
+ * setas + Enter escolhem, e o cadastro preenche os dados do cliente e o
+ * endereço do orçamento. "Trocar cliente" volta para a procura. Sem escolher
+ * ninguém, o servidor acha (CPF/CNPJ, celular ou e-mail) ou cria o cliente
+ * ao salvar (core/clientes.py) — a faixa embaixo dos campos avisa qual vai ser.
+ * Com o cliente escolhido, o que for mudado nestes campos atualiza o cadastro.
  */
 (function () {
     "use strict";
+    const ENDERECO = ["cep", "endereco", "numero", "complemento", "bairro", "cidade", "uf"];
+
     function iniciar(raiz) {
     const caixa = (raiz || document).querySelector("[data-cliente-escolha]");
     if (!caixa || caixa.dataset.iniciado) return;
@@ -1831,64 +1865,126 @@
     const form = caixa.closest("form");
     const $ = sel => caixa.querySelector(sel);
     const campoId = $("[data-cliente-id]");
-    const busca = $("[data-cliente-busca]");
     const lista = $("[data-cliente-resultados]");
     const escolhido = $("[data-cliente-escolhido]");
-    const caixaBusca = $("[data-cliente-busca-caixa]");
+    const situacao = $("[data-cliente-situacao]");
+    const campos = Array.from(caixa.querySelectorAll("[data-cliente-procura]"));
     const urlCliente = caixa.dataset.urlCliente || "";
-    let itens = [], atual = 0, relogio = null, controle = null;
+    let itens = [], atual = 0, relogio = null, controle = null, ativo = null, cliente = null, mexeu = false;
 
-    function definir(nome, valor, sobrescrever) {
+    const digitos = v => String(v || "").replace(/\D/g, "");
+    const valor = nome => ((form.elements[nome] || {}).value || "").trim();
+
+    function definir(nome, v, sobrescrever) {
         const campo = form.elements[nome];
-        if (!campo || valor == null || valor === "") return;
+        if (!campo || v == null || v === "") return;
         if (!sobrescrever && campo.value.trim()) return;
-        campo.value = valor;
+        campo.value = v;          // o cadastro já vem formatado (CPF, celular, CEP)
         campo.dispatchEvent(new Event("input", { bubbles: true }));
+        campo.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    function iniciais(nome) {
+        return (nome || "?").split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join("").toUpperCase();
     }
 
     function mostrarEscolhido(c) {
+        cliente = c;
         $("[data-cliente-nome]").textContent = c.nome;
-        $("[data-cliente-resumo]").textContent = [c.tipo, c.resumo].filter(Boolean).join(" · ");
-        $("[data-cliente-iniciais]").textContent = (c.nome || "?").split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join("").toUpperCase();
+        $("[data-cliente-resumo]").textContent = [c.tipo, c.resumo].filter(Boolean).join(" · ") || "Cliente salvo";
+        $("[data-cliente-iniciais]").textContent = iniciais(c.nome);
         const abrir = $("[data-cliente-abrir]");
         if (urlCliente && c.id) { abrir.href = urlCliente + c.id + "/"; abrir.hidden = false; } else { abrir.hidden = true; }
         escolhido.hidden = false;
-        caixaBusca.hidden = true;
         fechar();
+        pintarSituacao();
     }
 
     function escolher(c, preencher) {
         campoId.value = c.id;
+        mexeu = false;
         if (preencher) {
             definir("cliente_nome", c.nome, true);
             definir("cliente_documento", c.documento, true);
             definir("cliente_telefone", c.telefone, true);
             definir("cliente_email", c.email, true);
-            // endereço do cadastro só onde o orçamento ainda está em branco
-            ["cep", "endereco", "numero", "complemento", "bairro", "cidade", "uf"].forEach(k => definir(k, c[k], false));
+            // endereço: o do cadastro entra inteiro quando o orçamento ainda não tem rua
+            // (cidade e UF já vêm "São Paulo/SP" no orçamento novo)
+            const semRua = !valor("endereco");
+            if (semRua && (c.endereco || c.cidade)) ENDERECO.forEach(k => { if (c[k]) definir(k, c[k], true); });
+            else ENDERECO.forEach(k => definir(k, c[k], false));
             form.dataset.alterado = "1";
             if (window.Gestao) Gestao.aviso("Cliente escolhido: " + c.nome, "ok", 2600);
         }
         mostrarEscolhido(c);
     }
 
-    function fechar() { lista.hidden = true; busca.setAttribute("aria-expanded", "false"); }
+    function fechar() {
+        lista.hidden = true;
+        campos.forEach(c => c.setAttribute("aria-expanded", "false"));
+    }
+
+    function pintarSituacao() {
+        let html = "";
+        if (campoId.value && cliente) {
+            if (mexeu) html = `<strong>Cadastro de ${esc(cliente.nome)}:</strong> o que você mudou aqui atualiza o cadastro ao salvar.`;
+        } else if (campos.some(c => c.value.trim())) {
+            const nome = valor("cliente_nome");
+            html = nome
+                ? `<strong>Cliente novo:</strong> ${esc(nome)} entra em Clientes ao salvar o orçamento.`
+                : "Escreva o nome do cliente: ele entra em Clientes ao salvar o orçamento.";
+        }
+        situacao.innerHTML = html;
+        situacao.hidden = !html;
+        situacao.classList.toggle("novo", !campoId.value);
+    }
+
+    function esc(t) {
+        return String(t).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+    }
+
+    // o mesmo CPF/CNPJ, celular ou e-mail já salvo vem primeiro na lista
+    function mesmo(c) {
+        const doc = digitos(valor("cliente_documento")), tel = digitos(valor("cliente_telefone"));
+        const mail = valor("cliente_email").toLowerCase();
+        if (doc.length >= 11 && digitos(c.documento) === doc) return "Mesmo CPF/CNPJ";
+        if (tel.length >= 10 && digitos(c.telefone).endsWith(tel.slice(-10))) return "Mesmo celular";
+        if (mail.includes("@") && (c.email || "").toLowerCase() === mail) return "Mesmo e-mail";
+        return "";
+    }
 
     function desenhar() {
         lista.textContent = "";
-        if (!busca.value.trim() && !itens.length) { fechar(); return; }
+        if (!ativo || campoId.value) { fechar(); return; }
+        const casa = ativo.closest(".campo");
+        if (casa && lista.parentNode !== casa) casa.appendChild(lista);
+        itens = itens.map(c => Object.assign(c, { _mesmo: mesmo(c) }))
+            .sort((a, b) => (b._mesmo ? 1 : 0) - (a._mesmo ? 1 : 0));
+        if (!itens.length) { fechar(); return; }
+        const cab = document.createElement("li");
+        cab.className = "cabeca";
+        cab.textContent = itens.length === 1 ? "Já está salvo:" : "Clientes salvos:";
+        lista.appendChild(cab);
         itens.forEach((c, i) => {
             const li = document.createElement("li");
             const b = document.createElement("button");
             b.type = "button";
+            b.setAttribute("role", "option");
             b.className = i === atual ? "ativo" : "";
+            const av = document.createElement("span");
+            av.className = "avatar-inicial cliente";
+            av.textContent = iniciais(c.nome);
+            const texto = document.createElement("span");
             const forte = document.createElement("strong");
             forte.textContent = c.nome;
             const sub = document.createElement("small");
-            sub.textContent = [c.tipo, c.resumo].filter(Boolean).join(" · ");
-            const texto = document.createElement("span");
+            sub.textContent = [c._mesmo, c.tipo, c.resumo].filter(Boolean).join(" · ");
             texto.append(forte, sub);
-            b.append(texto);
+            const usar = document.createElement("span");
+            usar.className = "usar";
+            usar.textContent = "Usar";
+            b.append(av, texto, usar);
+            b.addEventListener("mousedown", e => e.preventDefault());     // não tira o foco do campo
             b.addEventListener("click", () => escolher(c, true));
             li.appendChild(b);
             lista.appendChild(li);
@@ -1897,51 +1993,71 @@
         const novo = document.createElement("button");
         novo.type = "button";
         novo.className = "novo";
-        novo.textContent = itens.length ? "Nenhum destes: é um cliente novo (preencha abaixo)" : "Nenhum cliente encontrado: preencha os dados abaixo para cadastrar";
-        novo.addEventListener("click", () => {
-            fechar();
-            definir("cliente_nome", busca.value.trim(), false);
-            const nome = form.elements.cliente_nome;
-            if (nome) nome.focus();
-        });
+        const nome = valor("cliente_nome");
+        novo.textContent = nome ? `Nenhum destes: “${nome}” é cliente novo` : "Nenhum destes: é um cliente novo";
+        novo.addEventListener("mousedown", e => e.preventDefault());
+        novo.addEventListener("click", () => { fechar(); pintarSituacao(); });
         li.appendChild(novo);
         lista.appendChild(li);
         lista.hidden = false;
-        busca.setAttribute("aria-expanded", "true");
+        ativo.setAttribute("aria-expanded", "true");
     }
 
-    function buscar() {
+    function termo(campo) {
+        const v = campo.value.trim();
+        const tipo = campo.dataset.clienteProcura;
+        if (tipo === "documento" || tipo === "telefone") { const d = digitos(v); return d.length >= 3 ? d : ""; }
+        return v.length >= 2 ? v : "";
+    }
+
+    function buscar(campo) {
         clearTimeout(relogio);
+        const t = termo(campo);
+        if (!t) { itens = []; fechar(); return; }
         relogio = setTimeout(() => {
             if (controle) controle.abort();
             controle = new AbortController();
-            fetch(caixa.dataset.urlBusca + "?q=" + encodeURIComponent(busca.value.trim()), { signal: controle.signal, headers: { Accept: "application/json" }, credentials: "same-origin" })
+            fetch(caixa.dataset.urlBusca + "?q=" + encodeURIComponent(t), { signal: controle.signal, headers: { Accept: "application/json" }, credentials: "same-origin" })
                 .then(r => (r.ok ? r.json() : Promise.reject(r.status)))
-                .then(d => { itens = d.clientes || []; atual = 0; desenhar(); })
-                .catch(erro => { if (erro && erro.name === "AbortError") return; itens = []; desenhar(); });
-        }, 180);
+                .then(d => { if (ativo !== campo || campoId.value) return; itens = d.clientes || []; atual = 0; desenhar(); })
+                .catch(erro => { if (erro && erro.name === "AbortError") return; itens = []; fechar(); });
+        }, 200);
     }
 
-    busca.addEventListener("input", buscar);
-    busca.addEventListener("focus", () => { if (busca.value.trim()) buscar(); });
-    busca.addEventListener("keydown", e => {
-        if (e.key === "ArrowDown") { e.preventDefault(); atual = Math.min(itens.length - 1, atual + 1); desenhar(); }
-        else if (e.key === "ArrowUp") { e.preventDefault(); atual = Math.max(0, atual - 1); desenhar(); }
-        else if (e.key === "Enter") { e.preventDefault(); if (itens[atual]) escolher(itens[atual], true); }
-        else if (e.key === "Escape") fechar();
+    campos.forEach(campo => {
+        campo.setAttribute("aria-expanded", "false");
+        campo.addEventListener("input", e => {
+            if (campoId.value) { if (e.isTrusted) { mexeu = true; pintarSituacao(); } return; }
+            ativo = campo;
+            if (e.isTrusted) buscar(campo);
+            pintarSituacao();
+        });
+        campo.addEventListener("focus", () => { if (!campoId.value && termo(campo)) { ativo = campo; buscar(campo); } });
+        campo.addEventListener("keydown", e => {
+            if (lista.hidden || ativo !== campo) return;
+            if (e.key === "ArrowDown") { e.preventDefault(); atual = Math.min(itens.length - 1, atual + 1); desenhar(); }
+            else if (e.key === "ArrowUp") { e.preventDefault(); atual = Math.max(0, atual - 1); desenhar(); }
+            else if (e.key === "Enter") { e.preventDefault(); if (itens[atual]) escolher(itens[atual], true); }
+            else if (e.key === "Escape") { e.preventDefault(); fechar(); }
+            else if (e.key === "Tab") fechar();
+        });
     });
     document.addEventListener("click", e => { if (!caixa.contains(e.target)) fechar(); });
     $("[data-cliente-trocar]").addEventListener("click", () => {
         campoId.value = "";
+        cliente = null;
+        mexeu = false;
         escolhido.hidden = true;
-        caixaBusca.hidden = false;
-        busca.value = "";
+        ["cliente_nome", "cliente_documento", "cliente_telefone", "cliente_email"].forEach(n => { if (form.elements[n]) form.elements[n].value = ""; });
         form.dataset.alterado = "1";
-        busca.focus();
+        pintarSituacao();
+        const nome = form.elements.cliente_nome;
+        if (nome) nome.focus();
     });
 
     const inicial = JSON.parse((caixa.querySelector("#cliente-inicial") || {}).textContent || "null");
     if (inicial && inicial.id) escolher(inicial, !form.elements.cliente_nome.value.trim());
+    else pintarSituacao();
     }
     window.AkClienteEscolha = { iniciar };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => iniciar(document)); else iniciar(document);
@@ -2115,6 +2231,8 @@
 
     function notificar(a) {
         if (!("Notification" in window) || Notification.permission !== "granted" || !document.hidden) return;
+        // com o aviso no celular ligado neste aparelho, quem avisa é o push (sem repetir)
+        if (window.Gestao && Gestao.aparelho && Gestao.aparelho.ligado()) return;
         try {
             const marca = $("link[rel=apple-touch-icon]");
             const n = new Notification(a.titulo, { body: a.texto || "", tag: "ak-diario-" + a.id, icon: marca ? marca.href : undefined });
@@ -2136,8 +2254,106 @@
         else if ($(".diario-grade")) J.atualizar(".diario-grade");
     }
 
+    /* --------------------------------------- o cliente lendo, ao vivo */
+    // d.ao_vivo: quem está com a proposta ou o contrato aberto agora (core/ao_vivo.py)
+    let aoVivo = [], timerAcomp = null, acompEmVoo = false;
+    const esc = t => String(t == null ? "" : t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    function detalhe(v) {
+        return [v.referencia, `${v.progresso}% lido`, v.trecho, v.tempo, v.aparelho].filter(Boolean).join(" · ");
+    }
+
+    function pintarAoVivo(lista) {
+        aoVivo = Array.isArray(lista) ? lista : [];
+        const n = aoVivo.length;
+        $$("[data-ao-vivo-pilula]").forEach(p => {
+            if (!p.dataset.padrao) p.dataset.padrao = p.getAttribute("href") || "";
+            p.hidden = !n;
+            if (!n) return;
+            const um = n === 1 ? aoVivo[0] : null;
+            const texto = um ? `${um.frase.replace(/ está /, " ")} · ${um.progresso}%` : `${n} clientes agora`;
+            const t = $("[data-ao-vivo-texto]", p);
+            if (t) t.textContent = p.classList.contains("compacta") ? String(n) : texto;
+            p.title = aoVivo.map(v => `${v.frase} (${detalhe(v)})`).join("\n");
+            p.setAttribute("aria-label", "Ao vivo: " + aoVivo.map(v => v.frase).join("; "));
+            p.href = um ? um.url : p.dataset.padrao;
+            p.classList.toggle("preenchendo", aoVivo.some(v => v.estado === "preenchendo"));
+        });
+        $$("[data-ao-vivo-lista]").forEach(caixa => {
+            caixa.hidden = !n;
+            caixa.innerHTML = n ? `<div class="ao-vivo-cabeca"><i class="ponto-vivo" aria-hidden="true"></i>Agora</div>` + aoVivo.map(v => `
+                <a class="ao-vivo-item${v.estado === "preenchendo" ? " preenchendo" : ""}${v.estado === "parado" || v.estado === "oculto" ? " parado" : ""}" href="${esc(v.url)}">
+                    <span class="diario-icone">${icone(v.tipo === "proposta" ? "file-earmark-text" : "pen")}</span>
+                    <span class="ao-vivo-miolo"><strong>${esc(v.frase)}</strong><small>${esc(detalhe(v))}</small>
+                    <span class="acomp-barra"><span style="width:${Number(v.progresso) || 0}%"></span></span></span>
+                </a>`).join("") : "";
+        });
+        // um ponto na linha da lista de orçamentos
+        const porOrc = {};
+        aoVivo.forEach(v => { if (!porOrc[v.orcamento]) porOrc[v.orcamento] = v; });
+        $$("[data-orcamento-linha]").forEach(linha => {
+            const v = porOrc[linha.dataset.orcamentoLinha];
+            linha.classList.toggle("ao-vivo", !!v);
+            let selo = $(".ao-vivo-selo", linha);
+            if (v && !selo) {
+                const onde = $(".linha-titulo, .mobile-card-titulo", linha);
+                if (!onde) return;
+                selo = document.createElement("span");
+                selo.className = "ao-vivo-selo";
+                onde.insertAdjacentElement("afterend", selo);
+            }
+            if (selo && !v) { selo.remove(); return; }
+            if (selo) {
+                const pct = Number(v.progresso) || 0;
+                const verbo = v.estado === "preenchendo" ? (v.tipo === "proposta" ? "respondendo" : "assinando") : pct ? "lendo" : "abriu";
+                selo.innerHTML = `<i class="ponto-vivo" aria-hidden="true"></i>${verbo} ${pct ? pct + "%" : "agora"}`;
+                selo.title = v.frase;
+            }
+        });
+        // a tela do orçamento que está sendo lido se atualiza sozinha
+        const card = $("#acompanhamento[data-acompanhamento]");
+        if (card) {
+            const m = location.pathname.match(/\/orcamentos\/(\d+)\/?$/);
+            const lendoEste = m && aoVivo.some(v => String(v.orcamento) === m[1]);
+            if (lendoEste || card.dataset.vivo === "1") agendarAcomp(lendoEste && card.dataset.vivo !== "1" ? 150 : null);
+        }
+    }
+
+    function agendarAcomp(ms) {
+        clearTimeout(timerAcomp);
+        const card = $("#acompanhamento[data-acompanhamento]");
+        if (!card) return;
+        const vivo = card.dataset.vivo === "1";
+        timerAcomp = setTimeout(atualizarAcomp, ms != null ? ms : (document.hidden ? 60000 : vivo ? 5000 : 20000));
+    }
+
+    async function atualizarAcomp() {
+        const card = $("#acompanhamento[data-acompanhamento]");
+        if (!card || acompEmVoo) return;
+        if (document.hidden) { agendarAcomp(); return; }
+        acompEmVoo = true;
+        try {
+            const r = await fetch(card.dataset.acompanhamento, { credentials: "same-origin", cache: "no-store" });
+            if (r.ok) {
+                const doc = new DOMParser().parseFromString(await r.text(), "text/html");
+                const novo = $("#acompanhamento", doc);
+                const atual = $("#acompanhamento");
+                if (novo && atual) {
+                    const aberto = $("details[open]", atual);
+                    if (aberto) { const d = $("details", novo); if (d) d.open = true; }
+                    atual.replaceWith(novo);
+                }
+            }
+        } catch (e) { /* tenta de novo no próximo */ }
+        finally {
+            acompEmVoo = false;
+            agendarAcomp();
+        }
+    }
+
     function receber(d) {
         conhecido = d.ultimo;
+        pintarAoVivo(d.ao_vivo || []);
         const novos = d.novos || [];
         const recentes = novos.filter(a => a.recente);
         if (novos.length) chacoalhar();
@@ -2162,6 +2378,7 @@
 
     function intervalo() {
         if (document.hidden) return 60000;
+        if (aoVivo.length) return 5000;          // alguém lendo agora: acompanha de perto
         return Date.now() - ativoEm > 75000 ? 45000 : 15000;
     }
 
@@ -2202,7 +2419,7 @@
     document.addEventListener("visibilitychange", () => { if (!document.hidden) agendar(250); });
     window.addEventListener("online", () => agendar(250));
     document.addEventListener("janela:salvo", () => agendar(1500));
-    document.addEventListener("janela:pronta", pintarControles);
+    document.addEventListener("janela:pronta", () => { pintarControles(); pintarAoVivo(aoVivo); });
 
     /* ------------------------------------------------- cliques do diário */
     document.addEventListener("click", e => {
@@ -2269,6 +2486,276 @@
         window.Gestao = Object.assign(window.Gestao || {}, { diario: { tocar, perguntar: () => agendar(0), estado: () => estado } });
         pintarControles();
         agendar(700);
+        const card = $("#acompanhamento[data-acompanhamento]");
+        if (card) agendarAcomp();
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
+})();
+;
+/* ---- aparelho.js ---- */
+/* Aviso no celular: o diário de bordo tocando no telefone com o sistema
+   fechado (core/push.py, core/views_push.py).
+
+   - Registra o service worker da gestão (/interno/sw.js), que recebe o aviso
+     cifrado e mostra a notificação; o toque abre o orçamento certo.
+   - O botão "Avisar no meu celular" pede a permissão, inscreve ESTE aparelho
+     e guarda a inscrição no servidor (presa a quem está logado). Tocar de
+     novo desliga só neste aparelho. "Testar no celular" manda um aviso.
+   - iPhone: a Apple só entrega com a gestão adicionada à Tela de Início; o
+     botão explica o caminho em vez de não fazer nada.
+   - Se a chave do servidor mudar ou a inscrição sumir do banco, o aparelho
+     se inscreve de novo sozinho na próxima vez que a gestão abrir.
+   - Com o aviso ligado, a gestão aberta pergunta o pulso na hora em que o
+     celular recebe (o sino e o som chegam junto).
+*/
+(function () {
+    "use strict";
+    let URL_APARELHO = "", URL_SW = "", BASE = "/";
+    let chaveServidor = "", inscricao = null, nivel = "importante", suportado = false, ocupado = false, iniciado = false;
+    let explicacao = "";        // o recado que fica embaixo do botão (iPhone sem a Tela de Início)
+    const $ = (s, r = document) => r.querySelector(s);
+    const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+    const csrf = () => { const c = document.cookie.split("; ").find(l => l.startsWith("csrftoken=")); return c ? decodeURIComponent(c.split("=")[1]) : ""; };
+    const avisar = (texto, tipo, ms) => { if (window.Gestao && Gestao.aviso) Gestao.aviso(texto, tipo || "ok", ms || 4500); };
+
+    const ehApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const instalado = () => (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+    const temSuporte = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && window.isSecureContext;
+
+    function bytesDaChave(base64) {
+        const normal = (base64 + "===".slice((base64.length + 3) % 4)).replace(/-/g, "+").replace(/_/g, "/");
+        const cru = atob(normal);
+        const saida = new Uint8Array(cru.length);
+        for (let i = 0; i < cru.length; i += 1) saida[i] = cru.charCodeAt(i);
+        return saida;
+    }
+
+    function emTexto(buffer) {
+        if (!buffer) return "";
+        const bytes = new Uint8Array(buffer);
+        let texto = "";
+        for (let i = 0; i < bytes.length; i += 1) texto += String.fromCharCode(bytes[i]);
+        return btoa(texto).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+
+    function descricao() {
+        const ua = navigator.userAgent;
+        const aparelho = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android"
+            : /Windows/.test(ua) ? "Windows" : /Mac/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "Aparelho";
+        const nav = /SamsungBrowser/.test(ua) ? "Samsung" : /Edg\//.test(ua) ? "Edge" : /Firefox|FxiOS/.test(ua) ? "Firefox"
+            : /Chrome|CriOS/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "navegador";
+        return `${aparelho} · ${nav}${instalado() ? " (app)" : ""}`;
+    }
+
+    async function pedir(metodo, dados) {
+        const opcoes = { method: metodo, credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } };
+        let url = URL_APARELHO;
+        if (metodo === "GET") {
+            if (dados && dados.endpoint) url += "?endpoint=" + encodeURIComponent(dados.endpoint);
+        } else {
+            opcoes.headers["Content-Type"] = "application/json";
+            opcoes.headers["X-CSRFToken"] = csrf();
+            opcoes.body = JSON.stringify(dados || {});
+        }
+        const r = await fetch(url, opcoes);
+        let corpo = {};
+        try { corpo = await r.json(); } catch (e) { /* sem corpo */ }
+        if (!r.ok) throw new Error(corpo.msg || String(r.status));
+        return corpo;
+    }
+
+    function prontoOuNada(ms) {
+        return Promise.race([navigator.serviceWorker.ready, new Promise(res => setTimeout(() => res(null), ms || 6000))]);
+    }
+
+    /* ------------------------------------------------------------ a tela */
+    function nota(caixa, texto) {
+        const n = $("[data-push-nota]", caixa);
+        if (!n) return;
+        n.textContent = texto || "";
+        n.hidden = !texto;
+    }
+
+    function pintar() {
+        $$("[data-push]").forEach(caixa => {
+            const botao = $("[data-push-alternar]", caixa);
+            const rotulo = $("[data-push-rotulo]", caixa);
+            const testar = $("[data-push-testar]", caixa);
+            const caixaNivel = $("[data-push-nivel-caixa]", caixa);
+            const marcar = $("[data-push-nivel]", caixa);
+            if (!URL_APARELHO || !botao) { caixa.hidden = true; return; }
+            const appleSemApp = ehApple() && !instalado();
+            if (!suportado && !appleSemApp) { caixa.hidden = true; return; }
+            caixa.hidden = false;
+            const ligado = !!inscricao;
+            botao.setAttribute("aria-pressed", String(ligado));
+            botao.classList.toggle("ligado", ligado);
+            botao.disabled = ocupado;
+            if (rotulo) rotulo.textContent = ligado ? "Celular avisando" : "Avisar no meu celular";
+            botao.title = ligado ? "Este aparelho recebe os avisos mesmo com o sistema fechado. Toque para desligar."
+                : "Receber os avisos do diário neste aparelho, mesmo com o sistema fechado";
+            if (testar) testar.hidden = !ligado;
+            if (caixaNivel) caixaNivel.hidden = !ligado;
+            if (marcar) marcar.checked = nivel === "tudo";
+            if (suportado && Notification.permission === "denied" && !ligado) {
+                nota(caixa, "Os avisos deste site estão bloqueados no navegador. Libere em Configurações do site → Notificações e toque de novo.");
+            } else {
+                nota(caixa, ligado ? "" : explicacao);
+            }
+        });
+        // com o push ligado, o aviso "da aba escondida" fica redundante
+        $$("[data-notificacao-pedir]").forEach(b => { if (suportado) b.hidden = true; });
+    }
+
+    function explicarIphone() {
+        explicacao = "No iPhone o aviso só chega com a gestão na Tela de Início: toque em Compartilhar, "
+            + "depois em “Adicionar à Tela de Início”. Abra o ArtSkala pelo ícone e toque aqui de novo.";
+        avisar("Adicione a gestão à Tela de Início para receber avisos no iPhone.", "info", 6000);
+    }
+
+    /* ------------------------------------------------------------- ações */
+    async function inscrever(registro) {
+        if (!chaveServidor) chaveServidor = (await pedir("GET")).chave || "";
+        if (!chaveServidor) throw new Error("O servidor não deu a chave do aviso.");
+        // sem resposta do serviço do fabricante em 25 s, desiste (o botão não fica travado)
+        const nova = await Promise.race([
+            registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytesDaChave(chaveServidor) }),
+            new Promise((_, falhar) => setTimeout(() => falhar(new Error("push service: sem resposta")), 25000)),
+        ]);
+        const d = await pedir("POST", {
+            endpoint: nova.endpoint, p256dh: emTexto(nova.getKey("p256dh")), auth: emTexto(nova.getKey("auth")),
+            chave: chaveServidor, aparelho: descricao(), nivel,
+        });
+        inscricao = nova;
+        nivel = d.nivel || nivel;
+        return d;
+    }
+
+    async function ligar() {
+        if (ehApple() && !instalado()) { explicarIphone(); return; }
+        if (!suportado) { avisar("Este navegador não recebe avisos. Use o Chrome no Android ou o app no iPhone.", "erro"); return; }
+        const permissao = await Notification.requestPermission();
+        if (permissao !== "granted") {
+            avisar(permissao === "denied" ? "O navegador bloqueou os avisos deste site. Libere nas configurações do site."
+                : "Sem permissão: os avisos ficam no sino e no som.", "erro", 6000);
+            return;
+        }
+        const registro = await prontoOuNada(8000);
+        if (!registro) throw new Error("O serviço de avisos não carregou. Recarregue a página e tente de novo.");
+        await inscrever(registro);
+        avisar("Pronto! Este aparelho vai tocar quando o cliente abrir, ler, aprovar ou assinar. Toque em “Testar no celular”.", "ok", 7000);
+    }
+
+    async function desligar() {
+        const atual = inscricao;
+        if (!atual) return;
+        try { await pedir("POST", { acao: "cancelar", endpoint: atual.endpoint }); } catch (e) { /* desliga no aparelho mesmo assim */ }
+        try { await atual.unsubscribe(); } catch (e) { /* já não existia */ }
+        inscricao = null;
+        avisar("Aviso no celular desligado neste aparelho.", "ok", 3500);
+    }
+
+    function traduzir(e) {
+        const msg = String((e && (e.message || e.name)) || "");
+        if (/incognito|anônim|private/i.test(msg) || /permission denied/i.test(msg))
+            return "Este navegador não deixou ligar o aviso (janela anônima ou permissão bloqueada). Abra a gestão numa janela normal e tente de novo.";
+        if (/push service|registration failed|AbortError/i.test(msg))
+            return "O serviço de avisos do navegador não respondeu. Confira a internet e tente de novo em alguns minutos.";
+        if (/NotSupported|not supported/i.test(msg))
+            return "Este navegador não recebe avisos. Use o Chrome no Android ou a gestão na Tela de Início do iPhone.";
+        return msg && msg.length < 160 ? msg : "Não consegui ligar o aviso neste aparelho. Tente de novo.";
+    }
+
+    async function alternar() {
+        if (ocupado) return;
+        ocupado = true;
+        pintar();
+        try {
+            if (inscricao) await desligar(); else await ligar();
+        } catch (e) {
+            avisar(traduzir(e), "erro", 8000);
+        } finally {
+            ocupado = false;
+            pintar();
+        }
+    }
+
+    async function testar(botao) {
+        botao.disabled = true;
+        try {
+            const d = await pedir("POST", { acao: "testar" });
+            avisar(d.msg || "Aviso de teste enviado.", "ok", 5000);
+        } catch (e) {
+            avisar(e.message || "O teste não saiu.", "erro", 5000);
+        } finally {
+            setTimeout(() => { botao.disabled = false; }, 2500);
+        }
+    }
+
+    async function trocarNivel(marcar) {
+        if (!inscricao) return;
+        nivel = marcar.checked ? "tudo" : "importante";
+        try {
+            await pedir("POST", { acao: "nivel", endpoint: inscricao.endpoint, nivel });
+            avisar(nivel === "tudo" ? "O celular avisa tudo, inclusive o que a equipe faz." : "O celular avisa o que vem do cliente, os prazos e os pagamentos.", "ok", 3500);
+        } catch (e) {
+            avisar("Não consegui salvar a escolha.", "erro");
+        }
+    }
+
+    document.addEventListener("click", e => {
+        const b = e.target.closest("[data-push-alternar]");
+        if (b) { e.preventDefault(); alternar(); return; }
+        const t = e.target.closest("[data-push-testar]");
+        if (t) { e.preventDefault(); testar(t); }
+    });
+    document.addEventListener("change", e => {
+        if (e.target.matches && e.target.matches("[data-push-nivel]")) trocarNivel(e.target);
+    });
+    document.addEventListener("janela:pronta", pintar);
+
+    /* ------------------------------------------------------------ início */
+    async function conferir() {
+        // a inscrição deste aparelho ainda vale? (chave igual, servidor sabe dela)
+        const registro = await prontoOuNada(6000);
+        if (!registro) return;
+        inscricao = await registro.pushManager.getSubscription();
+        pintar();
+        if (!inscricao) return;
+        const d = await pedir("GET", { endpoint: inscricao.endpoint });
+        chaveServidor = d.chave || "";
+        nivel = d.nivel || nivel;
+        const chaveDele = inscricao.options && inscricao.options.applicationServerKey ? emTexto(inscricao.options.applicationServerKey) : "";
+        if (chaveServidor && chaveDele && chaveDele !== chaveServidor) {
+            // a chave do servidor mudou: inscreve de novo com a nova
+            try { await inscricao.unsubscribe(); } catch (e) { /* segue */ }
+            inscricao = null;
+            if (Notification.permission === "granted") await inscrever(registro);
+        } else if (!d.conhecido) {
+            // o servidor perdeu (ou trocou de dono): guarda de novo
+            await pedir("POST", { endpoint: inscricao.endpoint, p256dh: emTexto(inscricao.getKey("p256dh")),
+                auth: emTexto(inscricao.getKey("auth")), chave: chaveServidor, aparelho: descricao(), nivel });
+        }
+        pintar();
+    }
+
+    function iniciar() {
+        if (iniciado) return;
+        iniciado = true;
+        const corpo = document.body;
+        URL_APARELHO = (corpo && corpo.dataset.aparelho) || "";
+        URL_SW = (corpo && corpo.dataset.sw) || "";
+        BASE = (corpo && corpo.dataset.appBase) || "/";
+        suportado = temSuporte();
+        window.Gestao = Object.assign(window.Gestao || {}, { aparelho: { ligado: () => !!inscricao, descricao } });
+        if (!URL_SW || !("serviceWorker" in navigator) || !window.isSecureContext) { pintar(); return; }
+        navigator.serviceWorker.register(URL_SW, { scope: BASE }).catch(() => {});
+        navigator.serviceWorker.addEventListener("message", e => {
+            // o celular recebeu um aviso: a gestão aberta pergunta o pulso na hora
+            if (e.data && e.data.tipo === "ak-push" && window.Gestao && Gestao.diario) Gestao.diario.perguntar();
+        });
+        pintar();
+        if (suportado && URL_APARELHO) conferir().catch(() => pintar());
     }
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
 })();

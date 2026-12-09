@@ -38,14 +38,16 @@ from .views import (
 from .ofertas import promocoes
 from .views_instagram import GestaoInstagramView, sincronizar_instagram
 from .views_midia import GestaoFotosView, espelhar_midia_cron, midia_banco
+from .views_ao_vivo import AcompanhamentoView, batida_da_proposta, batida_da_testemunha, batida_do_contrato
 from .views_interno import LoginEquipeView, SairEquipeView
+from .views_push import AparelhoView, manifesto, service_worker
 from .views_clientes import ClienteDetalheView, ClienteJanelaView, ClientesBuscaView, ClientesView
 from .views_proposta import AssinarPelaPropostaView, PropostaPublicaView, RegistrarEnvioView
 from .views_pagamento import EstornarPagamentoView, PagamentoView, SituacaoView
 from .views_diario import DiarioLidoView, DiarioPulsoView, DiarioView
 from .views_assinatura import assinar_como_testemunha, assinar_contrato, contrato_assinado, verificar_documento
 from .views_contrato import (AssinaturaRepresentanteView, AssinaturasView, ContratoViaView, DadosContratoView,
-                             DossieView, GerarContratoView, LinkAssinaturaView, LinkTestemunhaView,
+                             DossieView, GerarContratoView, LinkAssinaturaView, ReabrirContratoView, LinkTestemunhaView,
                              TestemunhaJanelaView)
 from .views_gestao import (
     BuscaRapidaView,
@@ -105,6 +107,10 @@ urlpatterns = [
     path("contrato/assinar/<str:token>/", assinar_contrato, name="assinar_contrato"),
     path("contrato/assinado/<uuid:codigo>/", contrato_assinado, name="contrato_assinado"),
     path("contrato/testemunha/<str:token>/", assinar_como_testemunha, name="contrato_testemunha"),
+    # batidas da página do cliente: o acompanhamento ao vivo (core/ao_vivo.py)
+    path("proposta/<str:token>/lendo/", batida_da_proposta, name="proposta_lendo"),
+    path("contrato/assinar/<str:token>/lendo/", batida_do_contrato, name="contrato_lendo"),
+    path("contrato/testemunha/<str:token>/lendo/", batida_da_testemunha, name="testemunha_lendo"),
     # Verificar documento: o código (ou o QR) impresso na via do contrato
     path("verificar/", verificar_documento, name="verificar_documento"),
     path("verificar/<str:codigo>/", verificar_documento, name="verificar_documento_codigo"),
@@ -147,11 +153,18 @@ ROTAS_INTERNAS = [
     ("orcamentos/novo/editor/", OrcamentoEditorView.as_view(), "orcamento_editor_novo"),
     ("orcamentos/<int:pk>/editor/", OrcamentoEditorView.as_view(), "orcamento_editor"),
     ("orcamentos/<int:pk>/contrato/", GerarContratoView.as_view(), "contrato_gerar"),
+    ("orcamentos/<int:pk>/reabrir/", ReabrirContratoView.as_view(), "contrato_reabrir"),
     # Situação e pagamento em janela (core/views_pagamento.py)
     # Diário de bordo: o sino, o que falta e as movimentações (core/views_diario.py)
     ("diario/", DiarioView.as_view(), "gestao_diario"),
     ("diario/pulso/", DiarioPulsoView.as_view(), "gestao_diario_pulso"),
     ("diario/lido/", DiarioLidoView.as_view(), "gestao_diario_lido"),
+    # o aviso no celular e a gestão como app (core/views_push.py)
+    ("diario/aparelho/", AparelhoView.as_view(), "gestao_diario_aparelho"),
+    ("manifest.webmanifest", manifesto, "gestao_manifesto"),
+    ("sw.js", service_worker, "gestao_sw"),
+    # o cliente lendo agora (core/views_ao_vivo.py)
+    ("orcamentos/<int:pk>/acompanhamento/", AcompanhamentoView.as_view(), "orcamento_acompanhamento"),
     ("orcamentos/<int:pk>/situacao/", SituacaoView.as_view(), "orcamento_situacao"),
     ("orcamentos/<int:pk>/pagamento/", PagamentoView.as_view(), "orcamento_pagamento"),
     ("pagamentos/<int:pk>/estornar/", EstornarPagamentoView.as_view(), "pagamento_estornar"),

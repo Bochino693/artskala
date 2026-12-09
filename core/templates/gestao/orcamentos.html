@@ -11,7 +11,7 @@
         </div>
         <h1 class="titulo-pagina">{% if orcamento %}{{ orcamento.titulo }}{% else %}Orçamentos{% endif %}</h1>
         <div class="subtitulo-pagina">
-            {% if orcamento %}{{ orcamento.cliente_nome|default:"Sem cliente" }} · criado em {{ orcamento.criacao|date:"d/m/Y" }}{% if orcamento.data_validade %} · válido até {{ orcamento.data_validade|date:"d/m/Y" }}{% endif %} · <strong>{{ orcamento.valor_total|brl }}</strong>{% else %}Registre orçamentos de produtos, projetos ou itens avulsos com custo, venda e lucro estimado.{% endif %}
+            {% if orcamento %}{% if orcamento.cliente_id and orcamento.cliente.ativo and pode.clientes %}<a class="link-cliente" href="{% url 'gestao_cliente' orcamento.cliente_id %}" title="Abrir e editar o cadastro do cliente">{% icone "person-circle" %}{{ orcamento.cliente_nome|default:orcamento.cliente.nome }}</a>{% else %}{{ orcamento.cliente_nome|default:"Sem cliente" }}{% endif %} · criado em {{ orcamento.criacao|date:"d/m/Y" }}{% if orcamento.data_validade %} · válido até {{ orcamento.data_validade|date:"d/m/Y" }}{% endif %} · <strong>{{ orcamento.valor_total|brl }}</strong>{% else %}Registre orçamentos de produtos, projetos ou itens avulsos com custo, venda e lucro estimado.{% endif %}
         </div>
     </div>
 
@@ -29,12 +29,14 @@
 </div>
 
 {% if orcamento and fases %}{% include "gestao/partes/fases_orcamento.html" %}{% endif %}
-{% if orcamento and travado %}<div class="aviso-faixa ok" role="status">{% icone "shield-check" %} {{ travado }}</div>{% endif %}
+{% if orcamento and travado %}<div class="aviso-faixa ok aviso-travado" role="status">{% icone "shield-check" %} <span>{{ travado }}</span>{% if pode.excluir %}
+<form method="post" action="{% url 'contrato_reabrir' orcamento.pk %}" class="form-reabrir" data-janela-normal data-confirmar-titulo="Reabrir o contrato assinado?" data-confirmar-ok="Reabrir para corrigir" data-confirmar="O contrato assinado deixa de valer (fica guardado no histórico, com a assinatura) e o cliente vai assinar um contrato novo, com os dados corrigidos.">{% csrf_token %}<input type="hidden" name="motivo" value="correção pela equipe"><button type="submit" class="btn btn-secundario btn-mini">{% icone "pencil-square" %}Reabrir para corrigir</button></form>{% endif %}</div>{% endif %}
 {% if orcamento and so_mao_de_obra and not travado %}<div class="aviso-faixa alerta aviso-objeto" role="status"><strong>O item deste orçamento é só “mão de obra”.</strong> O cliente vê na proposta e no contrato o que vai receber: troque pelo objeto (do cadastro ou um novo item, com foto) e deixe a mão de obra no campo dela, em Valores. <a class="btn btn-secundario btn-mini" href="#tabela-itens">{% icone "pencil-square" %}Arrumar os itens</a></div>{% endif %}
 
 {% if orcamento %}{% if envio or cartao or pagamento %}
 <div class="acoes-orcamento" style="margin-bottom:20px">
     {% if envio %}{% include "gestao/partes/envio_proposta.html" %}{% endif %}
+    {% if acomp %}{% include "gestao/partes/acompanhamento.html" %}{% endif %}
     {% if cartao %}{% include "gestao/partes/cartao_contrato.html" %}{% endif %}
     {% if pagamento %}{% include "gestao/partes/cartao_pagamento.html" %}{% endif %}
 </div>
@@ -69,7 +71,7 @@
             <thead><tr><th class="col-chevron"></th><th>Orçamento</th><th>Cliente</th><th>Situação</th><th class="num">Total</th><th>Pagamento</th><th class="col-num">Ações</th></tr></thead>
             <tbody>
             {% for item in orcamentos %}
-                <tr data-expansivel>
+                <tr data-expansivel data-orcamento-linha="{{ item.pk }}">
                     <td class="col-chevron"><button type="button" class="chevron" data-linha-alternar aria-expanded="false" aria-label="Ver detalhes"></button></td>
                     <td><a class="linha-titulo" href="{% url 'orcamento_detalhe' item.pk %}" data-pre><strong>{{ item.titulo }}</strong></a><br><code class="codigo-mini">{{ item|codigo }}</code> <span class="texto-fraco linha-meta">· {{ item.get_tipo_display }}</span></td>
                     <td>{% if item.cliente_id and pode.clientes %}<a href="{% url 'gestao_cliente' item.cliente_id %}">{{ item.cliente_nome|default:item.cliente.nome }}</a>{% else %}{{ item.cliente_nome|default:"—" }}{% endif %}</td>
@@ -121,7 +123,7 @@
     </div>
     <div class="mobile-card-list">
         {% for item in orcamentos %}
-        <article class="mobile-card cartao-orc">
+        <article class="mobile-card cartao-orc" data-orcamento-linha="{{ item.pk }}">
             <a href="{% url 'orcamento_detalhe' item.pk %}" class="cartao-orc-corpo">
                 <div class="mobile-card-topo"><div><div class="mobile-card-titulo">{{ item.titulo }}</div><div class="mobile-card-meta">{{ item|codigo }} · {{ item.cliente_nome|default:"Sem cliente" }}</div></div><strong class="num">{{ item.valor_total|brl }}</strong></div>
             </a>

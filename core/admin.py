@@ -1094,3 +1094,57 @@ class LeituraDoDiarioAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False
+
+
+from .models import ChavesDoPush, InscricaoPush, LeituraAoVivo  # noqa: E402
+
+
+@admin.register(ChavesDoPush)
+class ChavesDoPushAdmin(admin.ModelAdmin):
+    """A chave do aviso no celular (core/push.py). Só a pública aparece: a
+    privada nunca sai do banco. Apagar esta linha obriga todos os aparelhos
+    a ligar o aviso de novo (eles fazem isso sozinhos ao abrir a gestão)."""
+    list_display = ("publica_curta", "criada")
+    fields = ("publica", "criada")
+    readonly_fields = ("publica", "criada")
+
+    @admin.display(description="Chave pública")
+    def publica_curta(self, obj):
+        return obj.publica[:24] + "…"
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(InscricaoPush)
+class InscricaoPushAdmin(admin.ModelAdmin):
+    """Os aparelhos que recebem o aviso no celular. Apagar = desligar ali."""
+    list_display = ("usuario", "aparelho", "nivel", "criado", "ultimo_envio", "falhas")
+    list_filter = ("nivel",)
+    search_fields = ("usuario__username", "usuario__first_name", "aparelho")
+    list_select_related = ("usuario",)
+    fields = ("usuario", "aparelho", "nivel", "criado", "ultimo_envio", "falhas")
+    readonly_fields = ("usuario", "aparelho", "criado", "ultimo_envio", "falhas")
+
+    def has_add_permission(self, request):
+        return False
+
+
+@admin.register(LeituraAoVivo)
+class LeituraAoVivoAdmin(admin.ModelAdmin):
+    """Cada visita do cliente à proposta ou ao contrato (core/ao_vivo.py)."""
+    list_display = ("aberto_em", "tipo", "orcamento", "aparelho", "progresso", "segundos", "estado", "chegou_ao_fim")
+    list_filter = ("tipo", "estado", "chegou_ao_fim")
+    search_fields = ("orcamento__titulo", "orcamento__cliente_nome")
+    date_hierarchy = "aberto_em"
+    list_select_related = ("orcamento",)
+    readonly_fields = [f.name for f in LeituraAoVivo._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

@@ -1208,3 +1208,101 @@ class LeituraDoDiario(models.Model):
 
     def __str__(self):
         return f"{self.usuario} leu até {self.visto_ate}"
+
+
+# ======================================================================
+# AVISO NO CELULAR (core/push.py) E ACOMPANHAMENTO AO VIVO (core/ao_vivo.py)
+# ======================================================================
+
+class ChavesDoPush(models.Model):
+    """O par de chaves (VAPID) que identifica a ArtSkala aos serviços de
+    notificação do Google e da Apple.
+
+    Nasce sozinho na primeira vez que alguém liga o aviso no celular, para o
+    recurso funcionar sem configurar nada na hospedagem. Se as variáveis
+    PUSH_VAPID_PRIVADA / PUSH_VAPID_PUBLICA existirem, elas valem no lugar
+    desta linha. A chave privada nunca aparece no admin.
+    """
+
+    privada = models.CharField(max_length=64)
+    publica = models.CharField(max_length=100)
+    criada = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Chave do aviso no celular"
+        verbose_name_plural = "Chaves do aviso no celular"
+
+    def __str__(self):
+        return f"Chave pública {self.publica[:16]}…"
+
+
+class InscricaoPush(models.Model):
+    """Um aparelho (celular, tablet, computador) que pediu para receber os
+    avisos do diário de bordo mesmo com o sistema fechado.
+
+    O `endpoint` é o endereço que o navegador ganhou no serviço do fabricante:
+    quem o tem consegue mandar notificação para aquele aparelho, por isso a
+    linha é sempre presa a quem estava logado quando ligou.
+    """
+
+    usuario = models.ForeignKey(User, on_delete=models.CASCADE, related_name="aparelhos_push")
+    endpoint = models.CharField(max_length=600, unique=True)
+    p256dh = models.CharField(max_length=200)
+    auth = models.CharField(max_length=100)
+    #: a chave pública com que o navegador se inscreveu (se a chave mudar, ele se inscreve de novo)
+    chave = models.CharField(max_length=100, blank=True, default="")
+    aparelho = models.CharField(max_length=120, blank=True, default="")
+    NIVEIS = (("importante", "Do cliente, prazos e pagamentos"), ("tudo", "Tudo, inclusive o que a equipe faz"))
+    nivel = models.CharField(max_length=10, choices=NIVEIS, default="importante")
+    criado = models.DateTimeField(auto_now_add=True)
+    ultimo_envio = models.DateTimeField(null=True, blank=True)
+    falhas = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "Aparelho com aviso ligado"
+        verbose_name_plural = "Aparelhos com aviso ligado"
+        ordering = ["-criado"]
+
+    def __str__(self):
+        return f"{self.usuario} · {self.aparelho or 'aparelho'}"
+
+
+class LeituraAoVivo(models.Model):
+    """Uma visita do cliente (ou da testemunha) à proposta ou ao contrato.
+
+    A página manda uma "batida" a cada poucos segundos enquanto está aberta:
+    até onde a pessoa já rolou (`progresso`), em que cláusula está (`trecho`),
+    quanto tempo leu de verdade (`segundos`, só com a tela à vista) e o que
+    está fazendo agora (`estado`). A equipe vê isso ao vivo no sino e no
+    cartão "Acompanhamento do cliente" do orçamento.
+    """
+
+    TIPOS = (("proposta", "Proposta"), ("contrato", "Contrato"), ("testemunha", "Testemunha"))
+    ESTADOS = (("lendo", "Lendo"), ("parado", "Parado na página"), ("preenchendo", "Preenchendo"),
+               ("oculto", "Em outra aba"), ("saiu", "Saiu"))
+
+    tipo = models.CharField(max_length=10, choices=TIPOS)
+    orcamento = models.ForeignKey(Orcamento, on_delete=models.CASCADE, related_name="leituras")
+    documento = models.ForeignKey(DocumentoAssinatura, on_delete=models.CASCADE, null=True, blank=True,
+                                  related_name="leituras")
+    testemunha = models.ForeignKey(AssinaturaTestemunha, on_delete=models.CASCADE, null=True, blank=True,
+                                   related_name="leituras")
+    #: um número aleatório por página aberta (uma aba = uma visita)
+    sessao = models.CharField(max_length=32, unique=True)
+    aparelho = models.CharField(max_length=40, blank=True, default="")
+    aberto_em = models.DateTimeField(default=timezone.now)
+    visto_em = models.DateTimeField(default=timezone.now, db_index=True)
+    segundos = models.PositiveIntegerField(default=0)
+    progresso = models.PositiveSmallIntegerField(default=0)
+    trecho = models.CharField(max_length=120, blank=True, default="")
+    estado = models.CharField(max_length=12, choices=ESTADOS, default="lendo")
+    chegou_ao_fim = models.BooleanField(default=False)
+
+    class Meta:
+        verbose_name = "Leitura do cliente"
+        verbose_name_plural = "Leituras do cliente (ao vivo)"
+        ordering = ["-visto_em"]
+        indexes = [models.Index(fields=["orcamento", "visto_em"], name="leitura_orc_visto")]
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} #{self.orcamento_id} · {self.progresso}%"

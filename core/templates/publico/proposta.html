@@ -134,5 +134,6 @@
 <div class="avisos-app" id="avisosApp" aria-live="polite"></div>
 <script src="{% static 'site/publico.js' %}?v=20261204" defer></script>
 <script src="{% static 'site/proposta.js' %}?v=20261204" defer></script>
+{% if o.token_publico %}<script src="{% static 'site/leitura.js' %}?v=20261204" defer data-leitura="{% url 'proposta_lendo' o.token_publico %}" data-alvo="main" data-titulos="h1, h2"></script>{% endif %}
 </body>
 </html>

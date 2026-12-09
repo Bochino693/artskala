@@ -1,7 +1,13 @@
 {% load artskala %}
-{% comment %} Som e aviso no aparelho (o estado fica neste aparelho; core/static/gestao/diario.js liga os botões). {% endcomment %}
+{% comment %} Som e aviso no aparelho (o estado fica neste aparelho; gestao/diario.js e gestao/aparelho.js ligam os botões). {% endcomment %}
 <div class="diario-controles">
     <button type="button" class="chip" data-som-alternar aria-pressed="true">{% icone "volume-up" "som-ligado" %}{% icone "volume-mute" "som-desligado" %}<span data-som-rotulo>Som ligado</span></button>
     <button type="button" class="chip" data-som-testar>{% icone "bell" %}Testar o som</button>
     <button type="button" class="chip" data-notificacao-pedir hidden>{% icone "bell-fill" %}Avisar neste aparelho</button>
+    <span class="diario-celular" data-push hidden>
+        <button type="button" class="chip chip-celular" data-push-alternar aria-pressed="false">{% icone "phone-vibrate" %}<span data-push-rotulo>Avisar no meu celular</span></button>
+        <button type="button" class="chip" data-push-testar hidden>{% icone "send" %}Testar no celular</button>
+        <label class="chip chip-marcar" data-push-nivel-caixa hidden><input type="checkbox" data-push-nivel> Também o que a equipe faz</label>
+        <small class="diario-celular-nota" data-push-nota hidden></small>
+    </span>
 </div>

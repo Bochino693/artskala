@@ -1,7 +1,7 @@
 /* ArtSkala · Gestão — campos com máscara, dinheiro em R$, atalhos e busca rápida.
  *
  * Campos (detectados pelo nome ou por data-campo="..."):
- *   dinheiro   preço, custo, valor...      como maquininha: 1 -> 0,01 · 10 -> 0,10 · 15000 -> 150,00
+ *   dinheiro   preço, custo, valor...      do jeito que se fala: 1500 -> 1.500,00 · 1500,5 -> 1.500,50
  *   pct        desconto, percentual        "12,5"           (sufixo %)
  *   medida     largura/altura em metros    "1,20"           (sufixo m)
  *   inteiro    estoque, quantidade         só números, com botões − e +
@@ -31,8 +31,8 @@
             t = t.lastIndexOf(",") > t.lastIndexOf(".") ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
         } else if (t.includes(",")) {
             t = t.replace(/\./g, "").replace(",", ".");
-        } else if ((t.match(/\./g) || []).length > 1) {
-            t = t.replace(/\./g, "");
+        } else if ((t.match(/\./g) || []).length > 1 || /^\d{1,3}\.\d{3}$/.test(t)) {
+            t = t.replace(/\./g, "");      // "1.500" e "1.500.000" (milhar, como aparece na tela)
         }
         const n = parseFloat(t) || 0;
         return negativo ? -n : n;
@@ -89,6 +89,13 @@
         try { input.setSelectionRange(i, i); } catch (erro) { /* tipo sem seleção */ }
     }
 
+    // O que foi colado num campo de dinheiro: "R$ 1.234,56", "1.500" (milhar) ou "1234.56".
+    function numeroColado(texto) {
+        const t = String(texto || "").replace(/[^\d,.\-]/g, "");
+        if (/^\d{1,3}(\.\d{3})+$/.test(t)) return Number(t.replace(/\./g, ""));
+        return Math.abs(lerNumero(t));
+    }
+
     function campoDecimal(input, tipo) {
         const casas = Number(input.dataset.casas || (tipo === "pct" ? 2 : 2));
         const maximo = input.max !== "" && input.max != null ? lerNumero(input.max) : (tipo === "pct" ? 100 : null);
@@ -120,41 +127,58 @@
         };
 
         if (tipo === "dinheiro") {
-            // Dinheiro como maquininha: os números entram pela direita (centavos).
-            const centavos = () => String(input.value).replace(/\D/g, "").replace(/^0+/, "").slice(0, 13);
-            const mostrar = digitos => {
-                const n = (parseInt(digitos || "0", 10) || 0) / 100;
-                input.value = formatarNumero(maximo != null ? Math.min(n, maximo) : n, 2);
-                try { input.setSelectionRange(input.value.length, input.value.length); } catch (erro) { /* */ }
-            };
+            // Dinheiro do jeito que se fala: "1500" é R$ 1.500,00 e "1500,5" é
+            // R$ 1.500,50. (Era "maquininha", com os números entrando pelos
+            // centavos: quem digitava 1500 gravava R$ 15,00 sem perceber.)
+            // O ponto do teclado é milhar e é ignorado (o milhar entra sozinho);
+            // o ponto do teclado numérico e o do celular viram vírgula.
             input.addEventListener("keydown", e => {
                 if (e.ctrlKey || e.metaKey || e.altKey) return;
-                if (/^\d$/.test(e.key)) {
+                if (e.code === "NumpadDecimal" || e.key === "Decimal") {
                     e.preventDefault();
-                    const tudo = input.selectionStart === 0 && input.selectionEnd === input.value.length && input.value !== "";
-                    mostrar((tudo ? "" : centavos()) + e.key);
-                    input.dispatchEvent(new Event("input", { bubbles: true }));
-                } else if (e.key === "Backspace" || e.key === "Delete") {
+                    virgula();
+                } else if (e.key === ".") {
                     e.preventDefault();
-                    const tudo = input.selectionStart === 0 && input.selectionEnd === input.value.length;
-                    mostrar(tudo ? "" : centavos().slice(0, -1));
-                    input.dispatchEvent(new Event("input", { bubbles: true }));
-                } else if (e.key.length === 1) {
-                    e.preventDefault();          // letras, vírgula e ponto: o valor já tem vírgula
+                } else if (e.key === ",") {
+                    e.preventDefault();
+                    virgula();
                 }
             });
-            // colar "R$ 1.234,56" / "1234.5" ou digitar no celular (sem keydown confiável)
+            let anterior = input.value;
+            input.addEventListener("beforeinput", () => { anterior = input.value; });
             input.addEventListener("input", e => {
-                if (!e.isTrusted) return;
+                if (!e.isTrusted) return;          // valor posto pelo sistema já vem formatado
+                // o primeiro número digitado sobre "0,00" começa do zero (sem depender de selecionar)
+                if (/^\d$/.test(e.data || "") && /^0(,0*)?$/.test(anterior.trim()) && input.value.replace(/\D/g, "").length > 1) {
+                    input.value = e.data;
+                    try { input.setSelectionRange(1, 1); } catch (erro) { /* */ }
+                }
                 const colou = /^insertFrom(Paste|Drop)/.test(e.inputType || "");
-                if (colou) mostrar(String(Math.round(Math.abs(lerNumero(input.value)) * 100)));
-                else if (!/^[\d.]*,\d{2}$/.test(input.value) || /^delete/.test(e.inputType || "")) mostrar(centavos());
+                if (colou) { input.value = formatarNumero(numeroColado(input.value), casas); return; }
+                if (e.data === "." && !input.value.slice(0, input.selectionStart - 1).includes(",")) {
+                    // celular (sem keydown confiável): o ponto digitado é a vírgula dos centavos
+                    const pos = input.selectionStart;
+                    input.value = input.value.slice(0, pos - 1) + "," + input.value.slice(pos);
+                    try { input.setSelectionRange(pos, pos); } catch (erro) { /* */ }
+                }
+                manterCursor(input, formatarDigitando(input.value, casas));
             });
-            input.addEventListener("focus", () => setTimeout(() => { try { input.setSelectionRange(input.value.length, input.value.length); } catch (erro) { /* */ } }, 0));
+            input.addEventListener("focus", () => {
+                // seleciona o "0,00" para o primeiro número substituir; se já digitaram, não mexe
+                if (lerNumero(input.value) === 0) setTimeout(() => { if (document.activeElement === input && lerNumero(input.value) === 0) input.select(); }, 0);
+            });
             input.addEventListener("blur", () => { finalizar(); input.dispatchEvent(new Event("change", { bubbles: true })); });
             input.value = inicial === "" && input.dataset.vazio === "sim" ? "" : formatarNumero(lerNumero(inicial), casas);
             input._finalizar = finalizar;
             return;
+
+            function virgula() {
+                if (input.value.slice(0, input.selectionStart).includes(",") ||
+                    input.value.slice(input.selectionEnd).includes(",")) return;
+                input.setRangeText(input.value.slice(0, input.selectionStart) === "" ? "0," : ",",
+                                   input.selectionStart, input.selectionEnd, "end");
+                input.dispatchEvent(new Event("input", { bubbles: true }));
+            }
         }
 
         input.addEventListener("keydown", e => {
@@ -169,7 +193,10 @@
             }
         });
         input.addEventListener("input", () => manterCursor(input, formatarDigitando(input.value, casas)));
-        input.addEventListener("focus", () => { if (lerNumero(input.value) === 0) setTimeout(() => input.select(), 0); });
+        input.addEventListener("focus", () => {
+                // seleciona o "0,00" para o primeiro número substituir; se já digitaram, não mexe
+                if (lerNumero(input.value) === 0) setTimeout(() => { if (document.activeElement === input && lerNumero(input.value) === 0) input.select(); }, 0);
+            });
         input.addEventListener("blur", () => { finalizar(); input.dispatchEvent(new Event("change", { bubbles: true })); });
 
         input.value = inicial === "" && input.dataset.vazio === "sim" ? "" : formatarNumero(lerNumero(inicial), casas);
@@ -631,7 +658,9 @@
             if (form.dataset.semAviso !== undefined || form.dataset.vigiado) return;
             form.dataset.vigiado = "1";
             form.addEventListener("input", e => { if (e.isTrusted) form.dataset.alterado = "1"; });
-            form.addEventListener("submit", () => {
+            form.addEventListener("submit", e => {
+                // a confirmação ("Tem certeza?") segurou o envio: nada de "Salvando…" se a pessoa cancelar
+                if (e.defaultPrevented) return;
                 $$("input", form).forEach(i => i._finalizar && i._finalizar());
                 delete form.dataset.alterado;
                 form.dataset.enviando = "1";

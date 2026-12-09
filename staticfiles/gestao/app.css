@@ -538,3 +538,122 @@ html[data-tema="escuro"] .sucesso > .diario-icone { background: rgba(63, 191, 13
 html[data-tema="escuro"] .atencao > .diario-icone { background: rgba(229, 165, 10, .16); color: #f3d58a; }
 html[data-tema="escuro"] .critico > .diario-icone, html[data-tema="escuro"] .alerta > .diario-icone { background: rgba(236, 50, 55, .16); color: #ff8d93; }
 html[data-tema="escuro"] .sino-num, html[data-tema="escuro"] .sino.tem-urgente::after { box-shadow: 0 0 0 2px #0f1520; }
+
+/* ===================================================== o cliente ao vivo
+   (core/ao_vivo.py, gestao/diario.js) — "Joana lendo o contrato · 62%" */
+.ponto-vivo {
+    position: relative; display: inline-block; flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%;
+    background: #22b573; box-shadow: 0 0 0 0 rgba(34, 181, 115, .55); animation: ponto-vivo 1.6s ease-out infinite;
+}
+.preenchendo .ponto-vivo, .ponto-vivo.preenchendo { background: #e5a50a; animation-name: ponto-vivo-ambar; }
+.parado .ponto-vivo { background: #9aa6bb; animation: none; }
+@keyframes ponto-vivo { 0% { box-shadow: 0 0 0 0 rgba(34, 181, 115, .55); } 80%, 100% { box-shadow: 0 0 0 9px rgba(34, 181, 115, 0); } }
+@keyframes ponto-vivo-ambar { 0% { box-shadow: 0 0 0 0 rgba(229, 165, 10, .55); } 80%, 100% { box-shadow: 0 0 0 9px rgba(229, 165, 10, 0); } }
+
+/* a pílula do topo */
+.ao-vivo-pilula {
+    display: inline-flex; align-items: center; gap: 8px; max-width: 340px; min-height: 38px; padding: 0 14px 0 12px;
+    border: 1px solid #bfe8d3; border-radius: 999px; background: #eefaf4; color: #136b47; font-size: 13px; font-weight: 700;
+    white-space: nowrap; box-shadow: var(--ak-sombra-1); animation: diario-chega .3s var(--ak-ease, ease) both;
+}
+.ao-vivo-pilula[hidden] { display: none; }
+.ao-vivo-pilula > span { overflow: hidden; text-overflow: ellipsis; }
+.ao-vivo-pilula:hover { border-color: #22b573; color: #0d5537; }
+.ao-vivo-pilula.preenchendo { border-color: #f1d48b; background: #fff8e6; color: #7a5b0c; }
+.ao-vivo-pilula.compacta { min-height: 30px; padding: 0 10px; gap: 6px; font-size: 12.5px; }
+
+/* a faixa "Agora" no sino e na página do diário */
+.ao-vivo-lista { display: grid; gap: 6px; margin: 0 0 12px; padding: 10px; border: 1px solid #cdeedd; border-radius: 14px; background: #f3fbf7; }
+.ao-vivo-lista[hidden] { display: none; }
+.ao-vivo-cabeca { display: flex; align-items: center; gap: 8px; margin: 0 2px 2px; font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #167c5b; }
+.ao-vivo-item {
+    display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 10px; align-items: center; padding: 9px 10px;
+    border-radius: 12px; background: var(--ak-c-sup, #fff); color: inherit; border: 1px solid transparent;
+}
+.ao-vivo-item:hover { border-color: #bfe8d3; }
+.ao-vivo-item .diario-icone { background: #e3f6ec; color: #167c5b; }
+.ao-vivo-item.preenchendo .diario-icone { background: #fff3d1; color: #8a6d1d; }
+.ao-vivo-miolo { display: grid; gap: 2px; min-width: 0; }
+.ao-vivo-miolo strong { font-size: 13.5px; }
+.ao-vivo-miolo small { color: var(--ak-c-fraco, #64708a); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ao-vivo-miolo .acomp-barra { margin-top: 4px; }
+
+/* o ponto na lista de orçamentos */
+.ao-vivo-selo {
+    display: inline-flex; align-items: center; gap: 6px; margin: 0 0 0 8px; padding: 2px 9px 2px 7px; border-radius: 999px;
+    background: #eaf7f1; color: #167c5b; font-size: 11px; font-weight: 800; vertical-align: middle; white-space: nowrap;
+}
+.ao-vivo-selo .ponto-vivo { width: 7px; height: 7px; }
+.mobile-card-titulo + .ao-vivo-selo { margin: 4px 0 0; }
+tr.ao-vivo > td:first-child { box-shadow: inset 3px 0 0 #22b573; }
+
+/* a barra de "quanto já leu" */
+.acomp-barra { display: block; height: 6px; border-radius: 999px; background: var(--ak-c-sup2, #eef0f5); overflow: hidden; }
+.acomp-barra > span { display: block; height: 100%; min-width: 2px; border-radius: inherit; background: linear-gradient(90deg, #2f9e6e, #22b573); transition: width .6s var(--ak-ease, ease); }
+
+/* o cartão "Acompanhamento do cliente" na tela do orçamento */
+.acompanhamento.esta-vivo { border-color: #9fdcbf; box-shadow: 0 0 0 4px rgba(34, 181, 115, .1), var(--sombra); }
+.etiqueta.vivo { gap: 6px; background: #e3f6ec; color: #136b47; }
+.etiqueta.vivo .ponto-vivo { width: 7px; height: 7px; }
+.acomp-agora {
+    display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 12px; align-items: start; margin: 8px 0 12px; padding: 12px 14px;
+    border: 1px solid #cdeedd; border-radius: 12px; background: #f3fbf7;
+}
+.acomp-agora .ponto-vivo { margin-top: 5px; }
+.acomp-agora.preenchendo { border-color: #f1d48b; background: #fffaeb; }
+.acomp-agora.parado { border-color: var(--ak-linha); background: var(--ak-c-sup2, #f6f7fa); }
+.acomp-agora-texto { display: grid; gap: 4px; min-width: 0; }
+.acomp-agora-texto strong { font-size: 14.5px; }
+.acomp-agora-texto > span { color: var(--ak-c-texto, #4b5870); font-size: 12.5px; }
+.acomp-agora-texto em { font-style: normal; font-weight: 700; color: var(--ak-tinta); }
+.acomp-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
+.acomp-bloco { display: grid; gap: 6px; align-content: start; padding: 12px; border: 1px solid var(--ak-linha); border-radius: 12px; }
+.acomp-rotulo { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ak-c-fraco, #64708a); }
+.acomp-rotulo .ic { width: 13px; height: 13px; }
+.acomp-estado { font-size: 14px; }
+.acomp-estado.ok { color: var(--ak-c-verde-texto, #167c5b); }
+.acomp-estado.espera { color: var(--ak-c-fraco, #64708a); }
+.acomp-fatos { display: grid; gap: 3px; margin: 2px 0 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--ak-c-texto, #4b5870); }
+.acomp-fatos li { display: flex; align-items: center; gap: 6px; }
+.acomp-fatos .ic { width: 13px; height: 13px; flex: 0 0 auto; color: var(--ak-c-fraco, #8a94a8); }
+.cartao-acao p.acomp-dica { margin: 0; font-size: 12.5px; color: var(--ak-c-fraco, #64708a); }
+.acomp-testemunha { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ak-c-texto, #4b5870); }
+.acomp-testemunha .ic { width: 13px; height: 13px; }
+.acomp-testemunha .ok { color: var(--ak-c-verde-texto, #167c5b); }
+.acomp-historico { margin-top: 10px; font-size: 12.5px; }
+.acomp-historico summary { cursor: pointer; font-weight: 700; color: var(--ak-c-texto, #4b5870); }
+.acomp-historico ul { display: grid; gap: 2px; margin: 8px 0 0; padding: 0; list-style: none; }
+.acomp-historico li { display: grid; grid-template-columns: 1.2fr 1fr 1.3fr .8fr .9fr; gap: 8px; padding: 5px 8px; border-radius: 8px; }
+.acomp-historico li:nth-child(odd) { background: var(--ak-c-sup2, #f6f7fa); }
+.acomp-historico li.viva { background: #eaf7f1; font-weight: 700; }
+@media (max-width: 700px) {
+    .acomp-grade { grid-template-columns: minmax(0, 1fr); }
+    .acomp-historico li { grid-template-columns: 1fr 1fr 1fr; }
+    .acomp-historico li span:nth-child(4), .acomp-historico li span:nth-child(5) { color: var(--ak-c-fraco, #64708a); }
+}
+
+/* o aviso no celular (gestao/aparelho.js) */
+.diario-celular { display: contents; }
+.diario-celular[hidden] { display: none; }
+.diario-controles .chip-celular.ligado { border-color: #9fdcbf; background: #eaf7f1; color: #136b47; }
+.diario-controles .chip-marcar { font-weight: 600; }
+.diario-controles .chip-marcar input { margin: 0; accent-color: #2f9e6e; }
+.diario-celular-nota { flex: 1 1 100%; padding: 8px 10px; border-radius: 10px; background: #fff8e6; color: #7a5b0c; font-size: 12.5px; line-height: 1.45; }
+.diario-celular-nota[hidden] { display: none; }
+
+@media (prefers-reduced-motion: reduce) { .ponto-vivo { animation: none; } .ao-vivo-pilula { animation: none; } }
+
+html[data-tema="escuro"] .ao-vivo-pilula { background: rgba(34, 181, 115, .12); border-color: rgba(34, 181, 115, .35); color: #8fe3bd; }
+html[data-tema="escuro"] .ao-vivo-pilula.preenchendo { background: rgba(229, 165, 10, .12); border-color: rgba(229, 165, 10, .35); color: #f3d58a; }
+html[data-tema="escuro"] .ao-vivo-lista, html[data-tema="escuro"] .acomp-agora { background: rgba(34, 181, 115, .08); border-color: rgba(34, 181, 115, .25); }
+html[data-tema="escuro"] .acomp-agora.preenchendo { background: rgba(229, 165, 10, .08); border-color: rgba(229, 165, 10, .3); }
+html[data-tema="escuro"] .ao-vivo-item { background: #1a2232; }
+html[data-tema="escuro"] .ao-vivo-item .diario-icone, html[data-tema="escuro"] .etiqueta.vivo, html[data-tema="escuro"] .ao-vivo-selo { background: rgba(34, 181, 115, .16); color: #8fe3bd; }
+html[data-tema="escuro"] .ao-vivo-cabeca { color: #8fe3bd; }
+html[data-tema="escuro"] .acomp-bloco { border-color: #2e3a50; }
+html[data-tema="escuro"] .acomp-barra { background: #222d42; }
+html[data-tema="escuro"] .acomp-historico li:nth-child(odd) { background: #1a2232; }
+html[data-tema="escuro"] .acomp-historico li.viva { background: rgba(34, 181, 115, .14); }
+html[data-tema="escuro"] .acomp-agora-texto em { color: #eef1f7; }
+html[data-tema="escuro"] .diario-controles .chip-celular.ligado { background: rgba(34, 181, 115, .14); border-color: rgba(34, 181, 115, .35); color: #8fe3bd; }
+html[data-tema="escuro"] .diario-celular-nota { background: rgba(229, 165, 10, .12); color: #f3d58a; }

@@ -285,7 +285,7 @@ def qualificacao_contratante(c: dict) -> str:
     else:
         partes.append("com CPF/CNPJ informado na assinatura eletrônica")
     if c.get("endereco"):
-        partes.append(f"com endereço na {c['endereco']}")
+        partes.append(f"com endereço em {c['endereco']}")
     return ", ".join(partes)
 
 

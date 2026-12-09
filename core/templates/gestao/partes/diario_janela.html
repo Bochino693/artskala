@@ -1,6 +1,8 @@
 {% load artskala %}
 {% comment %} O painel do sino (core/views_diario.DiarioView com X-Janela). Abrir já marca as movimentações como lidas. {% endcomment %}
 <div class="diario-janela" data-janela-titulo-pagina="Diário de bordo">
+    {# quem está lendo a proposta ou o contrato agora (gestao/diario.js preenche a cada pulso) #}
+    <div class="ao-vivo-lista" data-ao-vivo-lista hidden></div>
     <div class="diario-abas" role="tablist" aria-label="Diário de bordo">
         <button type="button" role="tab" class="diario-aba" data-diario-aba="falta" aria-selected="{% if novos %}false{% else %}true{% endif %}">{% icone "lightbulb" %}O que falta{% if resumo.total %}<span class="diario-conta{% if resumo.criticos %} critico{% elif resumo.urgentes %} atencao{% endif %}">{{ resumo.total }}</span>{% endif %}</button>
         <button type="button" role="tab" class="diario-aba" data-diario-aba="movimentos" aria-selected="{% if novos %}true{% else %}false{% endif %}">{% icone "journal-text" %}Movimentações{% if novos %}<span class="diario-conta novo">{{ novos }}</span>{% endif %}</button>

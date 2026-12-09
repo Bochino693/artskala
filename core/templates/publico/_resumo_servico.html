@@ -1,0 +1,33 @@
+{% comment %}
+  O RESUMO DO SERVIÇO na página de assinatura: o que o cliente está
+  contratando, em linguagem de proposta, antes do texto do contrato. Sai do
+  RETRATO (`doc`), o mesmo do contrato e do hash: cada item com foto,
+  quantidade × valor e subtotal, e a soma até o total (itens + mão de obra /
+  instalação + frete − desconto), com pagamento, prazo e local.
+{% endcomment %}
+<section class="cartao entra resumo-servico" aria-label="O que você está contratando" id="resumo-servico">
+  <h2>O que você está contratando</h2>
+  <p class="fraco" style="margin-top:-4px">{% if doc.proposta.titulo %}{{ doc.proposta.titulo }} · {% endif %}proposta {{ doc.proposta.codigo }}</p>
+  <table class="itens">
+    <thead><tr><th>Descrição</th><th class="num">Qtd.</th><th class="num">Unitário</th><th class="num">Total</th></tr></thead>
+    <tbody>
+    {% for i in doc.itens %}
+      <tr><td class="item-desc"><div class="item-linha">{% if resumo_fotos %}{% if i.foto %}<span class="item-thumb"><img src="{{ i.foto }}" alt="" width="64" height="64" loading="lazy" decoding="async"></span>{% else %}<span class="item-thumb vazio" aria-hidden="true">{{ i.descricao|slice:":1"|upper }}</span>{% endif %}{% endif %}<span>{{ i.descricao }}</span></div></td>
+        <td class="num qtd">{{ i.quantidade }}<span class="so-celular"> × {{ i.unitario }}</span></td><td class="num unit">{{ i.unitario }}</td><td class="num subtotal">{{ i.subtotal }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="totais">
+    {% if doc.valores.mao_de_obra or doc.valores.frete or doc.valores.desconto %}<div><span>Itens</span><span>{{ doc.valores.itens }}</span></div>{% endif %}
+    {% if doc.valores.mao_de_obra %}<div><span>Mão de obra / instalação</span><span>{{ doc.valores.mao_de_obra }}</span></div>{% endif %}
+    {% if doc.valores.frete %}<div><span>Frete / deslocamento</span><span>{{ doc.valores.frete }}</span></div>{% endif %}
+    {% if doc.valores.desconto %}<div><span>Subtotal</span><span>{{ doc.valores.bruto }}</span></div>
+    <div><span>Desconto{% if doc.valores.desconto_percentual %} ({{ doc.valores.desconto_percentual }}%){% endif %}</span><span>−{{ doc.valores.desconto }}</span></div>{% endif %}
+    <div class="total"><span>Total</span><strong>{{ doc.valores.total }}</strong></div>
+  </div>
+  <dl class="dados" style="margin-top:14px">
+    <div><dt>Pagamento</dt><dd>{{ doc.pagamento|default:"A combinar" }}</dd></div>
+    <div><dt>Prazo</dt><dd>{{ doc.prazo|capfirst }}</dd></div>
+    <div style="grid-column:1/-1"><dt>Local da instalação</dt><dd>{{ doc.local_instalacao|capfirst }}</dd></div>
+  </dl>
+</section>
