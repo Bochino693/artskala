@@ -623,167 +623,61 @@ Estado
         Mantenha seus dados sempre atualizados para facilitar seus pedidos e entregas.
     </p>
 
-    <form method="POST">
+    <form method="POST" class="ak-form-campos">
 
         {% csrf_token %}
 
         <div class="row">
 
             <div class="col-md-6 mb-4">
-
-                <label class="form-label">
-                    Nome
-                </label>
-
-                <input
-                    type="text"
-                    class="form-control"
-                    name="nome"
-                    value="{{ request.user.first_name }}"
-                    required
-                >
-
+                <label class="form-label" for="p-nome">Nome</label>
+                <input type="text" class="form-control" id="p-nome" name="nome" value="{{ dados.nome }}" maxlength="150" autocomplete="given-name" autocapitalize="words" required>
             </div>
 
             <div class="col-md-6 mb-4">
-
-                <label class="form-label">
-                    Sobrenome
-                </label>
-
-                <input
-                    type="text"
-                    class="form-control"
-                    name="sobrenome"
-                    value="{{ request.user.last_name }}"
-                    required
-                >
-
+                <label class="form-label" for="p-sobrenome">Sobrenome</label>
+                <input type="text" class="form-control" id="p-sobrenome" name="sobrenome" value="{{ dados.sobrenome }}" maxlength="150" autocomplete="family-name" autocapitalize="words" required>
             </div>
 
             <div class="col-md-6 mb-4">
-
-                <label class="form-label">
-                    Usuário
-                </label>
-
-                <input
-                    type="text"
-                    class="form-control"
-                    name="username"
-                    value="{{ request.user.username }}"
-                    required
-                >
-
+                <label class="form-label" for="p-usuario">Usuário <small class="text-muted fw-normal">(para entrar)</small></label>
+                <input type="text" class="form-control" id="p-usuario" name="username" value="{{ dados.username }}" maxlength="150" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9@.+_\-]+" title="Só letras, números e . _ - (sem espaço)." required>
             </div>
 
             <div class="col-md-6 mb-4">
-
-                <label class="form-label">
-                    Email
-                </label>
-
-                <input
-                    type="email"
-                    class="form-control"
-                    name="email"
-                    value="{{ request.user.email }}"
-                    required
-                >
-
+                <label class="form-label" for="p-email">E-mail</label>
+                <input type="email" class="form-control" id="p-email" name="email" value="{{ dados.email }}" maxlength="254" autocomplete="email" data-campo="email" required>
             </div>
 
             <div class="col-md-6 mb-4">
-
-                <label class="form-label">
-                    Telefone
-                </label>
-
-                <input
-                    type="text"
-                    class="form-control"
-                    name="telefone"
-                    value="{{ perfil.telefone }}"
-                    placeholder="(11) 99999-9999"
-                >
-
+                <label class="form-label" for="p-telefone">Celular / WhatsApp</label>
+                <input type="tel" class="form-control" id="p-telefone" name="telefone" value="{{ dados.telefone }}" maxlength="20" autocomplete="tel-national" data-campo="telefone" placeholder="(11) 98765-4321">
             </div>
 
             <div class="col-md-6 mb-4">
-
-                <label class="form-label">
-                    CPF
-                </label>
-
-                <input
-                    type="text"
-                    class="form-control"
-                    name="cpf"
-                    value="{{ perfil.cpf }}"
-                    placeholder="000.000.000-00"
-                >
-
-            </div>
-
-            <div class="col-md-6 mb-4">
-
-                <label class="form-label">
-                    CEP
-                </label>
-
-                <input
-                    type="text"
-                    class="form-control"
-                    name="cep"
-                    value="{{ perfil.cep }}"
-                    placeholder="00000-000"
-                >
-
-            </div>
-
-            <div class="col-md-6 mb-4">
-
-                <label class="form-label">
-                    Cidade
-                </label>
-
-                <input
-                    type="text"
-                    class="form-control"
-                    name="cidade"
-                    value="{{ perfil.cidade }}"
-                >
-
+                <label class="form-label" for="p-cpf">CPF</label>
+                <input type="text" class="form-control" id="p-cpf" name="cpf" value="{{ dados.cpf }}" maxlength="14" autocomplete="off" inputmode="numeric" data-campo="cpf" placeholder="000.000.000-00">
             </div>
 
             <div class="col-md-4 mb-4">
+                <label class="form-label" for="p-cep">CEP</label>
+                <input type="text" class="form-control" id="p-cep" name="cep" value="{{ dados.cep }}" maxlength="9" autocomplete="postal-code" inputmode="numeric" data-campo="cep" placeholder="00000-000" aria-describedby="p-cep-dica">
+                <small id="p-cep-dica" class="ak-aviso-campo">O CEP preenche o endereço.</small>
+            </div>
 
-                <label class="form-label">
-                    Estado
-                </label>
+            <div class="col-8 col-md-5 mb-4">
+                <label class="form-label" for="p-cidade">Cidade</label>
+                <input type="text" class="form-control" id="p-cidade" name="cidade" value="{{ dados.cidade }}" maxlength="100" autocomplete="address-level2">
+            </div>
 
-                <input
-                    type="text"
-                    maxlength="2"
-                    class="form-control text-uppercase"
-                    name="estado"
-                    value="{{ perfil.estado }}"
-                >
-
+            <div class="col-4 col-md-3 mb-4">
+                <label class="form-label" for="p-estado">Estado</label>
+                <input type="text" maxlength="2" class="form-control" id="p-estado" name="estado" value="{{ dados.estado }}" autocomplete="address-level1" data-campo="uf" placeholder="SP">
             </div>
 
             <div class="col-12 mb-4">
-
-                <label class="form-label">
-                    Endereço Completo
-                </label>
-
-                <textarea
-                    class="form-control"
-                    name="endereco"
-                    placeholder="Rua, número, bairro..."
-                >{{ perfil.endereco }}</textarea>
-
+                <label class="form-label" for="p-endereco">Endereço completo</label>
+                <textarea class="form-control" id="p-endereco" name="endereco" rows="2" maxlength="255" autocomplete="street-address" placeholder="Rua, número – bairro">{{ dados.endereco }}</textarea>
             </div>
 
         </div>
@@ -925,70 +819,41 @@ Estado
         minúsculas, números e caracteres especiais.
     </p>
 
-    <form method="POST" action="#">
+    <form method="POST" class="ak-form-campos">
 
         {% csrf_token %}
+        <input type="hidden" name="acao" value="senha">
+        <input type="text" name="username" value="{{ request.user.username }}" autocomplete="username" hidden>
 
         <div class="row">
 
+            {% if tem_senha %}
             <div class="col-md-4 mb-4">
+                <label class="form-label" for="senha-atual">Senha atual</label>
+                <input type="password" class="form-control" id="senha-atual" name="senha_atual" autocomplete="current-password" required>
+            </div>
+            {% endif %}
 
-                <label class="form-label">
-
-                    Senha Atual
-
-                </label>
-
-                <input
-                    type="password"
-                    class="form-control"
-                    placeholder="••••••••"
-                    disabled
-                >
-
+            <div class="{% if tem_senha %}col-md-4{% else %}col-md-6{% endif %} mb-4">
+                <label class="form-label" for="senha-nova">{% if tem_senha %}Nova senha{% else %}Criar senha{% endif %}</label>
+                <input type="password" class="form-control" id="senha-nova" name="senha_nova" autocomplete="new-password" minlength="8" aria-describedby="senha-nova-dica" required>
+                <small id="senha-nova-dica" class="ak-aviso-campo">Mínimo de 8 caracteres, não só números.</small>
             </div>
 
-            <div class="col-md-4 mb-4">
-
-                <label class="form-label">
-
-                    Nova Senha
-
-                </label>
-
-                <input
-                    type="password"
-                    class="form-control"
-                    placeholder="••••••••"
-                    disabled
-                >
-
-            </div>
-
-            <div class="col-md-4 mb-4">
-
-                <label class="form-label">
-
-                    Confirmar Senha
-
-                </label>
-
-                <input
-                    type="password"
-                    class="form-control"
-                    placeholder="••••••••"
-                    disabled
-                >
-
+            <div class="{% if tem_senha %}col-md-4{% else %}col-md-6{% endif %} mb-4">
+                <label class="form-label" for="senha-confirmar">Repita a nova senha</label>
+                <input type="password" class="form-control" id="senha-confirmar" name="senha_confirmar" autocomplete="new-password" minlength="8" required>
             </div>
 
         </div>
 
-        <div class="alert alert-warning rounded-4 mt-2">
+        {% if not tem_senha %}
+        <p class="text-muted small mb-3">Você entra com o Google. Se quiser, crie uma senha para entrar também com usuário e senha.</p>
+        {% endif %}
 
-            A alteração de senha será habilitada em uma próxima atualização do sistema.
-
-        </div>
+        <button type="submit" class="btn btn-save">
+            <i class="bi bi-shield-check me-1" aria-hidden="true"></i> {% if tem_senha %}Trocar a senha{% else %}Criar a senha{% endif %}
+        </button>
 
     </form>
 

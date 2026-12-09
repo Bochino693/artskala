@@ -82,7 +82,7 @@
     <label class="campo{% if erro_campo == 'nome' %} com-erro{% endif %}" data-campo="nome"><span>Seu nome completo</span>
       <input type="text" name="nome" maxlength="160" autocomplete="name" autocapitalize="words" enterkeyhint="next" value="{{ nome_tentado|default:'' }}" required></label>
     <label class="campo{% if erro_campo == 'documento' %} com-erro{% endif %}" data-campo="documento" data-so="aprovar"><span>CPF ou CNPJ {% if documento_mascarado %}<small class="fraco">(o da proposta: {{ documento_mascarado }})</small>{% endif %}</span>
-      <input type="text" name="documento" maxlength="18" inputmode="numeric" autocomplete="off" enterkeyhint="next" placeholder="000.000.000-00" value="{{ documento_tentado|default:'' }}"></label>
+      <input type="text" name="documento" maxlength="24" inputmode="numeric" autocomplete="off" enterkeyhint="next" placeholder="000.000.000-00" value="{{ documento_tentado|default:'' }}"></label>
     <label class="campo{% if erro_campo == 'mensagem' %} com-erro{% endif %}" data-campo="mensagem" data-so="ajuste recusar"><span data-rotulo-mensagem>O que precisa mudar?</span>
       <textarea name="mensagem" maxlength="2000" placeholder="Ex.: trocar a cor do letreiro, mudar a medida, outra forma de pagamento…">{{ mensagem_tentada|default:'' }}</textarea></label>
     <label class="concordo{% if erro_campo == 'concordo' %} com-erro{% endif %}" data-campo="concordo" data-so="aprovar"><input type="checkbox" name="concordo" value="1"><span>Li e aprovo esta proposta: os itens, o valor de {{ o.valor_total|brl }} e as condições acima.</span></label>

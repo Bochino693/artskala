@@ -1361,3 +1361,10 @@ body.ak-sem-rolagem { overflow: hidden; }
 .ak-btn-google:focus-visible { outline: 3px solid #4285f4; outline-offset: 2px; }
 .ak-ou { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; color: var(--ak-texto-suave); font-size: .82rem; font-weight: 700; }
 .ak-ou::before, .ak-ou::after { content: ""; flex: 1; height: 1px; background: var(--ak-borda); }
+
+/* Aviso embaixo do campo (site/campos.js): "CPF inválido…", "Quis dizer …? [Corrigir]" */
+.ak-aviso-campo { display: block; margin-top: 6px; font-size: .84rem; line-height: 1.35; color: var(--ak-texto-suave); }
+.ak-aviso-campo.erro { color: #b21f35; font-weight: 600; }
+.ak-aviso-botao { display: inline-flex; align-items: center; margin-left: 4px; padding: 2px 10px; border: 1px solid currentColor; border-radius: 999px; background: transparent; color: #b21f35; font: inherit; font-weight: 700; cursor: pointer; }
+.ak-aviso-botao:hover, .ak-aviso-botao:focus-visible { background: #fff0f2; }
+.ak-form-campos .form-control.is-invalid { border-color: #c9233c; background-image: none; padding-right: .75rem; }

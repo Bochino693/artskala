@@ -272,14 +272,15 @@
         .register-card-text { margin-bottom: 12px; font-size: .92rem; }
         .form-section-title { margin: 10px 0 8px; font-size: .78rem; }
 
-        /* campos curtos lado a lado; usuário, e-mail, endereço e cidade em linha inteira */
+        /* campos curtos lado a lado; usuário, e-mail, CEP e endereço em linha inteira; cidade + estado juntos */
         .register-card .row.g-3 { --bs-gutter-x: .6rem; --bs-gutter-y: .55rem; }
         .register-card .row > [class*="col-md-"] { flex: 0 0 auto; width: 50%; }
-        .register-card .row > .col-md-5 { width: 100%; }
-        .register-card .row > .col-md-3 { width: 38%; }
-        .register-card .row > .col-md-4 { width: 62%; }
         .register-card .row > [class*="col-md-"]:has(input[name="username"]),
-        .register-card .row > [class*="col-md-"]:has(input[name="email"]) { width: 100%; }
+        .register-card .row > [class*="col-md-"]:has(input[name="email"]),
+        .register-card .row > [class*="col-md-"]:has(input[name="cep"]),
+        .register-card .row > [class*="col-md-"]:has(input[name="endereco"]) { width: 100%; }
+        .register-card .row > [class*="col-md-"]:has(input[name="cidade"]) { width: 66%; }
+        .register-card .row > [class*="col-md-"]:has(input[name="estado"]) { width: 34%; }
         .register-card .form-label, .register-card label { margin-bottom: 3px; font-size: .82rem; }
         .register-card .form-control { min-height: 44px; padding-top: 8px; padding-bottom: 8px; }
         .register-card .btn { min-height: 46px; }
@@ -355,7 +356,7 @@
                         </p>
 
                         {% if google_login_enabled %}<form method="post" action="/accounts/google/login/" class="ak-google-form">{% csrf_token %}<button type="submit" class="ak-btn-google"><svg class="ak-google-g" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true" focusable="false"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>Continuar com Google</span></button></form><div class="ak-ou"><span>ou cadastre com seus dados</span></div>{% endif %}
-                            <form method="post" action="{% url 'register' %}">
+                            <form method="post" action="{% url 'register' %}" class="ak-form-campos">
 
                             {% csrf_token %}
 
@@ -366,95 +367,34 @@
                             <div class="row g-3">
 
                                 <div class="col-md-6">
-                                    <label for="nome" class="form-label">
-                                        Nome
-                                    </label>
-
-                                    <input
-                                        type="text"
-                                        name="nome"
-                                        id="nome"
-                                        class="form-control"
-                                        value="{{ dados.nome }}"
-                                        required
-                                    >
+                                    <label for="nome" class="form-label">Nome</label>
+                                    <input type="text" name="nome" id="nome" class="form-control" value="{{ dados.nome }}" maxlength="150" autocomplete="given-name" autocapitalize="words" required>
                                 </div>
 
                                 <div class="col-md-6">
-                                    <label for="sobrenome" class="form-label">
-                                        Sobrenome
-                                    </label>
-
-                                    <input
-                                        type="text"
-                                        name="sobrenome"
-                                        id="sobrenome"
-                                        class="form-control"
-                                        value="{{ dados.sobrenome }}"
-                                        required
-                                    >
+                                    <label for="sobrenome" class="form-label">Sobrenome</label>
+                                    <input type="text" name="sobrenome" id="sobrenome" class="form-control" value="{{ dados.sobrenome }}" maxlength="150" autocomplete="family-name" autocapitalize="words" required>
                                 </div>
 
                                 <div class="col-md-6">
-                                    <label for="username" class="form-label">
-                                        Usuário
-                                    </label>
-
-                                    <input
-                                        type="text"
-                                        name="username"
-                                        id="username"
-                                        class="form-control"
-                                        value="{{ dados.username }}"
-                                        autocomplete="username"
-                                        required
-                                    >
+                                    <label for="email" class="form-label">E-mail</label>
+                                    <input type="email" name="email" id="email" class="form-control" value="{{ dados.email }}" maxlength="254" autocomplete="email" data-campo="email" placeholder="nome@email.com" required>
                                 </div>
 
                                 <div class="col-md-6">
-                                    <label for="email" class="form-label">
-                                        E-mail
-                                    </label>
-
-                                    <input
-                                        type="email"
-                                        name="email"
-                                        id="email"
-                                        class="form-control"
-                                        value="{{ dados.email }}"
-                                        autocomplete="email"
-                                        required
-                                    >
+                                    <label for="username" class="form-label">Usuário <small class="text-muted fw-normal">(para entrar)</small></label>
+                                    <input type="text" name="username" id="username" class="form-control" value="{{ dados.username }}" maxlength="150" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[A-Za-z0-9@.+_\-]+" title="Só letras, números e . _ - (sem espaço)." placeholder="Ex.: joaosilva" required>
                                 </div>
 
                                 <div class="col-md-6">
-                                    <label for="password" class="form-label">
-                                        Senha
-                                    </label>
-
-                                    <input
-                                        type="password"
-                                        name="password"
-                                        id="password"
-                                        class="form-control"
-                                        autocomplete="new-password"
-                                        required
-                                    >
+                                    <label for="password" class="form-label">Senha</label>
+                                    <input type="password" name="password" id="password" class="form-control" autocomplete="new-password" minlength="8" aria-describedby="senha-dica" required>
+                                    <small id="senha-dica" class="ak-aviso-campo">Mínimo de 8 caracteres, não só números.</small>
                                 </div>
 
                                 <div class="col-md-6">
-                                    <label for="password_confirm" class="form-label">
-                                        Confirmar senha
-                                    </label>
-
-                                    <input
-                                        type="password"
-                                        name="password_confirm"
-                                        id="password_confirm"
-                                        class="form-control"
-                                        autocomplete="new-password"
-                                        required
-                                    >
+                                    <label for="password_confirm" class="form-label">Confirmar senha</label>
+                                    <input type="password" name="password_confirm" id="password_confirm" class="form-control" autocomplete="new-password" minlength="8" required>
                                 </div>
 
                             </div>
@@ -466,99 +406,34 @@
                             <div class="row g-3">
 
                                 <div class="col-md-6">
-                                    <label for="telefone" class="form-label">
-                                        Telefone / WhatsApp
-                                    </label>
-
-                                    <input
-                                        type="text"
-                                        name="telefone"
-                                        id="telefone"
-                                        class="form-control"
-                                        value="{{ dados.telefone }}"
-                                        placeholder="11 99999-9999"
-                                        required
-                                    >
+                                    <label for="telefone" class="form-label">Celular / WhatsApp</label>
+                                    <input type="tel" name="telefone" id="telefone" class="form-control" value="{{ dados.telefone }}" maxlength="20" autocomplete="tel-national" data-campo="telefone" placeholder="(11) 98765-4321" required>
                                 </div>
 
                                 <div class="col-md-6">
-                                    <label for="cpf" class="form-label">
-                                        CPF
-                                    </label>
-
-                                    <input
-                                        type="text"
-                                        name="cpf"
-                                        id="cpf"
-                                        class="form-control"
-                                        value="{{ dados.cpf }}"
-                                        placeholder="000.000.000-00"
-                                        required
-                                    >
-                                </div>
-
-                                <div class="col-12">
-                                    <label for="endereco" class="form-label">
-                                        Endereço
-                                    </label>
-
-                                    <input
-                                        type="text"
-                                        name="endereco"
-                                        id="endereco"
-                                        class="form-control"
-                                        value="{{ dados.endereco }}"
-                                        placeholder="Rua, número, complemento"
-                                        required
-                                    >
-                                </div>
-
-                                <div class="col-md-5">
-                                    <label for="cidade" class="form-label">
-                                        Cidade
-                                    </label>
-
-                                    <input
-                                        type="text"
-                                        name="cidade"
-                                        id="cidade"
-                                        class="form-control"
-                                        value="{{ dados.cidade }}"
-                                        required
-                                    >
-                                </div>
-
-                                <div class="col-md-3">
-                                    <label for="estado" class="form-label">
-                                        Estado
-                                    </label>
-
-                                    <input
-                                        type="text"
-                                        name="estado"
-                                        id="estado"
-                                        class="form-control"
-                                        value="{{ dados.estado }}"
-                                        maxlength="2"
-                                        placeholder="SP"
-                                        required
-                                    >
+                                    <label for="cpf" class="form-label">CPF</label>
+                                    <input type="text" name="cpf" id="cpf" class="form-control" value="{{ dados.cpf }}" maxlength="14" autocomplete="off" data-campo="cpf" inputmode="numeric" placeholder="000.000.000-00" required>
                                 </div>
 
                                 <div class="col-md-4">
-                                    <label for="cep" class="form-label">
-                                        CEP
-                                    </label>
+                                    <label for="cep" class="form-label">CEP</label>
+                                    <input type="text" name="cep" id="cep" class="form-control" value="{{ dados.cep }}" maxlength="9" autocomplete="postal-code" data-campo="cep" inputmode="numeric" placeholder="00000-000" aria-describedby="cep-dica" required>
+                                    <small id="cep-dica" class="ak-aviso-campo">O CEP preenche o endereço.</small>
+                                </div>
 
-                                    <input
-                                        type="text"
-                                        name="cep"
-                                        id="cep"
-                                        class="form-control"
-                                        value="{{ dados.cep }}"
-                                        placeholder="00000-000"
-                                        required
-                                    >
+                                <div class="col-md-8">
+                                    <label for="endereco" class="form-label">Endereço</label>
+                                    <input type="text" name="endereco" id="endereco" class="form-control" value="{{ dados.endereco }}" maxlength="255" autocomplete="street-address" placeholder="Rua, número – bairro" required>
+                                </div>
+
+                                <div class="col-md-8">
+                                    <label for="cidade" class="form-label">Cidade</label>
+                                    <input type="text" name="cidade" id="cidade" class="form-control" value="{{ dados.cidade }}" maxlength="100" autocomplete="address-level2" required>
+                                </div>
+
+                                <div class="col-md-4">
+                                    <label for="estado" class="form-label">Estado</label>
+                                    <input type="text" name="estado" id="estado" class="form-control" value="{{ dados.estado }}" maxlength="2" autocomplete="address-level1" data-campo="uf" placeholder="SP" required>
                                 </div>
 
                             </div>

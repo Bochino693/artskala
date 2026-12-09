@@ -112,6 +112,30 @@ CAMPOS ESTILO APP (todas as telas da gestão)
   pagamento, tipo de cliente e os filtros de status.
 - No celular, os itens do orçamento agora aparecem (antes sumiam); a
   tabela rola para o lado.
+- Celular copiado do WhatsApp ("+55 11 98765-4321") ou com o 0 da
+  operadora ("011 …") sai certo: (11) 98765-4321. Colar CPF, CNPJ ou CEP
+  com espaços também funciona (antes o campo cortava o último número).
+- E-mail: sem espaço e em minúsculas; "fulano@gmail" (sem o final) não
+  salva, e erro comum ("gmial.com", "hotmail.co") mostra "Quis dizer
+  fulano@gmail.com? [Corrigir]".
+- CEP: preenche rua, bairro, cidade e UF. Trocou o CEP? O que veio do CEP
+  anterior é trocado; o que foi digitado à mão não some: aparece "Este CEP
+  é de … [Usar este endereço]".
+- Data com ano de 2 dígitos (10/12/26) vira 2026 em toda data da gestão
+  (orçamento, pagamento, projeto, relatório), não só no orçamento.
+- "Número" do endereço aceita S/N.
+
+SITE (cadastro, perfil e entrada do cliente)
+- Cadastro e perfil com máscara e teclado certo no celular (celular, CPF,
+  CEP, estado), o preenchimento automático do navegador e o CEP antes do
+  endereço: ao achar o CEP, o endereço vem "Avenida Paulista, | – Bela
+  Vista" com o cursor no lugar do número.
+- O servidor confere de novo (CPF pelos dígitos, celular com DDD, CEP com
+  8 números, estado válido, usuário e e-mail sem repetir) e mostra TODOS
+  os problemas de uma vez, sem apagar o que a pessoa digitou.
+- O perfil agora troca a senha (quem entra pelo Google pode criar uma).
+- Entrar aceita o usuário ou o e-mail do cadastro; errou a senha, o
+  usuário continua no campo.
 
 ========================================================================
 2. PROPOSTA PELO LINK (tela do orçamento > "Proposta para o cliente")
