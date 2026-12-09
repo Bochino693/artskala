@@ -483,7 +483,7 @@
                                 <div class="mb-3">
 
                                     <label for="username" class="form-label">
-                                        Usuário
+                                        Usuário ou e-mail
                                     </label>
 
                                     <input
@@ -491,8 +491,11 @@
                                         name="username"
                                         id="username"
                                         class="form-control"
-                                        placeholder="Digite seu usuário"
+                                        value="{{ usuario_digitado }}"
+                                        placeholder="Seu usuário ou e-mail"
                                         autocomplete="username"
+                                        autocapitalize="none"
+                                        spellcheck="false"
                                         required
                                     >
 

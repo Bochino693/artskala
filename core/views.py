@@ -84,9 +84,20 @@ def _to_decimal(valor, default="0"):
 
 
 def _to_date(valor):
+    """Data do formulário ("2026-12-10"). Ano de 2 dígitos (26 vira 0026 no navegador)
+    vira 2026; data impossível ("2026-02-30") ou texto solto viram None, sem erro 500."""
     if not valor:
         return None
-    return parse_date(str(valor))
+    try:
+        data = parse_date(str(valor).strip())
+    except ValueError:
+        return None
+    if data and data.year < 100:
+        try:
+            data = data.replace(year=data.year + 2000)
+        except ValueError:
+            data = data.replace(year=data.year + 2000, day=28)
+    return data
 
 
 def _decimal_float(valor):
@@ -773,42 +784,155 @@ class PendingOrdersView(LoginRequiredMixin, View):
 # PERFIL / CADASTRO / LOGIN
 # ============================================================
 
-class ProfileView(View):
-    def get(self, request):
-        if not request.user.is_authenticated:
-            return redirect("login")
+def _dados_do_perfil(post, *, usuario=None, exigir_contato=False):
+    """Confere e formata o que o cliente digitou no cadastro ou no perfil do site.
 
+    Devolve (dados, erros): dados já no formato certo ("(11) 98765-4321",
+    "529.982.247-25", "01310-100", "SP") e a lista de TODOS os problemas de uma
+    vez, para a pessoa corrigir tudo numa volta só. No cadastro (exigir_contato)
+    celular, CPF e endereço são obrigatórios; no perfil, só conferidos se vierem.
+    """
+    from django.core.validators import validate_email
+    from .validacoes import (cpf_valido, formatar_cep, formatar_documento, formatar_telefone,
+                             somente_digitos, telefone_nacional, telefone_valido, uf_valida)
+
+    def campo(nome):
+        return str(post.get(nome, "") or "").strip()
+
+    dados = {
+        "nome": campo("nome"), "sobrenome": campo("sobrenome"),
+        "username": campo("username"), "email": re.sub(r"\s+", "", campo("email")).lower(),
+        "telefone": campo("telefone"), "cpf": campo("cpf"), "cep": campo("cep"),
+        "endereco": campo("endereco"), "cidade": campo("cidade"), "estado": campo("estado").upper(),
+    }
+    erros = []
+    faltando = [rotulo for chave, rotulo in (
+        ("nome", "nome"), ("sobrenome", "sobrenome"), ("username", "usuário"), ("email", "e-mail"),
+    ) + ((("telefone", "celular"), ("cpf", "CPF"), ("cep", "CEP"), ("endereco", "endereço"),
+          ("cidade", "cidade"), ("estado", "estado")) if exigir_contato else ()) if not dados[chave]]
+    if faltando:
+        erros.append("Falta preencher: " + ", ".join(faltando) + ".")
+
+    outros = User.objects.exclude(pk=usuario.pk) if usuario else User.objects.all()
+    if dados["username"]:
+        try:
+            User.username_validator(dados["username"])
+        except ValidationError:
+            erros.append("Usuário: use só letras, números e . _ - @ + (sem espaço).")
+        else:
+            if outros.filter(username__iexact=dados["username"]).exists():
+                erros.append("Este nome de usuário já está em uso: escolha outro.")
+    if dados["email"]:
+        try:
+            validate_email(dados["email"])
+        except ValidationError:
+            erros.append("E-mail inválido: confira o endereço (ex.: nome@email.com).")
+        else:
+            if outros.filter(email__iexact=dados["email"]).exists():
+                erros.append("Este e-mail já está cadastrado." if not usuario else "Este e-mail já é de outra conta.")
+    if dados["telefone"]:
+        if telefone_valido(dados["telefone"]):
+            dados["telefone"] = formatar_telefone(telefone_nacional(dados["telefone"]))
+        else:
+            erros.append("Celular/WhatsApp: coloque o DDD e o número, ex.: (11) 98765-4321.")
+    if dados["cpf"]:
+        if cpf_valido(dados["cpf"]):
+            dados["cpf"] = formatar_documento(dados["cpf"])
+        else:
+            erros.append("CPF inválido: confira os 11 números.")
+    if dados["cep"]:
+        if len(somente_digitos(dados["cep"])) == 8:
+            dados["cep"] = formatar_cep(dados["cep"])
+        else:
+            erros.append("CEP: são 8 números, ex.: 01310-100.")
+    if dados["estado"] and not uf_valida(dados["estado"]):
+        erros.append("Estado: use a sigla com 2 letras, ex.: SP.")
+    dados["endereco"] = dados["endereco"][:255]
+    dados["cidade"] = dados["cidade"][:100]
+    return dados, erros
+
+
+class ProfileView(View):
+    def _perfil(self, request):
         perfil, _created = PerfilUsuario.objects.get_or_create(
             usuario=request.user,
             defaults=_perfil_defaults(),
         )
+        return perfil
 
-        return render(request, "profile.html", {"perfil": perfil})
+    def _tela(self, request, perfil, dados=None, status=200):
+        u = request.user
+        atuais = {
+            "nome": u.first_name, "sobrenome": u.last_name, "username": u.username, "email": u.email,
+            "telefone": perfil.telefone, "cpf": perfil.cpf, "cep": perfil.cep,
+            "endereco": perfil.endereco, "cidade": perfil.cidade, "estado": perfil.estado,
+        }
+        return render(request, "profile.html", {
+            "perfil": perfil,
+            "dados": dados if dados is not None else atuais,
+            "tem_senha": u.has_usable_password(),
+        }, status=status)
+
+    def get(self, request):
+        if not request.user.is_authenticated:
+            return redirect("login")
+        return self._tela(request, self._perfil(request))
 
     def post(self, request):
         if not request.user.is_authenticated:
             return redirect("login")
 
-        perfil, _created = PerfilUsuario.objects.get_or_create(
-            usuario=request.user,
-            defaults=_perfil_defaults(),
-        )
+        perfil = self._perfil(request)
+        if request.POST.get("acao") == "senha":
+            return self._trocar_senha(request, perfil)
 
-        request.user.first_name = request.POST.get("nome", "").strip()
-        request.user.last_name = request.POST.get("sobrenome", "").strip()
-        request.user.username = request.POST.get("username", "").strip()
-        request.user.email = request.POST.get("email", "").strip().lower()
+        dados, erros = _dados_do_perfil(request.POST, usuario=request.user)
+        if erros:
+            # nada se perde: a tela volta com o que a pessoa digitou e todos os avisos
+            for erro in erros:
+                messages.error(request, erro)
+            return self._tela(request, perfil, dados=request.POST)
+
+        request.user.first_name = dados["nome"]
+        request.user.last_name = dados["sobrenome"]
+        request.user.username = dados["username"]
+        request.user.email = dados["email"]
         request.user.save()
 
-        perfil.telefone = request.POST.get("telefone", "").strip()
-        perfil.cpf = request.POST.get("cpf", "").strip()
-        perfil.endereco = request.POST.get("endereco", "").strip()
-        perfil.cidade = request.POST.get("cidade", "").strip()
-        perfil.estado = request.POST.get("estado", "").strip().upper()
-        perfil.cep = request.POST.get("cep", "").strip()
+        for chave in ("telefone", "cpf", "endereco", "cidade", "estado", "cep"):
+            setattr(perfil, chave, dados[chave])
         perfil.save()
 
         messages.success(request, "Perfil atualizado com sucesso!")
+        return redirect("profile")
+
+    def _trocar_senha(self, request, perfil):
+        from django.contrib.auth import update_session_auth_hash
+        u = request.user
+        atual = request.POST.get("senha_atual", "")
+        nova = request.POST.get("senha_nova", "")
+        confirmar = request.POST.get("senha_confirmar", "")
+        erros = []
+        if u.has_usable_password() and not u.check_password(atual.strip()):
+            erros.append("Senha atual incorreta.")
+        if not nova:
+            erros.append("Digite a nova senha.")
+        elif nova != confirmar:
+            erros.append("A confirmação não é igual à nova senha.")
+        else:
+            try:
+                validate_password(nova.strip(), u)
+            except ValidationError as exc:
+                erros.extend(exc.messages)
+        if erros:
+            for erro in erros:
+                messages.error(request, erro)
+            return self._tela(request, perfil)
+        # o cadastro e a entrada tiram os espaços das pontas da senha: aqui também
+        u.set_password(nova.strip())
+        u.save()
+        update_session_auth_hash(request, u)
+        messages.success(request, "Senha alterada. Use a nova senha na próxima entrada.")
         return redirect("profile")
 
 
@@ -823,63 +947,29 @@ class RegisterView(View):
         if request.user.is_authenticated:
             return redirect("profile")
 
-        nome = request.POST.get("nome", "").strip()
-        sobrenome = request.POST.get("sobrenome", "").strip()
-        username = request.POST.get("username", "").strip()
-        email = request.POST.get("email", "").strip().lower()
         password = request.POST.get("password", "").strip()
         password_confirm = request.POST.get("password_confirm", "").strip()
-
-        telefone = request.POST.get("telefone", "").strip()
-        cpf = request.POST.get("cpf", "").strip()
-        endereco = request.POST.get("endereco", "").strip()
-        cidade = request.POST.get("cidade", "").strip()
-        estado = request.POST.get("estado", "").strip().upper()
-        cep = request.POST.get("cep", "").strip()
-
         ctx = {"dados": request.POST}
 
-        campos_obrigatorios = [
-            nome,
-            sobrenome,
-            username,
-            email,
-            password,
-            password_confirm,
-            telefone,
-            cpf,
-            endereco,
-            cidade,
-            estado,
-            cep,
-        ]
-
-        if not all(campos_obrigatorios):
-            messages.error(request, "Preencha todos os campos obrigatórios.")
-            return render(request, "register.html", ctx)
-
-        if password != password_confirm:
-            messages.error(request, "As senhas não conferem.")
-            return render(request, "register.html", ctx)
-
-        if User.objects.filter(username=username).exists():
-            messages.error(request, "Este nome de usuário já está em uso.")
-            return render(request, "register.html", ctx)
-
-        if User.objects.filter(email=email).exists():
-            messages.error(request, "Este e-mail já está cadastrado.")
-            return render(request, "register.html", ctx)
-
-        if len(estado) != 2:
-            messages.error(request, "Informe o estado com 2 letras. Exemplo: SP.")
-            return render(request, "register.html", ctx)
-
-        try:
-            validate_password(password)
-        except ValidationError as erros:
+        dados, erros = _dados_do_perfil(request.POST, exigir_contato=True)
+        if not password or not password_confirm:
+            erros.append("Crie a senha e repita no campo de confirmação.")
+        elif password != password_confirm:
+            erros.append("As senhas não conferem: digite a mesma senha nos dois campos.")
+        else:
+            try:
+                validate_password(password)
+            except ValidationError as exc:
+                erros.extend(exc.messages)
+        if erros:
+            # todos os problemas de uma vez, com o que a pessoa já digitou na tela
             for erro in erros:
                 messages.error(request, erro)
             return render(request, "register.html", ctx)
+
+        nome, sobrenome, username, email = dados["nome"], dados["sobrenome"], dados["username"], dados["email"]
+        telefone, cpf, endereco = dados["telefone"], dados["cpf"], dados["endereco"]
+        cidade, estado, cep = dados["cidade"], dados["estado"], dados["cep"]
 
         try:
             with transaction.atomic():
@@ -923,19 +1013,25 @@ class LoginView(View):
         password = request.POST.get("password", "").strip()
         next_url = request.POST.get("next") or request.GET.get("next")
 
+        ctx = {"usuario_digitado": username}   # errou a senha: o usuário continua no campo
         if not username or not password:
-            messages.error(request, "Informe seu usuário e sua senha.")
-            return render(request, "login.html")
+            messages.error(request, "Informe seu usuário (ou e-mail) e sua senha.")
+            return render(request, "login.html", ctx)
 
         usuario = authenticate(request, username=username, password=password)
+        if usuario is None:
+            # entra também com o e-mail do cadastro (ou com o usuário em outra caixa de letra)
+            achados = list(User.objects.filter(Q(email__iexact=username) | Q(username__iexact=username))[:2])
+            if len(achados) == 1 and achados[0].username != username:
+                usuario = authenticate(request, username=achados[0].username, password=password)
 
         if usuario is None:
-            messages.error(request, "Usuário ou senha inválidos.")
-            return render(request, "login.html")
+            messages.error(request, "Usuário (ou e-mail) ou senha inválidos.")
+            return render(request, "login.html", ctx)
 
         if not usuario.is_active:
             messages.error(request, "Este usuário está inativo.")
-            return render(request, "login.html")
+            return render(request, "login.html", ctx)
 
         login(request, usuario, backend="django.contrib.auth.backends.ModelBackend")
         if not url_has_allowed_host_and_scheme(next_url or "", {request.get_host()}, require_https=request.is_secure()):
@@ -1668,8 +1764,9 @@ class RelatorioOrcamentosView(SuperuserGestaoRequiredMixin, View):
     def get(self, request):
         orcamentos = _orcamentos_usuario(request)
 
-        inicio = request.GET.get("inicio", "")
-        fim = request.GET.get("fim", "")
+        # data inválida no endereço (?inicio=abc) não derruba a tela: é ignorada
+        inicio = _to_date(request.GET.get("inicio", "")) or ""
+        fim = _to_date(request.GET.get("fim", "")) or ""
         status_filtro = request.GET.get("status", "")
 
         if inicio:
@@ -1734,8 +1831,8 @@ class RelatorioOrcamentosView(SuperuserGestaoRequiredMixin, View):
             "ticket_medio": ticket_medio,
             "margem_media": margem_media,
 
-            "inicio": inicio,
-            "fim": fim,
+            "inicio": inicio.isoformat() if inicio else "",
+            "fim": fim.isoformat() if fim else "",
             "status_filtro": status_filtro,
             "status_choices": Orcamento.STATUS,
 

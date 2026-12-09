@@ -241,14 +241,7 @@
     [descontoInput, maoInput, freteInput, custoExtraInput].forEach(el => el && el.addEventListener("input", recalcularTotais));
     form._recalcular = recalcularTotais;
 
-    // Data com ano de 2 dígitos ("10/12/26" vira 0026 no campo de data): vira 2026
-    // na hora, para a proposta não nascer vencida. O servidor faz o mesmo.
-    form.addEventListener("change", (e) => {
-        const el = e.target;
-        if (!(el instanceof HTMLInputElement) || el.type !== "date" || !el.value) return;
-        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(el.value);
-        if (m && Number(m[1]) < 100) el.value = `${2000 + Number(m[1])}-${m[2]}-${m[3]}`;
-    });
+    // Data com ano de 2 dígitos (26 → 2026): sistema.js cuida de toda data da gestão.
 
     const itensExistentes = JSON.parse((q("#itens-orcamento") || {}).textContent || "[]");
 

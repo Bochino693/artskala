@@ -5,7 +5,7 @@
     <label class="campo{% if erro_campo == 'nome' %} com-erro{% endif %}" data-campo="nome"><span>Nome completo</span>
       <input type="text" name="nome" id="campoNome" maxlength="160" autocomplete="name" autocapitalize="words" enterkeyhint="next" placeholder="Como no seu documento" value="{{ nome_tentado|default:'' }}"></label>
     <label class="campo{% if erro_campo == 'documento' %} com-erro{% endif %}" data-campo="documento"><span>{{ rotulo_documento|default:"CPF ou CNPJ" }} {% if documento_esperado %}<small class="fraco">({{ documento_esperado }})</small>{% elif cliente_documento %}<small class="fraco">(o do contrato: {{ cliente_documento }})</small>{% endif %}</span>
-      <input type="text" name="documento" id="campoDocumento" maxlength="18" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="000.000.000-00" value="{{ documento_tentado|default:'' }}"></label>
+      <input type="text" name="documento" id="campoDocumento" maxlength="24" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="000.000.000-00" value="{{ documento_tentado|default:'' }}"></label>
     <label class="concordo{% if erro_campo == 'concordo' %} com-erro{% endif %}" data-campo="concordo"><input type="checkbox" name="concordo" id="campoConcordo" value="1"><span>{{ texto_concordo|default:"Li e concordo com todas as cláusulas deste contrato de fabricação e instalação." }}</span></label>
     <div class="quadro{% if erro_campo == 'assinatura' %} com-erro{% endif %}" data-campo="assinatura">
       <div class="quadro-topo"><span>Sua assinatura</span><span><button type="button" class="botao-mini" id="desfazerTraco" disabled>↶ Desfazer</button><button type="button" class="botao-mini" id="limparQuadro" disabled>Limpar</button></span></div>

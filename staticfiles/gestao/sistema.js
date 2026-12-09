@@ -248,6 +248,40 @@
     }
 
     const telefone = d => d.length > 10 ? mascara(d, "(00) 00000-0000") : mascara(d, "(00) 0000-0000");
+    // "+55 11 98765-4321" (copiado do WhatsApp) e "011 98765-4321": sai o 55 do país e o 0 da operadora
+    function digitosDoTelefone(texto) {
+        let d = String(texto || "").replace(/\D/g, "");
+        if (d.length > 11 && d.startsWith("55")) d = d.slice(2);
+        return d.replace(/^0+/, "").slice(0, 11);
+    }
+
+    /* ------------------------------------------- e-mail: erro comum */
+    const DOMINIOS = ["gmail.com", "hotmail.com", "hotmail.com.br", "outlook.com", "outlook.com.br", "live.com",
+        "yahoo.com", "yahoo.com.br", "icloud.com", "me.com", "uol.com.br", "bol.com.br", "terra.com.br", "ig.com.br", "globo.com"];
+    function distancia(a, b) {
+        const linha = Array.from({ length: b.length + 1 }, (_, i) => i);
+        for (let i = 1; i <= a.length; i++) {
+            let anterior = linha[0]; linha[0] = i;
+            for (let j = 1; j <= b.length; j++) {
+                const guardado = linha[j];
+                linha[j] = Math.min(linha[j] + 1, linha[j - 1] + 1, anterior + (a[i - 1] === b[j - 1] ? 0 : 1));
+                anterior = guardado;
+            }
+        }
+        return linha[b.length];
+    }
+    // "fulano@gmial.com" -> "fulano@gmail.com" | "fulano@hotmail" -> "fulano@hotmail.com" | "" se não parece erro
+    function emailSugerido(email) {
+        const m = /^([^@\s]+)@([^@\s]+)$/.exec(email || "");
+        if (!m) return "";
+        const dominio = m[2];
+        if (DOMINIOS.includes(dominio)) return "";
+        const semPonto = DOMINIOS.find(d => d.split(".")[0] === dominio);
+        if (semPonto) return `${m[1]}@${semPonto}`;
+        let melhor = "", menor = 3;
+        DOMINIOS.forEach(d => { const n = distancia(dominio, d); if (n < menor) { menor = n; melhor = d; } });
+        return melhor ? `${m[1]}@${melhor}` : "";
+    }
     const documento = d => d.length > 11 ? mascara(d, "00.000.000/0000-00") : mascara(d, "000.000.000-00");
 
     function cpfValido(d) {
@@ -283,11 +317,27 @@
         el.hidden = !texto;
     }
 
-    function campoMascara(input, formatar, maxDigitos, aoCompletar) {
+    // Uma dica com botão embaixo do campo: "Quis dizer …? [Corrigir]"
+    function dicaComBotao(input, texto, rotulo, acao) {
+        dica(input, texto);
+        const el = input._dica;
+        const botao = document.createElement("button");
+        botao.type = "button";
+        botao.className = "dica-acao";
+        botao.textContent = rotulo;
+        botao.addEventListener("mousedown", e => e.preventDefault());
+        botao.addEventListener("click", () => { acao(); dica(input, ""); });
+        el.append(" ", botao);
+    }
+
+    function campoMascara(input, formatar, maxDigitos, aoCompletar, limpar) {
         input.setAttribute("inputmode", "numeric");
+        // a máscara já limita o tamanho; o maxlength cortava o que é colado
+        // ("+55 11 98765-4321" tem 17 letras e perdia o último dígito)
+        input.removeAttribute("maxlength");
         input.autocomplete = input.autocomplete || "off";
         const aplicarMascara = () => {
-            const d = input.value.replace(/\D/g, "").slice(0, maxDigitos);
+            const d = limpar ? limpar(input.value) : input.value.replace(/\D/g, "").slice(0, maxDigitos);
             const novo = formatar(d);
             if (novo !== input.value) {
                 const noFim = input.selectionStart >= input.value.length;
@@ -311,19 +361,28 @@
             .then(dados => {
                 if (dados.erro) { dica(input, "CEP não encontrado. Confira os números."); return; }
                 const pegar = nomes => nomes.map(n => form.elements[n]).find(Boolean);
-                const colocar = (campo, valor) => {
-                    if (campo && valor && !campo.value.trim()) {
-                        campo.value = valor;
-                        campo.dispatchEvent(new Event("input", { bubbles: true }));
-                    }
-                };
                 // com campo de bairro no formulário, a rua leva só o logradouro
                 const temBairro = Boolean(pegar(["bairro"]));
-                colocar(pegar(["endereco", "logradouro", "rua"]), temBairro ? dados.logradouro : [dados.logradouro, dados.bairro].filter(Boolean).join(", "));
-                colocar(pegar(["bairro"]), dados.bairro);
-                colocar(pegar(["cidade", "municipio"]), dados.localidade);
-                colocar(pegar(["estado", "uf"]), dados.uf);
-                dica(input, `${dados.localidade || ""}${dados.uf ? " / " + dados.uf : ""}`);
+                const novos = [
+                    [pegar(["endereco", "logradouro", "rua"]), temBairro ? dados.logradouro : [dados.logradouro, dados.bairro].filter(Boolean).join(", ")],
+                    [pegar(["bairro"]), dados.bairro],
+                    [pegar(["cidade", "municipio"]), dados.localidade],
+                    [pegar(["estado", "uf"]), dados.uf],
+                ].filter(([campo, valor]) => campo && valor);
+                const colocar = (campo, valor) => {
+                    campo.value = valor;
+                    campo._doCep = valor;
+                    campo.dispatchEvent(new Event("input", { bubbles: true }));
+                };
+                // em branco ou vindo do CEP anterior: troca; digitado à mão: pergunta antes
+                const digitados = novos.filter(([campo, valor]) => {
+                    const atual = campo.value.trim();
+                    return atual && atual !== campo._doCep && atual.toLowerCase() !== valor.toLowerCase();
+                });
+                novos.filter(par => !digitados.includes(par)).forEach(([campo, valor]) => colocar(campo, valor));
+                const resumo = [dados.logradouro, dados.bairro, `${dados.localidade || ""}${dados.uf ? "/" + dados.uf : ""}`].filter(Boolean).join(", ");
+                if (digitados.length) dicaComBotao(input, `Este CEP é de ${resumo}.`, "Usar este endereço", () => digitados.forEach(([campo, valor]) => colocar(campo, valor)));
+                else dica(input, `${dados.localidade || ""}${dados.uf ? " / " + dados.uf : ""}`);
             })
             .catch(() => dica(input, ""));
     }
@@ -344,7 +403,7 @@
                     const erro = saiu && d && d.length < 10 ? "Telefone incompleto: DDD + número." : "";
                     if (saiu || !erro) { input.setCustomValidity(erro); input.setAttribute("aria-invalid", erro ? "true" : "false"); }
                     dica(input, erro);
-                });
+                }, digitosDoTelefone);
                 break;
             case "documento":
                 campoMascara(input, documento, 14, (d, saiu) => {
@@ -372,7 +431,24 @@
                 input.setAttribute("inputmode", "email");
                 input.setAttribute("autocapitalize", "off");
                 input.spellcheck = false;
-                input.addEventListener("blur", () => { input.value = input.value.trim().toLowerCase(); });
+                input.addEventListener("input", () => { input.setCustomValidity(""); input.setAttribute("aria-invalid", "false"); if (input._dica && !input._dica.hidden) dica(input, ""); });
+                input.addEventListener("blur", () => {
+                    input.value = input.value.replace(/\s+/g, "").toLowerCase();
+                    const v = input.value;
+                    const dominio = v.split("@")[1] || "";
+                    const sugestao = emailSugerido(v);
+                    // "fulano@gmail" passa no navegador, mas o e-mail não chega: falta o final
+                    const erro = v && v.includes("@") && dominio && !/\.[a-z]{2,}$/.test(dominio) ? "E-mail incompleto: falta o final (ex.: .com ou .com.br)." : "";
+                    input.setCustomValidity(erro);
+                    input.setAttribute("aria-invalid", erro ? "true" : "false");
+                    if (sugestao) dicaComBotao(input, erro ? `E-mail incompleto: é ${sugestao}?` : `Quis dizer ${sugestao}?`, "Corrigir", () => {
+                        input.value = sugestao;
+                        input.setCustomValidity("");
+                        input.dispatchEvent(new Event("input", { bubbles: true }));
+                        input.dispatchEvent(new Event("change", { bubbles: true }));
+                    });
+                    else dica(input, erro);
+                });
                 break;
         }
     }
@@ -411,6 +487,16 @@
         const caixa = campo.closest(".campo, fieldset, .campo-check") || campo.parentNode;
         if (caixa) caixa.classList.toggle("com-erro", erro);
         campo.setAttribute("aria-invalid", erro ? "true" : "false");
+    }
+    // Data com ano de 2 dígitos ("10/12/26" vira 0026 no campo de data): vira 2026 na hora,
+    // em toda data da gestão (orçamento, pagamento, projeto, relatório). O servidor faz o mesmo.
+    function ligarDatas() {
+        document.addEventListener("change", e => {
+            const el = e.target;
+            if (!(el instanceof HTMLInputElement) || el.type !== "date" || !el.value) return;
+            const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(el.value);
+            if (m && Number(m[1]) < 100) el.value = `${2000 + Number(m[1])}-${m[2]}-${m[3]}`;
+        }, true);
     }
     function ligarValidacao() {
         document.addEventListener("submit", e => {
@@ -816,6 +902,7 @@
     function iniciar() {
         menuLateral();
         ligarValidacao();
+        ligarDatas();
         ligarConfirmacoes();
         ligarFichas();
         ligarStatus();

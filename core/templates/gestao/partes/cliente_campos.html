@@ -36,7 +36,7 @@
 <div class="linha-campos endereco-linha">
     <div class="campo {% if form.cep.errors %}com-erro{% endif %}"><label for="{{ prefixo }}cep">CEP</label><input type="text" id="{{ prefixo }}cep" name="cep" maxlength="9" value="{{ form.cep.value|default:'' }}" placeholder="00000-000">{% for e in form.cep.errors %}<small class="erro-campo">{{ e }}</small>{% endfor %}</div>
     <div class="campo" style="grid-column: span 2;"><label for="{{ prefixo }}endereco">Rua / avenida</label><input type="text" id="{{ prefixo }}endereco" name="endereco" maxlength="200" value="{{ form.endereco.value|default:'' }}" placeholder="O CEP preenche sozinho"></div>
-    <div class="campo"><label for="{{ prefixo }}numero">Número</label><input type="text" id="{{ prefixo }}numero" name="numero" maxlength="20" inputmode="numeric" value="{{ form.numero.value|default:'' }}"></div>
+    <div class="campo"><label for="{{ prefixo }}numero">Número</label><input type="text" id="{{ prefixo }}numero" name="numero" maxlength="20" placeholder="Ex.: 1578 ou S/N" value="{{ form.numero.value|default:'' }}"></div>
 </div>
 <div class="linha-campos endereco-linha">
     <div class="campo"><label for="{{ prefixo }}complemento">Complemento</label><input type="text" id="{{ prefixo }}complemento" name="complemento" maxlength="80" value="{{ form.complemento.value|default:'' }}" placeholder="Loja, sala, galpão…"></div>
